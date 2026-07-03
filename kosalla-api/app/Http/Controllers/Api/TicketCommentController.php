@@ -263,8 +263,14 @@ class TicketCommentController extends Controller
             // Penerima dasar: member tim yang di-attach ke org tiket
             // (organisation_attach_teams). Sender dikecualikan default; ditambah
             // lagi di bawah bila sender staff internal.
-            $recipients = app(NotificationRecipientService::class)
-                ->getRecipientsForTicket($ticket)
+            $service = app(NotificationRecipientService::class);
+
+            // Komentar publik → broadcast semua user se-organisasi + team.
+            // Komentar internal (is_internal=true) → catatan internal.
+            $isInternalComment = (bool) $comment->is_internal;
+
+            $recipients = $service
+                ->getRecipientsForTicket($ticket, !$isInternalComment)
                 ->filter(fn ($u) => $u && !empty($u->email))
                 ->where('id', '!=', $user->id) // exclude sender (default)
                 ->unique('id')
@@ -278,7 +284,7 @@ class TicketCommentController extends Controller
             }
 
             // notify reporter ONLY if internal sender AND comment is PUBLIC
-            if ($isSenderInternal && !(bool)$comment->is_internal) {
+            if ($isSenderInternal && !$isInternalComment) {
                 $ticket->loadMissing('creator:id,name,email');
                 $reporter = $ticket->creator;
 
@@ -287,7 +293,30 @@ class TicketCommentController extends Controller
                 }
             }
 
+            // assigned_to selalu ikut bila punya email (handler wajib tahu update).
+            // master_role_id ikut di-load agar filter internal di bawah akurat.
+            $ticket->loadMissing('assignee:id,name,email,master_role_id');
+            $assignee = $ticket->assignee;
+            if ($assignee && !empty($assignee->email) && (int) $assignee->id !== (int) $user->id) {
+                $recipients = $recipients->push($assignee)->unique('id')->values();
+            }
+
+            // KOMENTAR INTERNAL: kunci penerima HANYA internal role (1/2).
+            // Custstaff — walau anggota team_group_user atau assignee — TIDAK
+            // boleh menerima catatan internal. Filter di akhir menjaga semua jalur.
+            if ($isInternalComment) {
+                $recipients = $recipients
+                    ->filter(fn ($u) => in_array((int) $u->master_role_id, [1, 2], true))
+                    ->values();
+            }
+
             if ($recipients->isNotEmpty()) {
+                $service->logDispatch(
+                    TicketChatNotification::class,
+                    $ticket,
+                    $recipients,
+                    $isInternalComment ? 'ticket.comment.internal' : 'ticket.comment.public'
+                );
                 Notification::send(
                     $recipients,
                     new TicketChatNotification($ticket, $comment, (string) $user->name)

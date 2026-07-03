@@ -292,9 +292,13 @@ class PortalTicketController extends Controller
 
         // EMAIL NOTIF: kirim ke member tim yang di-attach ke organisasi tiket,
         // plus creator. (organisation_attach_teams — tidak lagi pakai routing service.)
-        $recipients = app(NotificationRecipientService::class)
-            ->getRecipientsForTicket($ticket)
-            ->push($user)
+        $service = app(NotificationRecipientService::class);
+        $ticket->loadMissing(['assignee:id,name,email']);
+
+        $recipients = $service
+            ->getRecipientsForTicket($ticket) // broadcast org + team
+            ->push($user)              // creator
+            ->push($ticket->assignee)  // handler/assigned_to (eksplisit)
             ->filter(fn ($u) => $u && !empty($u->email))
             ->unique('id')
             ->values();
@@ -307,6 +311,7 @@ class PortalTicketController extends Controller
             'organization:id,name',
         ]);
 
+        $service->logDispatch(TicketCreatedNotification::class, $ticket, $recipients, 'portal.ticket.create');
         Notification::send($recipients, new TicketCreatedNotification($ticket));
 
         return response()->json([

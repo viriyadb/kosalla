@@ -99,6 +99,12 @@ class PortalTicketTransferController extends Controller
             ->values();
 
         if ($recipients->isNotEmpty()) {
+            $recipientService->logDispatch(
+                TicketTransferredNotification::class,
+                $ticket,
+                $recipients,
+                'ticket.transfer'
+            );
             Notification::send(
                 $recipients,
                 new TicketTransferredNotification(

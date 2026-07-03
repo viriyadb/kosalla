@@ -37,9 +37,39 @@ class NotificationRecipientService
     }
 
     /**
+     * Penerima gabungan untuk notifikasi tiket.
+     *
+     * @param  bool  $includeOrganizationUsers  true (default) → SEMUA user satu
+     *   organisasi dengan tiket ikut menerima (broadcast org). false → hanya
+     *   internal handler/vendor dari team (dipakai untuk komentar internal).
      * @return Collection<int, User>
      */
-    public function getRecipientsForTicket(Ticket $ticket): Collection
+    public function getRecipientsForTicket(Ticket $ticket, bool $includeOrganizationUsers = true): Collection
+    {
+        $team = $this->getTeamRecipientsForTicket($ticket);
+
+        if (!$includeOrganizationUsers) {
+            return $team->values();
+        }
+
+        // Broadcast org: semua user satu organisasi + internal handler/vendor tim.
+        // Multi-tenant aman: org users sudah difilter organization_id = org tiket;
+        // team users sudah lolos mayReceive() (role 1/2 lintas-org, selain itu se-org).
+        return $team
+            ->merge($this->getOrganizationUsers($ticket))
+            ->filter(fn ($u) => $u && !empty($u->email))
+            ->unique('id')
+            ->values();
+    }
+
+    /**
+     * Penerima berbasis team (organisation_attach_teams) — perilaku lama.
+     * = anggota AKTIF semua tim yang di-attach ke org tiket, difilter
+     * mayReceive(). Fallback ke seluruh viriyastaff bila org tanpa tim/anggota.
+     *
+     * @return Collection<int, User>
+     */
+    public function getTeamRecipientsForTicket(Ticket $ticket): Collection
     {
         $orgId = (int) $ticket->organization_id;
 
@@ -71,5 +101,40 @@ class NotificationRecipientService
 
         // Fallback: org belum attach tim → kirim ke semua viriyastaff (vendor).
         return User::where('master_role_id', 2)->get();
+    }
+
+    /**
+     * Semua user yang berada di organisasi tiket dan punya email valid.
+     * Sumber kebenaran keanggotaan organisasi = users.organization_id
+     * (BUKAN team_group_user). Menjamin BNI-ticket → hanya user BNI.
+     *
+     * @return Collection<int, User>
+     */
+    public function getOrganizationUsers(Ticket $ticket): Collection
+    {
+        $orgId = (int) $ticket->organization_id;
+
+        return User::query()
+            ->where('organization_id', $orgId)
+            ->whereNotNull('email')
+            ->where('email', '!=', '')
+            ->get();
+    }
+
+    /**
+     * Logging seragam sebelum Notification::send. Tidak memuat password/token/
+     * secret atau body panjang — hanya metadata & daftar penerima.
+     */
+    public function logDispatch(string $notificationClass, Ticket $ticket, Collection $recipients, string $source): void
+    {
+        \Log::info('[TicketNotif] dispatch', [
+            'notification'     => class_basename($notificationClass),
+            'ticket_id'        => $ticket->id,
+            'ticket_number'    => $ticket->ticket_number,
+            'organization_id'  => (int) $ticket->organization_id,
+            'recipient_ids'    => $recipients->pluck('id')->values()->all(),
+            'recipient_emails' => $recipients->pluck('email')->values()->all(),
+            'source'           => $source,
+        ]);
     }
 }

@@ -33,16 +33,19 @@ class TicketCloseController extends Controller
         $ticket->save();
 
         // === SEND EMAIL NOTIF: member tim yang di-attach ke org + creator ===
-        $ticket->loadMissing('creator');
+        $ticket->loadMissing(['creator', 'assignee:id,name,email']);
         $creator = $ticket->creator;
 
-        $recipients = app(NotificationRecipientService::class)
-            ->getRecipientsForTicket($ticket)
-            ->push($creator)
+        $service = app(NotificationRecipientService::class);
+        $recipients = $service
+            ->getRecipientsForTicket($ticket) // broadcast org + team
+            ->push($creator)           // creator
+            ->push($ticket->assignee)  // handler/assigned_to (eksplisit)
             ->filter(fn ($u) => $u && !empty($u->email))
             ->unique('id')
             ->values();
 
+        $service->logDispatch(TicketClosedNotification::class, $ticket, $recipients, 'ticket.close');
         Notification::send(
             $recipients,
             new TicketClosedNotification($ticket, auth()->user()->name ?? null)
