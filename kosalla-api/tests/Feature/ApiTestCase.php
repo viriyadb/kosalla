@@ -17,10 +17,26 @@ abstract class ApiTestCase extends TestCase
 {
     use DatabaseTransactions;
 
+    /**
+     * Id kanonik master role (mengikuti konvensi produksi & FormRequest yg cek
+     * master_role_id === 1 utk superadmin).
+     */
+    protected array $roleIds = [
+        'superadmin' => 1,
+        'viriyastaff' => 2,
+        'custstaff' => 3,
+    ];
+
     /** Buat user dengan master role tertentu (custstaff|viriyastaff|superadmin). */
     protected function userWithRole(string $roleName, array $attrs = []): User
     {
-        $role = MasterRole::firstOrCreate(['name' => $roleName]);
+        $id = $this->roleIds[$roleName] ?? null;
+
+        if ($id !== null) {
+            $role = MasterRole::find($id) ?? MasterRole::forceCreate(['id' => $id, 'name' => $roleName]);
+        } else {
+            $role = MasterRole::firstOrCreate(['name' => $roleName]);
+        }
 
         return User::factory()->create(array_merge(['master_role_id' => $role->id], $attrs));
     }
