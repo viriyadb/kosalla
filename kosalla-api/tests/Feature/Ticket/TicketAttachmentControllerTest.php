@@ -1,0 +1,162 @@
+<?php
+
+namespace Tests\Feature\Ticket;
+
+use App\Models\Organization;
+use App\Models\Ticket;
+use App\Models\TicketAttachment;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\Feature\ApiTestCase;
+
+class TicketAttachmentControllerTest extends ApiTestCase
+{
+    private function makeTicket(array $attrs = []): Ticket
+    {
+        $org = Organization::factory()->create();
+
+        return Ticket::factory()->create(array_merge([
+            'organization_id' => $org->id,
+        ], $attrs));
+    }
+
+    private function makeAttachment(Ticket $ticket, User $uploader, array $attrs = []): TicketAttachment
+    {
+        return TicketAttachment::factory()->create(array_merge([
+            'ticket_id'         => $ticket->id,
+            'ticket_comment_id' => null,
+            'uploaded_by'       => $uploader->id,
+        ], $attrs));
+    }
+
+    public function test_guest_cannot_list_attachments(): void
+    {
+        $ticket = $this->makeTicket();
+
+        $this->getJson("/api/tickets/{$ticket->id}/attachments")
+            ->assertStatus(401);
+    }
+
+    public function test_guest_cannot_store_attachment(): void
+    {
+        $ticket = $this->makeTicket();
+
+        $this->postJson("/api/tickets/{$ticket->id}/attachments", [])
+            ->assertStatus(401);
+    }
+
+    public function test_index_lists_ticket_attachments(): void
+    {
+        $user = $this->actingAsRole('superadmin');
+        $ticket = $this->makeTicket();
+
+        $this->makeAttachment($ticket, $user);
+        $this->makeAttachment($ticket, $user);
+
+        $this->getJson("/api/tickets/{$ticket->id}/attachments")
+            ->assertOk()
+            ->assertJsonStructure([
+                'attachments' => [
+                    ['id', 'original_name', 'mime_type', 'size', 'created_at', 'download_url'],
+                ],
+            ])
+            ->assertJsonCount(2, 'attachments');
+    }
+
+    public function test_store_uploads_file(): void
+    {
+        Storage::fake('public');
+
+        $user = $this->actingAsRole('superadmin');
+        $ticket = $this->makeTicket();
+
+        $file = UploadedFile::fake()->create('report.pdf', 150, 'application/pdf');
+
+        $response = $this->post(
+            "/api/tickets/{$ticket->id}/attachments",
+            ['files' => [$file]],
+            ['Accept' => 'application/json']
+        )->assertStatus(201)
+            ->assertJsonFragment(['original_name' => 'report.pdf']);
+
+        $this->assertDatabaseHas('ticket_attachments', [
+            'ticket_id'         => $ticket->id,
+            'ticket_comment_id' => null,
+            'uploaded_by'       => $user->id,
+            'original_name'     => 'report.pdf',
+        ]);
+
+        $path = TicketAttachment::where('ticket_id', $ticket->id)
+            ->where('original_name', 'report.pdf')
+            ->value('path');
+
+        Storage::disk('public')->assertExists($path);
+    }
+
+    public function test_store_requires_at_least_one_file(): void
+    {
+        Storage::fake('public');
+
+        $this->actingAsRole('superadmin');
+        $ticket = $this->makeTicket();
+
+        $this->postJson("/api/tickets/{$ticket->id}/attachments", [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['files']);
+    }
+
+    public function test_store_rejects_too_many_files(): void
+    {
+        Storage::fake('public');
+
+        $this->actingAsRole('superadmin');
+        $ticket = $this->makeTicket();
+
+        $files = [];
+        for ($i = 0; $i < 6; $i++) {
+            $files[] = UploadedFile::fake()->create("file{$i}.pdf", 50, 'application/pdf');
+        }
+
+        $this->post(
+            "/api/tickets/{$ticket->id}/attachments",
+            ['files' => $files],
+            ['Accept' => 'application/json']
+        )->assertStatus(422)
+            ->assertJsonValidationErrors(['files']);
+    }
+
+    public function test_download_returns_file(): void
+    {
+        Storage::fake('public');
+
+        $user = $this->actingAsRole('superadmin');
+        $ticket = $this->makeTicket();
+
+        $path = "tickets/{$ticket->id}/attachments/sample.pdf";
+        Storage::disk('public')->put($path, 'dummy-content');
+
+        $attachment = $this->makeAttachment($ticket, $user, [
+            'path'          => $path,
+            'original_name' => 'sample.pdf',
+        ]);
+
+        $this->get("/api/tickets/{$ticket->id}/attachments/{$attachment->id}/download")
+            ->assertOk();
+    }
+
+    public function test_download_missing_file_returns_404(): void
+    {
+        Storage::fake('public');
+
+        $user = $this->actingAsRole('superadmin');
+        $ticket = $this->makeTicket();
+
+        $attachment = $this->makeAttachment($ticket, $user, [
+            'path' => "tickets/{$ticket->id}/attachments/does-not-exist.pdf",
+        ]);
+
+        $this->getJson("/api/tickets/{$ticket->id}/attachments/{$attachment->id}/download")
+            ->assertStatus(404);
+    }
+}

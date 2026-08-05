@@ -27,6 +27,19 @@ abstract class ApiTestCase extends TestCase
         'custstaff' => 3,
     ];
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Seed master role kanonik (id 1/2/3) agar user ber-master_role_id
+        // apa pun tidak melanggar FK. Di dalam transaksi -> ikut rollback.
+        foreach ($this->roleIds as $name => $id) {
+            if (! MasterRole::find($id)) {
+                MasterRole::forceCreate(['id' => $id, 'name' => $name]);
+            }
+        }
+    }
+
     /** Buat user dengan master role tertentu (custstaff|viriyastaff|superadmin). */
     protected function userWithRole(string $roleName, array $attrs = []): User
     {
