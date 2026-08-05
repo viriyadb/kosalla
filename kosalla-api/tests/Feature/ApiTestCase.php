@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\MasterRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -38,6 +39,13 @@ abstract class ApiTestCase extends TestCase
                 MasterRole::forceCreate(['id' => $id, 'name' => $name]);
             }
         }
+
+        // Insert id eksplisit tidak memajukan sequence Postgres. Di DB fresh (CI),
+        // MasterRole::factory() (tanpa id) bisa mengambil nextval=1 dan bentrok
+        // dengan id kanonik. Majukan sequence agar id berikutnya > 3.
+        DB::statement(
+            "SELECT setval(pg_get_serial_sequence('master_roles','id'), GREATEST((SELECT MAX(id) FROM master_roles), 3))"
+        );
     }
 
     /** Buat user dengan master role tertentu (custstaff|viriyastaff|superadmin). */
