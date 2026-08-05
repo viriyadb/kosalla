@@ -1,0 +1,220 @@
+<?php
+
+namespace Tests\Feature\Portal;
+
+use App\Models\Contract;
+use App\Models\InventoryItem;
+use App\Models\Location;
+use App\Models\Organization;
+use App\Models\Ticket;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Notification;
+use Tests\Feature\ApiTestCase;
+
+/**
+ * Feature tests for PortalTicketController.
+ *
+ * Routes (prefix /api/portal, middleware master_role:custstaff,viriyastaff,superadmin):
+ *  - GET    tickets            -> index
+ *  - POST   tickets            -> store (+ active_contract middleware)
+ *  - GET    tickets/{ticket}   -> show
+ */
+class PortalTicketControllerTest extends ApiTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // active_contract + master_role middleware use the cache. Org ids can be
+        // reused across rolled-back tests, so flush to avoid stale contract flags.
+        Cache::flush();
+
+        // Never actually deliver ticket notifications during tests.
+        Notification::fake();
+    }
+
+    private function activeContractFor(Organization $org): Contract
+    {
+        return Contract::factory()->create([
+            'organization_id' => $org->id,
+            'status'          => 'active',
+            'start_date'      => now()->subDay(),
+            'end_date'        => now()->addYear(),
+        ]);
+    }
+
+    // ---------------------------------------------------------------------
+    // AUTH / GUEST
+    // ---------------------------------------------------------------------
+
+    public function test_guest_cannot_list_tickets(): void
+    {
+        $this->getJson('/api/portal/tickets')->assertStatus(401);
+    }
+
+    public function test_guest_cannot_store_ticket(): void
+    {
+        $this->postJson('/api/portal/tickets', [])->assertStatus(401);
+    }
+
+    public function test_guest_cannot_show_ticket(): void
+    {
+        $ticket = Ticket::factory()->create();
+
+        $this->getJson("/api/portal/tickets/{$ticket->id}")->assertStatus(401);
+    }
+
+    // ---------------------------------------------------------------------
+    // INDEX
+    // ---------------------------------------------------------------------
+
+    public function test_index_lists_only_the_users_org_tickets(): void
+    {
+        $org      = Organization::factory()->create();
+        $otherOrg = Organization::factory()->create();
+
+        $user = $this->actingAsRole('custstaff', ['organization_id' => $org->id]);
+
+        $mine = Ticket::factory()->create([
+            'organization_id' => $org->id,
+            'created_by'      => $user->id,
+            'ticket_number'   => 'TCK-MINE-0001',
+        ]);
+
+        $others = Ticket::factory()->create([
+            'organization_id' => $otherOrg->id,
+            'ticket_number'   => 'TCK-OTHER-0001',
+        ]);
+
+        $this->getJson('/api/portal/tickets')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonFragment(['ticket_number' => 'TCK-MINE-0001'])
+            ->assertJsonMissing(['ticket_number' => 'TCK-OTHER-0001']);
+    }
+
+    public function test_index_returns_422_when_user_has_no_organization(): void
+    {
+        // custstaff without organization_id -> controller short-circuits with 422.
+        $this->actingAsRole('custstaff');
+
+        $this->getJson('/api/portal/tickets')
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'User belum punya organization_id');
+    }
+
+    // ---------------------------------------------------------------------
+    // STORE
+    // ---------------------------------------------------------------------
+
+    public function test_store_creates_ticket_with_generated_number_when_contract_active(): void
+    {
+        $org      = Organization::factory()->create();
+        $location = Location::factory()->create(['organization_id' => $org->id]);
+        $this->activeContractFor($org);
+
+        $user = $this->actingAsRole('custstaff', [
+            'organization_id' => $org->id,
+            'location_id'     => $location->id,
+        ]);
+
+        $inventory = InventoryItem::factory()->create(['organization_id' => $org->id]);
+
+        $expectedNumber = "TCK-{$org->id}-" . now()->format('Ymd') . '-0001';
+
+        $this->postJson('/api/portal/tickets', [
+            'subject'           => 'Printer not working',
+            'description_html'  => '<p>Please help, the printer is down.</p>',
+            'category'          => 'hardware',
+            'inventory_item_id' => $inventory->id,
+            'priority'          => 'high',
+        ])
+            ->assertStatus(201)
+            ->assertJsonPath('message', 'Ticket created')
+            ->assertJsonPath('data.subject', 'Printer not working')
+            ->assertJsonPath('data.ticket_number', $expectedNumber);
+
+        $this->assertDatabaseHas('tickets', [
+            'organization_id' => $org->id,
+            'location_id'     => $location->id,
+            'created_by'      => $user->id,
+            'subject'         => 'Printer not working',
+            'status'          => 'open',
+            'priority'        => 'high',
+            'ticket_number'   => $expectedNumber,
+        ]);
+    }
+
+    public function test_store_validation_fails_with_422_when_required_fields_missing(): void
+    {
+        $org      = Organization::factory()->create();
+        $location = Location::factory()->create(['organization_id' => $org->id]);
+        $this->activeContractFor($org);
+
+        $this->actingAsRole('custstaff', [
+            'organization_id' => $org->id,
+            'location_id'     => $location->id,
+        ]);
+
+        // Missing subject + description_html.
+        $this->postJson('/api/portal/tickets', [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['subject', 'description_html']);
+    }
+
+    public function test_store_is_blocked_without_active_contract(): void
+    {
+        $org      = Organization::factory()->create();
+        $location = Location::factory()->create(['organization_id' => $org->id]);
+
+        // No contract created -> EnsureActiveContract middleware returns 403.
+        $this->actingAsRole('custstaff', [
+            'organization_id' => $org->id,
+            'location_id'     => $location->id,
+        ]);
+
+        $this->postJson('/api/portal/tickets', [
+            'subject'          => 'Blocked ticket',
+            'description_html' => '<p>Should be blocked.</p>',
+        ])
+            ->assertStatus(403);
+
+        $this->assertDatabaseMissing('tickets', ['subject' => 'Blocked ticket']);
+    }
+
+    // ---------------------------------------------------------------------
+    // SHOW
+    // ---------------------------------------------------------------------
+
+    public function test_show_returns_own_org_ticket(): void
+    {
+        $org  = Organization::factory()->create();
+        $user = $this->actingAsRole('custstaff', ['organization_id' => $org->id]);
+
+        $ticket = Ticket::factory()->create([
+            'organization_id' => $org->id,
+            'created_by'      => $user->id,
+        ]);
+
+        $this->getJson("/api/portal/tickets/{$ticket->id}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $ticket->id)
+            ->assertJsonPath('data.organization_id', $org->id);
+    }
+
+    public function test_show_forbids_custstaff_from_viewing_other_org_ticket(): void
+    {
+        $org      = Organization::factory()->create();
+        $otherOrg = Organization::factory()->create();
+
+        $this->actingAsRole('custstaff', ['organization_id' => $org->id]);
+
+        $ticket = Ticket::factory()->create(['organization_id' => $otherOrg->id]);
+
+        $this->getJson("/api/portal/tickets/{$ticket->id}")
+            ->assertStatus(403)
+            ->assertJsonPath('message', 'Forbidden');
+    }
+}
