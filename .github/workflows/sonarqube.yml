@@ -1,0 +1,84 @@
+name: SonarQube Analysis
+
+# Fase 1: analisis kualitas (bug/smell/duplikasi) tanpa coverage.
+# Coverage PHP (Fase 2) & Vitest (Fase 3) tinggal un-comment step di bawah.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  # ----------------------------------------------------------
+  # Backend Laravel -> project kosalla-api
+  # ----------------------------------------------------------
+  sonar-api:
+    name: SonarQube - API (Laravel)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # full history utk deteksi "new code"
+
+      # --- FASE 2: aktifkan blok ini untuk coverage PHP ---
+      # - name: Setup PHP 8.2 (+ PCOV)
+      #   uses: shivammathur/setup-php@v2
+      #   with:
+      #     php-version: "8.2"
+      #     extensions: mbstring, pdo, pdo_pgsql, pgsql, bcmath, intl, tokenizer, xml, ctype, json
+      #     coverage: pcov       # WAJIB utk coverage PHP
+      #     tools: composer:v2
+      # - name: Install PHP deps
+      #   working-directory: kosalla-api
+      #   run: composer install --no-interaction --prefer-dist --no-progress
+      # - name: Prepare .env
+      #   working-directory: kosalla-api
+      #   run: |
+      #     cp .env.example .env
+      #     php artisan key:generate
+      # - name: Test + coverage (PHPUnit)
+      #   working-directory: kosalla-api
+      #   run: php artisan test --coverage-clover=coverage/clover.xml
+
+      - name: SonarQube Scan - API
+        uses: SonarSource/sonarqube-scan-action@v5
+        with:
+          projectBaseDir: kosalla-api
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  # ----------------------------------------------------------
+  # Frontend Next.js -> project kosalla-client
+  # ----------------------------------------------------------
+  sonar-client:
+    name: SonarQube - Client (Next.js)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # --- FASE 3: aktifkan blok ini untuk coverage Vitest ---
+      # - name: Setup pnpm
+      #   uses: pnpm/action-setup@v4
+      #   with:
+      #     version: 10.27.0
+      # - name: Setup Node 22
+      #   uses: actions/setup-node@v4
+      #   with:
+      #     node-version: "22"
+      #     cache: pnpm
+      # - name: Install deps (workspace root, agar symlink @kosalla/shared terbentuk)
+      #   run: pnpm install --frozen-lockfile
+      # - name: Test + coverage (Vitest)
+      #   run: pnpm -C apps/client test:cov
+
+      - name: SonarQube Scan - Client
+        uses: SonarSource/sonarqube-scan-action@v5
+        with:
+          projectBaseDir: apps/client
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
