@@ -1,0 +1,52 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\MasterRole;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+/**
+ * Base untuk Feature test API.
+ * - DatabaseTransactions: tiap test rollback (DB test sudah ter-migrate sebelumnya).
+ * - Helper auth: bikin user dgn master role + Sanctum::actingAs.
+ */
+abstract class ApiTestCase extends TestCase
+{
+    use DatabaseTransactions;
+
+    /**
+     * Id kanonik master role (mengikuti konvensi produksi & FormRequest yg cek
+     * master_role_id === 1 utk superadmin).
+     */
+    protected array $roleIds = [
+        'superadmin' => 1,
+        'viriyastaff' => 2,
+        'custstaff' => 3,
+    ];
+
+    /** Buat user dengan master role tertentu (custstaff|viriyastaff|superadmin). */
+    protected function userWithRole(string $roleName, array $attrs = []): User
+    {
+        $id = $this->roleIds[$roleName] ?? null;
+
+        if ($id !== null) {
+            $role = MasterRole::find($id) ?? MasterRole::forceCreate(['id' => $id, 'name' => $roleName]);
+        } else {
+            $role = MasterRole::firstOrCreate(['name' => $roleName]);
+        }
+
+        return User::factory()->create(array_merge(['master_role_id' => $role->id], $attrs));
+    }
+
+    /** Buat user dgn role lalu autentikasi via Sanctum. Mengembalikan user. */
+    protected function actingAsRole(string $roleName, array $attrs = []): User
+    {
+        $user = $this->userWithRole($roleName, $attrs);
+        Sanctum::actingAs($user);
+
+        return $user;
+    }
+}
