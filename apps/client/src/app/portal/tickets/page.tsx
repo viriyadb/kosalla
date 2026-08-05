@@ -358,8 +358,9 @@ export default function TicketHistoryPage() {
 
           {tickets.length > 0 && (
             <div className="flex items-center gap-2 pb-2">
-              <label className="text-xs text-slate-500">Show</label>
+              <label htmlFor="tickets-per-page" className="text-xs text-slate-500">Show</label>
               <select
+                id="tickets-per-page"
                 className="rounded border border-slate-300 px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-teal-500"
                 value={perPage}
                 onChange={(e) => setPerPage(Number(e.target.value))}

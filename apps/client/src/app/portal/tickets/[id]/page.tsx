@@ -937,7 +937,7 @@ export default function TicketDetailPage() {
           ) : (
             <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                <label htmlFor="transfer-team" className="mb-1.5 block text-sm font-semibold text-slate-700">
                   Team Tujuan <span className="text-red-500">*</span>
                 </label>
                 {transferTargets.length === 0 ? (
@@ -946,6 +946,7 @@ export default function TicketDetailPage() {
                   </p>
                 ) : (
                   <select
+                    id="transfer-team"
                     className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
                     value={transferTeamId}
                     onChange={(e) => setTransferTeamId(e.target.value ? Number(e.target.value) : "")}
@@ -962,10 +963,11 @@ export default function TicketDetailPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                <label htmlFor="transfer-note" className="mb-1.5 block text-sm font-semibold text-slate-700">
                   Catatan / Alasan <span className="text-red-500">*</span>
                 </label>
                 <textarea
+                  id="transfer-note"
                   className="min-h-[90px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
                   value={transferNote}
                   onChange={(e) => setTransferNote(e.target.value)}

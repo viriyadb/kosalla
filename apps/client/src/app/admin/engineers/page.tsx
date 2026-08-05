@@ -222,7 +222,7 @@ export default function EngineersPage() {
               onChange={(e) => setIsActive(e.target.checked)}
               disabled={busy}
               className="size-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-            />
+            />{" "}
             Active
           </label>
         </div>

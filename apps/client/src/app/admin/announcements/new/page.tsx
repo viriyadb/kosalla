@@ -116,8 +116,9 @@ export default function AdminCreateAnnouncementPage() {
 
           <div className="grid gap-3">
             <div>
-              <label className="text-sm font-medium text-slate-700">Target Product</label>
+              <label htmlFor="announcement-product" className="text-sm font-medium text-slate-700">Target Product</label>
               <select
+                id="announcement-product"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                 value={productId === "" ? "" : String(productId)}
                 onChange={(e) => setProductId(e.target.value ? Number(e.target.value) : "")}
@@ -133,8 +134,9 @@ export default function AdminCreateAnnouncementPage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-slate-700">Title</label>
+              <label htmlFor="announcement-title" className="text-sm font-medium text-slate-700">Title</label>
               <input
+                id="announcement-title"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -144,8 +146,9 @@ export default function AdminCreateAnnouncementPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="text-sm font-medium text-slate-700">Starts At (optional)</label>
+                <label htmlFor="announcement-starts-at" className="text-sm font-medium text-slate-700">Starts At (optional)</label>
                 <input
+                  id="announcement-starts-at"
                   type="date"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   value={startsAt}
@@ -153,8 +156,9 @@ export default function AdminCreateAnnouncementPage() {
                 />
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-700">Ends At (optional)</label>
+                <label htmlFor="announcement-ends-at" className="text-sm font-medium text-slate-700">Ends At (optional)</label>
                 <input
+                  id="announcement-ends-at"
                   type="date"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   value={endsAt}

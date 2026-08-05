@@ -63,7 +63,7 @@ export default function AttachmentPicker({
         onClick={() => inputRef.current?.click()}
         className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-sm hover:shadow inline-flex items-center gap-2"
       >
-        <span>📎</span>
+        <span>📎</span>{" "}
         Choose Files to Attach
       </button>
 

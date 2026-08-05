@@ -559,8 +559,16 @@ export default function AdminUsersPage() {
       >
         {/* overlay */}
         <div
+          role="button"
+          tabIndex={0}
           className="absolute inset-0 bg-black/40"
           onClick={() => setDetailUser(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setDetailUser(null);
+            }
+          }}
         />
 
         {/* panel kanan */}
@@ -644,11 +652,12 @@ export default function AdminUsersPage() {
 
           <div className="space-y-4 py-2">
             <div>
-              <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">
+              <label htmlFor="reset-new-password" className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">
                 New Password
               </label>
               <div className="relative">
                 <input
+                  id="reset-new-password"
                   type={showNewPw ? "text" : "password"}
                   value={newPw}
                   onChange={(e) => setNewPw(e.target.value)}
@@ -668,11 +677,12 @@ export default function AdminUsersPage() {
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">
+              <label htmlFor="reset-confirm-password" className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">
                 Confirm New Password
               </label>
               <div className="relative">
                 <input
+                  id="reset-confirm-password"
                   type={showConfirmPw ? "text" : "password"}
                   value={confirmPw}
                   onChange={(e) => setConfirmPw(e.target.value)}

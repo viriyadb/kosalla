@@ -32,7 +32,10 @@ export function MainLayout({ user, children }: MainLayoutProps) {
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-black bg-opacity-50 lg:hidden z-30"
+          role="button"
+          tabIndex={0}
           onClick={closeSidebar}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); closeSidebar(); } }}
         />
       )}
 

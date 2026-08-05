@@ -55,7 +55,7 @@ export function DashboardOverview() {
   // restore pilihan tersimpan, lalu auto-pilih org pertama bila belum ada
   useEffect(() => {
     if (orgId != null || orgs.length === 0) return;
-    const saved = typeof window !== "undefined" ? Number(localStorage.getItem(ORG_KEY)) : NaN;
+    const saved = typeof window !== "undefined" ? Number(localStorage.getItem(ORG_KEY)) : Number.NaN;
     const exists = orgs.some((o) => o.id === saved);
     setOrgId(exists ? saved : orgs[0].id);
   }, [orgs, orgId]);
@@ -449,7 +449,7 @@ function SlaBadge({ pending, breached }: { pending: boolean; breached: boolean }
   if (breached) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600">
-        <span className="size-1.5 rounded-full bg-rose-500" />
+        <span className="size-1.5 rounded-full bg-rose-500" />{" "}
         Lewat SLA
       </span>
     );
@@ -457,14 +457,14 @@ function SlaBadge({ pending, breached }: { pending: boolean; breached: boolean }
   if (pending) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600">
-        <span className="size-1.5 rounded-full bg-amber-500" />
+        <span className="size-1.5 rounded-full bg-amber-500" />{" "}
         Belum selesai
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600">
-      <span className="size-1.5 rounded-full bg-emerald-500" />
+      <span className="size-1.5 rounded-full bg-emerald-500" />{" "}
       Tepat waktu
     </span>
   );

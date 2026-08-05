@@ -272,8 +272,9 @@ export default function LoginForm() {
 
             <form className="space-y-5" onSubmit={form.handleSubmit(onSubmit)}>
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-slate-700">Email</label>
+                <label htmlFor="login-email" className="text-sm font-semibold text-slate-700">Email</label>
                 <input
+                  id="login-email"
                   className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-slate-50 hover:bg-white"
                   placeholder="nama@viriya.com"
                   type="email"
@@ -286,12 +287,13 @@ export default function LoginForm() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-sm font-semibold text-slate-700">Password</label>
+                  <label htmlFor="login-password" className="text-sm font-semibold text-slate-700">Password</label>
                   <a href="#" className="text-xs text-blue-600 hover:text-blue-700 font-medium">
                    
                   </a>
                 </div>
                 <input
+                  id="login-password"
                   className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-slate-50 hover:bg-white"
                   placeholder=""
                   type="password"
@@ -303,10 +305,11 @@ export default function LoginForm() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-slate-700">Captcha</label>
+                <label htmlFor="login-captcha" className="text-sm font-semibold text-slate-700">Captcha</label>
                 <div className="flex items-center gap-3">
                   <div className="flex-1">
                     <input
+                      id="login-captcha"
                       className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-slate-50 hover:bg-white"
                       placeholder="Masukkan kode di samping"
                       {...form.register("captcha")}
