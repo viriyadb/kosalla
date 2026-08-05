@@ -1,5 +1,6 @@
 import { createContext, useCallback, useMemo, useState } from "react";
 import type { Toast, ToastType } from "@/types";
+import { secureRandom } from "@/lib/secure-random";
 
 type ToastContextType = {
   toasts: Toast[];
@@ -24,7 +25,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
 
   const showToast = useCallback(
     (message: string, type: ToastType = "info", duration = 5000) => {
-      const id = Math.random().toString(36).slice(2, 11);
+      const id = secureRandom().toString(36).slice(2, 11);
 
       const newToast: Toast = {
         id,

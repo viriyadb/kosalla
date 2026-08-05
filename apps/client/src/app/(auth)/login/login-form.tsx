@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import React, { useEffect, useState } from "react";
 
 import { login } from "@/lib/auth";
+import { secureRandom } from "@/lib/secure-random";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 
 const schema = z.object({
@@ -55,7 +56,7 @@ export default function LoginForm() {
     while (true) {
       out = "";
       for (let i = 0; i < length; i++) {
-        out += all[Math.floor(Math.random() * all.length)];
+        out += all[Math.floor(secureRandom() * all.length)];
       }
       if (/[0-9]/.test(out) && /[a-z]/.test(out) && /[A-Z]/.test(out)) break;
     }
@@ -79,10 +80,10 @@ export default function LoginForm() {
 
       // noise
       for (let i = 0; i < 4; i++) {
-        ctx.strokeStyle = `rgba(255,255,255,0.${Math.floor(Math.random() * 4) + 2})`;
+        ctx.strokeStyle = `rgba(255,255,255,0.${Math.floor(secureRandom() * 4) + 2})`;
         ctx.beginPath();
-        ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
-        ctx.lineTo(Math.random() * canvas.width, Math.random() * canvas.height);
+        ctx.moveTo(secureRandom() * canvas.width, secureRandom() * canvas.height);
+        ctx.lineTo(secureRandom() * canvas.width, secureRandom() * canvas.height);
         ctx.stroke();
       }
 
@@ -93,7 +94,7 @@ export default function LoginForm() {
       chars.forEach((ch, i) => {
         const x = spacing * (i + 1);
         const y = canvas.height / 2 + 10;
-        const angle = (Math.random() - 0.5) * 0.4;
+        const angle = (secureRandom() - 0.5) * 0.4;
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(angle);
