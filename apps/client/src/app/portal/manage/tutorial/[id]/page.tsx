@@ -606,8 +606,9 @@ export default function UserArticleDetailPage() {
 
             {/* Title */}
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-700">Title</label>
+              <label htmlFor="tutorial-title" className="mb-1.5 block text-sm font-semibold text-slate-700">Title</label>
               <input
+                id="tutorial-title"
                 className={inputCls}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}

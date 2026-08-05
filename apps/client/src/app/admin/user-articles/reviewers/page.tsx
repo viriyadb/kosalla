@@ -252,8 +252,9 @@ export default function AdminUserArticleReviewersPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="text-xs font-semibold text-slate-600">Scope</label>
+              <label htmlFor="reviewer-scope" className="text-xs font-semibold text-slate-600">Scope</label>
               <select
+                id="reviewer-scope"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                 value={scope}
                 onChange={(e) => {
@@ -268,8 +269,9 @@ export default function AdminUserArticleReviewersPage() {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600">Organization</label>
+              <label htmlFor="reviewer-organization" className="text-xs font-semibold text-slate-600">Organization</label>
               <select
+                id="reviewer-organization"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                 value={organizationId}
                 onChange={(e) => setOrganizationId(e.target.value)}
@@ -285,8 +287,9 @@ export default function AdminUserArticleReviewersPage() {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600">Product</label>
+              <label htmlFor="reviewer-product" className="text-xs font-semibold text-slate-600">Product</label>
               <select
+                id="reviewer-product"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                 value={productId}
                 onChange={(e) => setProductId(e.target.value)}
@@ -301,9 +304,10 @@ export default function AdminUserArticleReviewersPage() {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600">Reviewer Email (internal)</label>
+              <label htmlFor="reviewer-email" className="text-xs font-semibold text-slate-600">Reviewer Email (internal)</label>
               <div className="mt-1 flex gap-2">
                 <input
+                  id="reviewer-email"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   placeholder="contoh: staff@viriya..."
                   value={email}
@@ -366,8 +370,9 @@ export default function AdminUserArticleReviewersPage() {
           <div className="flex flex-col md:flex-row md:items-end gap-3 justify-between">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 w-full">
               <div>
-                <label className="text-xs font-semibold text-slate-600">Filter Scope</label>
+                <label htmlFor="reviewer-filter-scope" className="text-xs font-semibold text-slate-600">Filter Scope</label>
                 <select
+                  id="reviewer-filter-scope"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                   value={scopeFilter}
                   onChange={(e) => setScopeFilter(e.target.value)}
@@ -379,8 +384,9 @@ export default function AdminUserArticleReviewersPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-600">Filter Product</label>
+                <label htmlFor="reviewer-filter-product" className="text-xs font-semibold text-slate-600">Filter Product</label>
                 <select
+                  id="reviewer-filter-product"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                   value={productFilter}
                   onChange={(e) => setProductFilter(e.target.value)}
@@ -395,8 +401,9 @@ export default function AdminUserArticleReviewersPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-600">Filter Org</label>
+                <label htmlFor="reviewer-filter-org" className="text-xs font-semibold text-slate-600">Filter Org</label>
                 <select
+                  id="reviewer-filter-org"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                   value={orgFilter}
                   onChange={(e) => setOrgFilter(e.target.value)}

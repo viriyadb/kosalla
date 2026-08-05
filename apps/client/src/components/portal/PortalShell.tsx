@@ -362,7 +362,7 @@ export function PortalShell({
               onClick={() => router.push("/portal/tickets/new")}
               className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
             >
-              <span className="text-base font-bold leading-none">+</span>
+              <span className="text-base font-bold leading-none">+</span>{" "}
               Create Ticket
             </button>
           )}

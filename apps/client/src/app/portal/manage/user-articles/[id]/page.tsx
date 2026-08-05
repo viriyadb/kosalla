@@ -162,8 +162,9 @@ export default function ManageUserArticleDetailPage() {
         ) : (
           <div className="rounded-xl border bg-white p-5 shadow-sm space-y-3">
             <div>
-              <label className="text-sm font-medium text-slate-700">Title</label>
+              <label htmlFor="ua-title" className="text-sm font-medium text-slate-700">Title</label>
               <input
+                id="ua-title"
                 className="mt-1 w-full rounded-lg border px-3 py-2 text-sm disabled:bg-slate-50"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -172,8 +173,9 @@ export default function ManageUserArticleDetailPage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-slate-700">Content</label>
+              <label htmlFor="ua-content" className="text-sm font-medium text-slate-700">Content</label>
               <textarea
+                id="ua-content"
                 className="mt-1 w-full min-h-[320px] rounded-lg border px-3 py-2 text-sm disabled:bg-slate-50"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}

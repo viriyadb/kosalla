@@ -286,8 +286,9 @@ export default function AdminAnnouncementsPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <label className="text-xs text-slate-600">Per page</label>
+              <label htmlFor="announcements-per-page" className="text-xs text-slate-600">Per page</label>
               <select
+                id="announcements-per-page"
                 className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-700"
                 value={String(perPage)}
                 onChange={(e) => {

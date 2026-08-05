@@ -270,7 +270,7 @@ export default function TeamGroupsPage() {
             onChange={(e) => setActive(e.target.checked)}
             disabled={submitting}
             className="size-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-          />
+          />{" "}
           Active
         </label>
 

@@ -162,7 +162,7 @@ export default function ProductTypesPage() {
                 className="size-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500/30"
                 checked={assignActive}
                 onChange={(e) => setAssignActive(e.target.checked)}
-              />
+              />{" "}
               Active
             </label>
           </Field>

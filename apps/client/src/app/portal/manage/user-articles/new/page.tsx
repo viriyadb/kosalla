@@ -77,8 +77,9 @@ export default function NewManageUserArticlePage() {
 
         <div className="rounded-xl border bg-white p-5 shadow-sm space-y-3">
           <div>
-            <label className="text-sm font-medium text-slate-700">Title</label>
+            <label htmlFor="uan-title" className="text-sm font-medium text-slate-700">Title</label>
             <input
+              id="uan-title"
               className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -86,8 +87,9 @@ export default function NewManageUserArticlePage() {
           </div>
 
           <div>
-            <label className="text-sm font-medium text-slate-700">Content</label>
+            <label htmlFor="uan-content" className="text-sm font-medium text-slate-700">Content</label>
             <textarea
+              id="uan-content"
               className="mt-1 w-full min-h-[300px] rounded-lg border px-3 py-2 text-sm"
               value={content}
               onChange={(e) => setContent(e.target.value)}

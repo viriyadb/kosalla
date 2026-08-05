@@ -335,8 +335,9 @@ export default function TutorialWizard() {
           {stepIndex === 0 && (
             <div className="space-y-4">
               <div>
-                <label className="text-sm font-medium text-slate-700">Product</label>
+                <label htmlFor="tw-product" className="text-sm font-medium text-slate-700">Product</label>
                 <select
+                  id="tw-product"
                   className={cn(inputCls, "mt-1")}
                   value={productId === "" ? "" : String(productId)}
                   onChange={(e) => setProductId(e.target.value ? Number(e.target.value) : "")}
@@ -365,8 +366,9 @@ export default function TutorialWizard() {
               </div>
 
               <div>
-                <label className="text-sm font-medium text-slate-700">Title</label>
+                <label htmlFor="tw-title" className="text-sm font-medium text-slate-700">Title</label>
                 <input
+                  id="tw-title"
                   className={cn(inputCls, "mt-1")}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
