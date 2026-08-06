@@ -91,20 +91,22 @@ jobs:
         with:
           fetch-depth: 0
 
-      # --- FASE 3: aktifkan blok ini untuk coverage Vitest ---
-      # - name: Setup pnpm
-      #   uses: pnpm/action-setup@v4
-      #   with:
-      #     version: 10.27.0
-      # - name: Setup Node 22
-      #   uses: actions/setup-node@v4
-      #   with:
-      #     node-version: "22"
-      #     cache: pnpm
-      # - name: Install deps (workspace root, agar symlink @kosalla/shared terbentuk)
-      #   run: pnpm install --frozen-lockfile
-      # - name: Test + coverage (Vitest)
-      #   run: pnpm -C apps/client test:cov
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.27.0
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install deps (workspace root, agar symlink @kosalla/shared terbentuk)
+        run: pnpm install --frozen-lockfile
+
+      - name: Test + coverage (Vitest)
+        run: pnpm -C apps/client test:cov
 
       - name: SonarQube Scan - Client
         uses: SonarSource/sonarqube-scan-action@v5
