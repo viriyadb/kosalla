@@ -11,7 +11,7 @@ import { secureRandom } from "@/lib/secure-random";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 
 const schema = z.object({
-  email: z.string().email("Email tidak valid"),
+  email: z.email("Email tidak valid"),
   password: z.string().min(1, "Password harus diisi"),
   captcha: z.string().min(1, "Captcha wajib diisi"),
 });
