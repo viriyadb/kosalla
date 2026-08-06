@@ -558,17 +558,11 @@ export default function AdminUsersPage() {
         )}
       >
         {/* overlay */}
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
+          aria-label="Tutup detail"
           className="absolute inset-0 bg-black/40"
           onClick={() => setDetailUser(null)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              setDetailUser(null);
-            }
-          }}
         />
 
         {/* panel kanan */}
