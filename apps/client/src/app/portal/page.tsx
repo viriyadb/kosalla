@@ -255,13 +255,11 @@ export default function PortalDashboardPage() {
           ) : (
             <div className="divide-y divide-slate-100">
               {recentTickets.map((t) => (
-                <div
+                <button
                   key={t.id}
-                  role="button"
-                  tabIndex={0}
-                  className="flex cursor-pointer items-center gap-3 px-1 py-3 rounded hover:bg-slate-50 transition-colors"
+                  type="button"
+                  className="flex w-full text-left cursor-pointer items-center gap-3 px-1 py-3 rounded hover:bg-slate-50 transition-colors"
                   onClick={() => router.push(`/portal/tickets/${t.id}`)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); router.push(`/portal/tickets/${t.id}`); } }}
                 >
                   <span className="w-[96px] shrink-0 font-mono text-xs font-semibold text-slate-500">
                     {t.ticket_number}
@@ -270,7 +268,7 @@ export default function PortalDashboardPage() {
                     {t.subject}
                   </span>
                   <StatusBadge status={t.status} />
-                </div>
+                </button>
               ))}
             </div>
           )}
