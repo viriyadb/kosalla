@@ -352,6 +352,14 @@ export default function CreateTicketPage() {
         throw new Error(msg || `Submit gagal (status ${res.status})`);
       }
 
+      // Tiket sukses dibuat. Cek apakah ada peringatan lampiran gagal upload.
+      const json = await res.json().catch(() => null);
+      if (json?.attachment_warning) {
+        // Tiket TETAP terbuat (tidak duplikat). Beri tahu user lalu arahkan
+        // ke daftar tiket supaya bisa upload ulang di halaman detail.
+        alert(json.attachment_warning);
+      }
+
       // ✅ SENGAJA tidak setSubmitting(false) di sini.
       // Biar overlay tetap tampil sampai user pindah halaman (anti dobel submit).
       router.push("/portal/tickets");

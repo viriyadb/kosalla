@@ -5,6 +5,27 @@ import React, { useRef } from "react";
 const MAX_FILES = 5;
 const MAX_SIZE = 10 * 1024 * 1024; // 10MB
 
+// ✅ harus sama dengan aturan backend (TicketAttachmentController: mimes:...)
+const ALLOWED_EXT = [
+  "pdf",
+  "png",
+  "jpg",
+  "jpeg",
+  "doc",
+  "docx",
+  "xls",
+  "xlsx",
+  "txt",
+  "zip",
+];
+const ALLOWED_LABEL = ALLOWED_EXT.join(", ");
+const ACCEPT_ATTR = ALLOWED_EXT.map((e) => `.${e}`).join(",");
+
+function fileExt(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";
+}
+
 export default function AttachmentPicker({
   files,
   setFiles,
@@ -32,6 +53,10 @@ export default function AttachmentPicker({
         setError(`File "${f.name}" lebih dari 10MB.`);
         continue;
       }
+      if (!ALLOWED_EXT.includes(fileExt(f.name))) {
+        setError(`Tipe file "${f.name}" tidak didukung. Hanya: ${ALLOWED_LABEL}.`);
+        continue;
+      }
       next.push(f);
     }
 
@@ -53,6 +78,7 @@ export default function AttachmentPicker({
         ref={inputRef}
         type="file"
         multiple
+        accept={ACCEPT_ATTR}
         onChange={(e) => validateAndAdd(Array.from(e.target.files ?? []))}
         className="hidden"
       />
@@ -68,7 +94,7 @@ export default function AttachmentPicker({
       </button>
 
       <div className="text-xs text-slate-600">
-        Max <b>{MAX_FILES}</b> files, max <b>10MB</b> per file. File type bebas.
+        Max <b>{MAX_FILES}</b> files, max <b>10MB</b> per file. Tipe file: <b>{ALLOWED_LABEL}</b>.
       </div>
 
       {error ? (

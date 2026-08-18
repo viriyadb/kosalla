@@ -135,7 +135,14 @@ export async function POST(req: Request) {
 
   const uploadJson = await uploadRes.json().catch(() => null);
   if (!uploadRes.ok) {
-    return NextResponse.json(uploadJson ?? { message: "Upload failed" }, { status: uploadRes.status });
+    // ⚠️ Tiket SUDAH terbuat di atas. Jangan return status gagal —
+    // kalau gagal, FE akan meng-enable tombol & user submit lagi => tiket duplikat.
+    // Anggap tiket sukses (201) tapi sertakan attachment_warning agar FE bisa
+    // memberi tahu user untuk upload ulang di halaman detail tiket.
+    const warn =
+      uploadJson?.message ||
+      "Tiket berhasil dibuat, tetapi lampiran gagal diupload. Silakan upload ulang di halaman detail tiket.";
+    return NextResponse.json({ ...ticketJson, attachment_warning: warn }, { status: 201 });
   }
 
   return NextResponse.json({ ...ticketJson, attachments: uploadJson?.attachments }, { status: 201 });
