@@ -67,7 +67,9 @@ export function ticketFacts(
 
   facts.push(withBy({ label: "Dibuat", value: fmt(ticket.created_at) }, ticket.creator_name));
 
-  const closed = !!ticket.closed_at || ticket.status.toLowerCase() === "closed";
+  // "close" ikut dihitung, sama seperti halaman detail tiket.
+  const status = ticket.status.trim().toLowerCase();
+  const closed = !!ticket.closed_at || status === "closed" || status === "close";
   if (closed) {
     facts.push(withBy({ label: "Ditutup", value: ticket.closed_at ? fmt(ticket.closed_at) : "" }, ticket.closed_by_name));
     // Tiket lama yang closed tanpa closed_at: durasi tidak diketahui, jangan tampil "Terbuka".

@@ -46,6 +46,11 @@ describe("lib/ticket-facts ticketFacts", () => {
     expect(facts[1]).toEqual({ label: "Ditutup", value: "" });
   });
 
+  it("treats the legacy 'close' status as closed, like the ticket page does", () => {
+    const facts = ticketFacts({ status: "close", created_at: "2026-01-01T00:00:00Z" }, [], true, now, fmt);
+    expect(facts.map((f) => f.label)).toEqual(["Dibuat", "Ditutup"]);
+  });
+
   it("reopened ticket (closed_at cleared) is open again", () => {
     const facts = ticketFacts({ ...openTicket, closed_at: null, closed_by_name: null }, [], true, now, fmt);
     expect(facts.map((f) => f.label)).toEqual(["Dibuat", "Terbuka"]);

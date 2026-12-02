@@ -28,6 +28,8 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { ticketFacts } from "@/lib/ticket-facts";
+import { TicketFacts } from "@/components/portal/TicketFacts";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -45,6 +47,8 @@ type Ticket = {
   subject: string;
   status: string;
   created_at: string;
+  closed_at?: string | null;
+  closed_by_name?: string | null;
   description_html: string;
   category?: string | null;
   priority?: string | null;
@@ -346,6 +350,24 @@ export default function TicketDetailPage() {
   }, [ticket?.status]);
 
   const internal = useMemo(() => isInternal(meUser), [meUser]);
+
+  // Baris ringkasan (fitur 7): ikut berubah setelah loadTicket()/loadComments().
+  const facts = useMemo(() => {
+    if (!ticket) return [];
+    return ticketFacts(
+      {
+        status: ticket.status,
+        created_at: ticket.created_at,
+        creator_name: ticket.creator?.name,
+        closed_at: ticket.closed_at,
+        closed_by_name: ticket.closed_by_name,
+      },
+      comments,
+      internal,
+      new Date(),
+      fmtDate,
+    );
+  }, [ticket, comments, internal]);
   const canSend = !closed || internal;
   const busy = sending || closing;
 
@@ -574,6 +596,7 @@ export default function TicketDetailPage() {
                 <p className="mt-1 text-sm text-slate-500">
                   Ticket #{ticket.ticket_number}
                 </p>
+                <TicketFacts facts={facts} />
               </>
             ) : null}
           </div>
