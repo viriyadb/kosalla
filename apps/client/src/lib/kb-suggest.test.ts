@@ -1,11 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { extractKeywords, fetchKbSuggestions, highlightParts } from "./kb-suggest";
 import { apiFetch } from "./api";
 
 vi.mock("./api", () => ({ apiFetch: vi.fn() }));
 const api = vi.mocked(apiFetch);
 
-beforeEach(() => api.mockReset());
 
 describe("lib/kb-suggest extractKeywords", () => {
   it("lowercases, drops short words and stopwords, keeps order without duplicates", () => {
