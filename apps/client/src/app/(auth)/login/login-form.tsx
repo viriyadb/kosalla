@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -227,9 +228,9 @@ export default function LoginForm() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label htmlFor="login-password" className="text-sm font-semibold text-slate-700">Password</label>
-                  <a href="#" className="text-xs text-blue-600 hover:text-blue-700 font-medium">
-                   
-                  </a>
+                  <Link href="/forgot-password" className="text-xs text-blue-600 hover:text-blue-700 font-medium">
+                    Lupa password?
+                  </Link>
                 </div>
                 <input
                   id="login-password"

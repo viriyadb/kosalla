@@ -4,7 +4,9 @@ import { API_BASE } from "@/lib/auth";
 
 const GENERIC_ERROR = "Permintaan gagal. Coba lagi sebentar lagi.";
 
-async function post(path: string, body: unknown): Promise<{ status: number; data: any } | null> {
+type ApiBody = { message?: string; errors?: Record<string, string[]> } | null;
+
+async function post(path: string, body: unknown): Promise<{ status: number; data: ApiBody } | null> {
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       method: "POST",
@@ -12,7 +14,7 @@ async function post(path: string, body: unknown): Promise<{ status: number; data
       body: JSON.stringify(body),
       cache: "no-store",
     });
-    const data = await res.json().catch(() => null);
+    const data = (await res.json().catch(() => null)) as ApiBody;
     return { status: res.status, data };
   } catch {
     return null;
@@ -47,7 +49,7 @@ export async function resetPassword(input: {
 
   const message = res.data?.message;
   if (res.status === 200 && message) return { status: "ok", message };
-  if (res.status === 422 && res.data?.errors?.token) return { status: "invalid_link", message: res.data.errors.token[0] ?? message };
+  if (res.status === 422 && res.data?.errors?.token) return { status: "invalid_link", message: res.data.errors.token[0] ?? message ?? "" };
   if (res.status === 422 && res.data?.errors?.password) return { status: "weak_password", message: "Password belum memenuhi syarat." };
   if (res.status === 429 && message) return { status: "error", message };
   return { status: "error", message: GENERIC_ERROR };
