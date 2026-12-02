@@ -60,6 +60,7 @@ Route::prefix('auth')->group(function () {
 
     // Lupa password (fitur 14 fase 2)
     Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:password-reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset');
 });
 
 /**
