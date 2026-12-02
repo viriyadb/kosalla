@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import React, { useEffect, useState } from "react";
 
 import { login } from "@/lib/auth";
-import { secureRandom } from "@/lib/secure-random";
+import { generateCaptchaCode, renderCaptchaImage } from "@/lib/captcha";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 
 const schema = z.object({
@@ -38,71 +38,10 @@ export default function LoginForm() {
 
   // generate captcha sederhana (kombinasi huruf besar/kecil + angka, min 1 digit)
   function regenCaptcha() {
-    const newCode = generateCode();
+    const newCode = generateCaptchaCode();
     setCaptchaText(newCode);
-    setCaptchaImage(generateImage(newCode));
+    setCaptchaImage(renderCaptchaImage(newCode));
     form.setValue("captcha", "");
-  }
-
-    function generateCode() {
-    const lowers = "abcdefghijkmnopqrstuvwxyz";
-    const uppers = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-    const digits = "23456789";
-    const all = lowers + uppers + digits;
-
-    let out = "";
-    // pastikan ada minimal 1 digit, 1 lower, 1 upper
-    const length = 6;
-    while (true) {
-      out = "";
-      for (let i = 0; i < length; i++) {
-        out += all[Math.floor(secureRandom() * all.length)];
-      }
-      if (/[0-9]/.test(out) && /[a-z]/.test(out) && /[A-Z]/.test(out)) break;
-    }
-
-      return out;
-    }
-
-    function generateImage(text: string) {
-      const canvas = document.createElement("canvas");
-      canvas.width = 160;
-      canvas.height = 50;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return "";
-
-      // background
-      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-      grad.addColorStop(0, "#0f172a");
-      grad.addColorStop(1, "#1e293b");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // noise
-      for (let i = 0; i < 4; i++) {
-        ctx.strokeStyle = `rgba(255,255,255,0.${Math.floor(secureRandom() * 4) + 2})`;
-        ctx.beginPath();
-        ctx.moveTo(secureRandom() * canvas.width, secureRandom() * canvas.height);
-        ctx.lineTo(secureRandom() * canvas.width, secureRandom() * canvas.height);
-        ctx.stroke();
-      }
-
-      ctx.font = "bold 28px 'Courier New', monospace";
-      ctx.fillStyle = "#e2e8f0";
-      const chars = text.split("");
-      const spacing = canvas.width / (chars.length + 1);
-      chars.forEach((ch, i) => {
-        const x = spacing * (i + 1);
-        const y = canvas.height / 2 + 10;
-        const angle = (secureRandom() - 0.5) * 0.4;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(angle);
-        ctx.fillText(ch, -8, 0);
-        ctx.restore();
-      });
-
-      return canvas.toDataURL("image/png");
   }
 
   const onSubmit = async (values: FormValues) => {
