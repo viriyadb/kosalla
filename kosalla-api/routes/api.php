@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\ContractController;
@@ -56,6 +57,9 @@ Route::options('{any}', function (Request $request) {
  */
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login']);
+
+    // Lupa password (fitur 14 fase 2)
+    Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:password-reset');
 });
 
 /**
