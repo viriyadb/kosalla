@@ -4,7 +4,7 @@ const RAW =
   "https://api.kosalla.viriyadb.com";
 
 const BASE = RAW.replace(/\/$/, "");
-const API_BASE = BASE.endsWith("/api") ? BASE : `${BASE}/api`;
+export const API_BASE = BASE.endsWith("/api") ? BASE : `${BASE}/api`;
 
 export type LoginResponse = {
   token: string;
