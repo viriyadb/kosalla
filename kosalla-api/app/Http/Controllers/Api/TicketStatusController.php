@@ -7,6 +7,7 @@ use App\Http\Requests\Ticket\UpdateTicketStatusRequest;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Services\Assignment\TicketAssignmentService;
+use App\Services\TicketAccessService;
 use Illuminate\Support\Facades\DB;
 
 class TicketStatusController extends Controller
@@ -26,8 +27,19 @@ class TicketStatusController extends Controller
         $data = $request->validated();
         $user = $request->user();
 
+        // Penjaga akses yang sama dengan daftar/detail tiket.
+        if (!app(TicketAccessService::class)->canView($user, $ticket)) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
         $wasClosed = $assignment->isClosed($ticket);
         $toClosed = $data['status'] === 'closed';
+
+        // Sudah closed dan diminta closed lagi: idempoten, jangan timpa
+        // closed_at/closed_by/resolved_at penutup pertama.
+        if ($toClosed && $wasClosed) {
+            return $ticket->load(['assignee', 'teamGroup']);
+        }
 
         $as = null;
         if ($toClosed && !$wasClosed) {

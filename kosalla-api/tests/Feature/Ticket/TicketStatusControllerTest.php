@@ -79,6 +79,31 @@ class TicketStatusControllerTest extends ApiTestCase
         $this->assertSame($admin->id, (int) $fresh->closed_by);
     }
 
+    public function test_closing_an_already_closed_ticket_keeps_original_close_fields(): void
+    {
+        $this->seedSpatieRoles();
+
+        $admin = $this->actingAsRole('superadmin');
+        $admin->assignRole('super-admin');
+
+        $closer = $this->userWithRole('viriyastaff');
+        $closedAt = now()->subDays(3)->startOfSecond();
+        $ticket = Ticket::factory()->create([
+            'status'    => 'closed',
+            'closed_at' => $closedAt,
+            'closed_by' => $closer->id,
+        ]);
+
+        $this->patchJson("/api/tickets/{$ticket->id}/status", ['status' => 'closed'])
+            ->assertOk()
+            ->assertJsonFragment(['status' => 'closed']);
+
+        $fresh = $ticket->fresh();
+        $this->assertSame($closer->id, (int) $fresh->closed_by);
+        $this->assertEquals($closedAt->toDateTimeString(), $fresh->closed_at->toDateTimeString());
+        $this->assertSame(0, $ticket->events()->count());
+    }
+
     public function test_invalid_status_is_rejected(): void
     {
         $this->seedSpatieRoles();
