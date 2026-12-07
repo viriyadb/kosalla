@@ -57,6 +57,82 @@ class PortalKbController extends Controller
         return $this->ownedProducts->ownedMasterProductIds($orgId);
     }
 
+    /** Kata umum yang dibuang dari subject sebelum dicari (fitur 12, sama dengan mockup). */
+    private const SUGGEST_STOPWORDS = [
+        'yang', 'dan', 'di', 'ke', 'dari', 'setelah', 'sebelum', 'tidak', 'bisa', 'saat', 'untuk', 'pada',
+        'ini', 'itu', 'ada', 'sudah', 'saya', 'kami', 'dengan', 'atau', 'jadi', 'juga', 'masih', 'sejak',
+        'tolong', 'mohon', 'kenapa', 'gimana', 'bagaimana', 'tiap', 'setiap',
+    ];
+
+    /**
+     * GET /api/portal/kb/suggest?q=<subject>
+     * Saran sampai 3 artikel terbit dari produk milik org, dicocokkan per kata kunci:
+     * judul +3, isi +1. Tanpa AI (fitur 12 fase 2).
+     */
+    public function suggest(Request $request)
+    {
+        $orgId = $this->resolveOrgId($request);
+
+        $keywords = collect(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower((string) $request->query('q', '')), -1, PREG_SPLIT_NO_EMPTY))
+            ->filter(fn ($w) => mb_strlen($w) >= 3 && !in_array($w, self::SUGGEST_STOPWORDS, true))
+            ->unique()
+            ->values()
+            ->all();
+
+        $ownedProductIds = $this->ownedMasterProductIds($orgId);
+        if (empty($keywords) || empty($ownedProductIds)) {
+            return response()->json(['data' => []]);
+        }
+
+        // Escape wildcard LIKE supaya '%' / '_' di subject diperlakukan sebagai huruf biasa.
+        $like = fn (string $w) => '%' . addcslashes($w, '\\%_') . '%';
+
+        $candidates = DB::table('kb_articles as k')
+            ->leftJoin('master_products as mp', 'mp.id', '=', 'k.product_id')
+            ->select(['k.id', 'k.title', 'k.slug', 'k.body_html', 'k.published_at', DB::raw('mp.name as product_name')])
+            ->where('k.status', 'published')
+            ->whereNotNull('k.published_at')
+            ->whereIn('k.product_id', $ownedProductIds)
+            ->where(function ($q) use ($keywords, $like) {
+                foreach ($keywords as $w) {
+                    $q->orWhereRaw("k.title ILIKE ? ESCAPE '\\'", [$like($w)])
+                      ->orWhereRaw("k.body_html ILIKE ? ESCAPE '\\'", [$like($w)]);
+                }
+            })
+            ->orderByDesc('k.published_at')
+            ->limit(50)
+            ->get();
+
+        $data = $candidates
+            ->map(function ($a) use ($keywords) {
+                $title = mb_strtolower($a->title);
+                $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $a->body_html))));
+                $body = mb_strtolower($text);
+                $score = 0;
+                foreach ($keywords as $w) {
+                    if (str_contains($title, $w)) $score += 3;
+                    if (str_contains($body, $w)) $score += 1;
+                }
+                $excerpt = mb_strlen($text) > 140 ? rtrim(mb_substr($text, 0, 140)) . '…' : $text;
+
+                return ['score' => $score, 'published_at' => $a->published_at, 'item' => [
+                    'id' => $a->id,
+                    'title' => $a->title,
+                    'slug' => $a->slug,
+                    'product_name' => $a->product_name,
+                    'excerpt' => $excerpt,
+                    'keywords' => $keywords,
+                ]];
+            })
+            ->filter(fn ($r) => $r['score'] > 0)
+            ->sort(fn ($x, $y) => [$y['score'], $y['published_at']] <=> [$x['score'], $x['published_at']])
+            ->take(3)
+            ->pluck('item')
+            ->values();
+
+        return response()->json(['data' => $data]);
+    }
+
     /**
      * GET /api/portal/kb/articles
      * Query:

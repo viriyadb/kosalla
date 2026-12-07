@@ -114,6 +114,7 @@ Route::middleware('auth:sanctum')->group(function () {
             // KB Reader
             Route::prefix('kb')->group(function () {
                 Route::get('articles', [PortalKbController::class, 'index']);
+                Route::get('suggest', [PortalKbController::class, 'suggest']); // saran artikel dari subject tiket (fitur 12)
                 Route::get('articles/{slug}/export-pdf', [PortalKbController::class, 'exportPdf']);
                 Route::get('articles/{slug}', [PortalKbController::class, 'show']);
             });

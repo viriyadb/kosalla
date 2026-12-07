@@ -19,6 +19,7 @@ import RichTextEditor from "@/components/portal/RichTextEditor";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { KbSuggestions } from "@/components/portal/KbSuggestions";
 
 type Me = {
   id: number;
@@ -163,6 +164,8 @@ export default function CreateTicketPage() {
 
   // Minimal fields
   const [subject, setSubject] = useState("");
+  // Saran artikel KB (fitur 12): "Masalah saya selesai" menyembunyikan form tanpa membuang isian.
+  const [solved, setSolved] = useState(false);
   const [category, setCategory] = useState("");
   const [inventoryItemId, setInventoryItemId] = useState<number | "">("");
   const [priority, setPriority] = useState("Normal");
@@ -410,7 +413,20 @@ export default function CreateTicketPage() {
           </button>
         </div>
 
-        <div className="space-y-5">
+        {solved && (
+          <div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50 p-6 text-sm text-teal-800">
+            <p className="font-semibold">Senang masalahnya sudah selesai. Tiket tidak dibuat.</p>
+            <button
+              type="button"
+              onClick={() => setSolved(false)}
+              className="rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100"
+            >
+              Kembali ke form
+            </button>
+          </div>
+        )}
+
+        <div className={cn("space-y-5", solved && "hidden")}>
           {/* Knowledge base hint */}
           <div className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
             <Info className="mt-0.5 size-4 shrink-0 text-sky-500" />
@@ -442,6 +458,7 @@ export default function CreateTicketPage() {
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Masukkan ringkasan singkat dari issue Anda…"
             />
+            <KbSuggestions subject={subject} onSolved={() => setSolved(true)} />
           </SectionCard>
 
           {/* BASIC + ADDITIONAL */}
