@@ -4,7 +4,6 @@ namespace Tests\Feature\Penugasan;
 
 use App\Models\Organization;
 use App\Models\Ticket;
-use App\Notifications\TicketCreatedNotification;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
@@ -24,39 +23,6 @@ class CurrentBehaviourTest extends ApiTestCase
         parent::setUp();
         Cache::flush();
         Notification::fake();
-    }
-
-    public function test_store_keeps_payload_handler_and_leaves_division_empty(): void
-    {
-        [$org, $location] = $this->orgWithContract();
-        $team = $this->division($org);
-        $lead = $this->member($team, 'team-lead');
-        $item = $this->productFor($org, $team);
-        Sanctum::actingAs($this->customer($org, $location));
-
-        $id = $this->postJson('/api/portal/tickets', $this->ticketPayload($item, ['assigned_to' => $lead->id]))
-            ->assertCreated()
-            ->json('data.id');
-
-        $ticket = Ticket::find($id);
-        $this->assertSame($lead->id, (int) $ticket->assigned_to);
-        $this->assertNull($ticket->team_group_id);
-    }
-
-    public function test_new_ticket_email_goes_to_every_member_of_attached_teams(): void
-    {
-        [$org, $location] = $this->orgWithContract();
-        $team = $this->division($org);
-        $lead = $this->member($team, 'team-lead');
-        $engineer = $this->member($team);
-        $item = $this->productFor($org, $team);
-        Sanctum::actingAs($this->customer($org, $location));
-
-        $this->postJson('/api/portal/tickets', $this->ticketPayload($item, ['assigned_to' => $lead->id]))
-            ->assertCreated();
-
-        Notification::assertSentTo($engineer, TicketCreatedNotification::class);
-        Notification::assertSentTo($lead, TicketCreatedNotification::class);
     }
 
     public function test_transfer_overwrites_handler_with_target_lead_without_db_trace(): void

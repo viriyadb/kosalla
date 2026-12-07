@@ -63,6 +63,49 @@ class NotificationRecipientService
     }
 
     /**
+     * Penerima email TIKET BARU (paket penugasan, fitur 9):
+     * - sisi customer tidak berubah: semua user organisasi tiket + pembuat;
+     * - sisi Viriya: hanya PIC; tiket menunggu PIC → Team Lead aktif divisi;
+     *   tiket tanpa divisi → perilaku lama (anggota tim yang di-attach ke org).
+     *
+     * @return Collection<int, User>
+     */
+    public function newTicketRecipients(Ticket $ticket, User $creator): Collection
+    {
+        if ($ticket->assigned_to) {
+            $staff = User::whereKey($ticket->assigned_to)->get();
+        } elseif ($ticket->team_group_id) {
+            $staff = $this->divisionLeads((int) $ticket->team_group_id, (int) $ticket->organization_id);
+        } else {
+            $staff = $this->getTeamRecipientsForTicket($ticket);
+        }
+
+        return $staff
+            ->merge($this->getOrganizationUsers($ticket))
+            ->push($creator)
+            ->filter(fn ($u) => $u && !empty($u->email))
+            ->unique('id')
+            ->values();
+    }
+
+    /**
+     * Team Lead aktif sebuah divisi yang sah menerima notifikasi tiket org ini.
+     *
+     * @return Collection<int, User>
+     */
+    public function divisionLeads(int $teamGroupId, int $organizationId): Collection
+    {
+        return User::whereHas('teamGroups', function ($q) use ($teamGroupId) {
+            $q->where('team_groups.id', $teamGroupId)
+                ->where('team_group_user.role', 'team-lead')
+                ->where('team_group_user.is_active', true);
+        })
+            ->get()
+            ->filter(fn ($u) => $this->mayReceive($u, $organizationId))
+            ->values();
+    }
+
+    /**
      * Penerima berbasis team (organisation_attach_teams) — perilaku lama.
      * = anggota AKTIF semua tim yang di-attach ke org tiket, difilter
      * mayReceive(). Fallback ke seluruh viriyastaff bila org tanpa tim/anggota.

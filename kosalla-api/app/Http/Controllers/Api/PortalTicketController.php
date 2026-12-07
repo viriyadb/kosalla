@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use App\Services\NotificationRecipientService;
+use App\Services\Assignment\TicketAssignmentService;
 
 class PortalTicketController extends Controller
 {
@@ -199,26 +200,11 @@ class PortalTicketController extends Controller
             ], 403);
         }
 
-        // Handler (Team Lead) — guard di application layer (pengganti rule `exists`).
-        // Jika assigned_to dikirim, pastikan user tsb benar Team Lead aktif dari
-        // team PIC produk yang dipilih, DAN org reporter ter-attach ke team itu.
-        // Mencegah manipulasi payload.
-        $assignedTo = $payload['assigned_to'] ?? null;
-        if ($assignedTo !== null) {
-            $inventoryItemId = (int) ($payload['inventory_item_id'] ?? 0);
-            $isValidHandler = $inventoryItemId > 0
-                && app(\App\Services\ProductHandlerService::class)
-                    ->isValidHandlerForProduct((int) $assignedTo, $inventoryItemId, (int) $user->organization_id);
+        // PIC dipilih sistem (paket penugasan, fitur 9). Field assigned_to dari
+        // klien lama tetap diterima validasi tapi DIABAIKAN.
+        $assignment = app(TicketAssignmentService::class);
 
-            if (!$isValidHandler) {
-                return response()->json([
-                    'message' => 'Handler tidak valid. Handler harus Team Lead dari team PIC produk yang dipilih.',
-                    'errors' => ['assigned_to' => ['Handler tidak valid.']],
-                ], 422);
-            }
-        }
-
-        $ticket = DB::transaction(function () use ($user, $payload, $assignedTo) {
+        $ticket = DB::transaction(function () use ($user, $payload, $assignment) {
             // ticket_number unik per organisasi: TCK-{ORGID}-{YYYYMMDD}-{NNNN}
             $date = now()->format('Ymd');
             $prefix = "TCK-{$user->organization_id}-{$date}-";
@@ -244,9 +230,6 @@ class PortalTicketController extends Controller
                 'location_id' => $user->location_id,
                 'created_by' => $user->id,
                 'ticket_number' => $ticketNumber,
-
-                // Handler terpilih (Team Lead) — null jika tidak dipilih.
-                'assigned_to' => $assignedTo,
 
                 'subject' => $payload['subject'],
                 'category' => $payload['category'] ?? null,
@@ -276,6 +259,9 @@ class PortalTicketController extends Controller
                 'schedule_comment' => $payload['schedule_comment'] ?? null,
             ]);
 
+            // Riwayat "dibuat" + divisi dari produk + PIC otomatis (satu transaksi).
+            $assignment->assignOnCreate($ticket, $user);
+
             return $ticket;
         });
 
@@ -290,18 +276,11 @@ class PortalTicketController extends Controller
             ]);
         }
 
-        // EMAIL NOTIF: kirim ke member tim yang di-attach ke organisasi tiket,
-        // plus creator. (organisation_attach_teams — tidak lagi pakai routing service.)
+        // EMAIL NOTIF: sisi Viriya cukup PIC (menunggu → Team Lead divisi; tanpa
+        // divisi → tim yang di-attach, perilaku lama); sisi customer tetap
+        // semua user organisasi + pembuat.
         $service = app(NotificationRecipientService::class);
-        $ticket->loadMissing(['assignee:id,name,email']);
-
-        $recipients = $service
-            ->getRecipientsForTicket($ticket) // broadcast org + team
-            ->push($user)              // creator
-            ->push($ticket->assignee)  // handler/assigned_to (eksplisit)
-            ->filter(fn ($u) => $u && !empty($u->email))
-            ->unique('id')
-            ->values();
+        $recipients = $service->newTicketRecipients($ticket, $user);
 
         $ticket->loadMissing([
             'location:id,name,organization_id,branch_id',
