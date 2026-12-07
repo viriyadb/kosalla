@@ -34,6 +34,7 @@ class PasswordChangedNotification extends Notification implements ShouldQueue
                     ->timezone('Asia/Jakarta')
                     ->locale('id')
                     ->translatedFormat('j M Y, H.i') . ' WIB',
+                'loginUrl' => rtrim((string) config('app.frontend_url'), '/') . '/login',
             ]);
     }
 }

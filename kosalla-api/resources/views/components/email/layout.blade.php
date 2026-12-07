@@ -28,7 +28,7 @@
   <tr><td style="background:#0f766e;border-radius:14px 14px 0 0;padding:18px 28px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr>
       <td style="{!! $ff !!}font-size:18px;font-weight:800;letter-spacing:0.1em;color:#ffffff;">KOSALLA</td>
-      <td align="right" style="font-family:Consolas,Menlo,monospace;font-size:12px;color:#99f6e4;">@if($ticketNumber){{ $ticketNumber }}@else Ticketing &amp; KMS @endif</td>
+      <td align="right" style="font-family:Consolas,Menlo,monospace;font-size:12px;color:#99f6e4;">{{ $ticketNumber ?: 'Ticketing & KMS' }}</td>
     </tr></table>
   </td></tr>
 @if($internal)
