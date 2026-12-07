@@ -2,10 +2,11 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ticket as TicketIcon, CheckCircle2, Timer } from "lucide-react";
+import { Ticket as TicketIcon, CheckCircle2, Timer, FileDown } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatDurationShort } from "@/lib/dashboard";
+import { ReportPdfDialog } from "@/components/portal/ReportPdfDialog";
 
 type Ticket = {
   id: number;
@@ -29,6 +30,15 @@ type Paginated<T> = {
   organization?: { id: number; name: string };
   organizations?: Array<{ id: number; name: string }>;
 };
+
+type MeUser = { master_role_id?: number | null; master_role?: string | null };
+
+/** Export PDF (fitur 6) hanya untuk superadmin & staf Viriya. */
+function canExportPdf(me: MeUser | null): boolean {
+  const id = Number(me?.master_role_id ?? 0);
+  const name = String(me?.master_role ?? "").toLowerCase();
+  return id === 1 || id === 2 || name === "superadmin" || name === "viriyastaff";
+}
 
 function fmtDate(iso: string) {
   try {
@@ -111,6 +121,10 @@ export default function TicketHistoryPage() {
     closed: number;
     avgResponseMs: number | null;
   }>({ open: 0, closed: 0, avgResponseMs: null });
+
+  // Export PDF report (fitur 6)
+  const [canExport, setCanExport] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
 
   const didInitRef = useRef(false);
 
@@ -206,6 +220,17 @@ export default function TicketHistoryPage() {
     setCurrentPage(1);
     loadTickets({ tab, page: 1 });
   }
+
+  // Peran user: tombol Unduh PDF hanya untuk superadmin & staf Viriya.
+  useEffect(() => {
+    let alive = true;
+    apiFetch<{ user: MeUser }>("/auth/me")
+      .then((res) => alive && setCanExport(canExportPdf(res?.user ?? null)))
+      .catch(() => alive && setCanExport(false));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Init: load stats + tickets in parallel
   useEffect(() => {
@@ -312,16 +337,43 @@ export default function TicketHistoryPage() {
             )}
           </div>
 
-          <button
-            type="button"
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-60"
-            onClick={() => loadTickets()}
-            disabled={loading}
-          >
-            ↻ Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            {canExport && (
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-4 py-2 text-sm font-medium text-teal-700 hover:bg-teal-100 transition-colors shadow-sm"
+                onClick={() => setPdfOpen(true)}
+              >
+                <FileDown className="size-4" />
+                Unduh PDF
+              </button>
+            )}
+            <button
+              type="button"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-60"
+              onClick={() => loadTickets()}
+              disabled={loading}
+            >
+              ↻ Refresh
+            </button>
+          </div>
         </div>
       </div>
+
+      {canExport && (
+        <ReportPdfDialog
+          open={pdfOpen}
+          onOpenChange={setPdfOpen}
+          organizations={
+            orgOptions.length > 0
+              ? orgOptions
+              : orgId !== "" && orgName !== "-"
+              ? [{ id: orgId, name: orgName }]
+              : []
+          }
+          defaultOrganizationId={orgId}
+        />
+      )}
 
       {/* Ticket table card */}
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">

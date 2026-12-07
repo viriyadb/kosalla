@@ -21,6 +21,7 @@ import { apiFetch, apiUpload, downloadWithAuth } from "@/lib/api";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
 import { useUploadQueue } from "@/hooks/useUploadQueue";
 import { missingUploadIds } from "@/lib/uploads";
+import { TicketPdfButton } from "@/components/portal/TicketPdfButton";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import {
   Dialog,
@@ -616,7 +617,16 @@ export default function TicketDetailPage() {
             ) : null}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-start justify-end gap-2">
+            {/* Export PDF (fitur 6): superadmin & staf Viriya saja */}
+            {!meLoading && internal && ticket && (
+              <TicketPdfButton
+                ticketId={ticket.id}
+                ticketNumber={ticket.ticket_number}
+                disabled={busy}
+              />
+            )}
+
             <button
               type="button"
               onClick={loadAll}

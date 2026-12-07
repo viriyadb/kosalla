@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  FileDown,
   Inbox,
   Info,
   PlusCircle,
@@ -25,6 +26,7 @@ import {
   type StatusSlice,
 } from "@/lib/dashboard";
 import { getOrganizations } from "@/lib/organizations";
+import { downloadPdf, reportFallbackName, reportPdfUrl } from "@/lib/ticket-pdf";
 import { cn } from "@/lib/utils";
 import { StatusDonut } from "./StatusDonut";
 
@@ -42,6 +44,7 @@ export function DashboardOverview() {
   const [statusFilter, setStatusFilter] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
+  const [exportingPdf, setExportingPdf] = useState(false);
   const dateError = from !== "" && to !== "" && from > to;
 
   // daftar organisasi untuk selector
@@ -80,6 +83,23 @@ export function DashboardOverview() {
       setExportError(e?.message ?? "Gagal export report.");
     } finally {
       setExporting(false);
+    }
+  }
+
+  // Export PDF report (fitur 6): filter sama dengan Excel, maks 500 tiket (dicek server).
+  async function handleExportPdf() {
+    if (orgId == null || dateError) return;
+    setExportingPdf(true);
+    setExportError("");
+    try {
+      await downloadPdf(
+        reportPdfUrl({ organizationId: orgId, from, to, status: statusFilter }),
+        reportFallbackName(orgId, from, to)
+      );
+    } catch (e: unknown) {
+      setExportError(e instanceof Error && e.message ? e.message : "Gagal membuat PDF. Coba lagi.");
+    } finally {
+      setExportingPdf(false);
     }
   }
 
@@ -185,6 +205,14 @@ export function DashboardOverview() {
           >
             <Download className={cn("size-3.5", exporting && "animate-pulse")} />
             {exporting ? "Menyiapkan…" : "Export Excel"}
+          </button>
+          <button
+            onClick={handleExportPdf}
+            disabled={orgId == null || exportingPdf || dateError}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 text-xs font-semibold text-teal-700 transition-colors hover:bg-teal-100 disabled:opacity-50"
+          >
+            <FileDown className={cn("size-3.5", exportingPdf && "animate-pulse")} />
+            {exportingPdf ? "Menyiapkan…" : "Export PDF"}
           </button>
           <button
             onClick={() => refetch()}
