@@ -92,7 +92,15 @@ class PortalReassignController extends Controller
         [$reason, $note] = $this->reasonFor($user);
 
         try {
-            DB::transaction(function () use ($plan, $tickets, $actor, $reason, $note) {
+            DB::transaction(function () use ($plan, $tickets, $actor, $reason, $note, $team, $user, $ids) {
+                // Periksa ulang pada baris terkunci: tiket bisa saja sudah diganti PIC-nya,
+                // dilempar, atau ditutup sejak rencana dihitung.
+                // (FOR UPDATE tidak boleh dipakai bersama COUNT di Postgres, jadi ambil id-nya.)
+                $still = $this->activeTickets($team->id, $user->id)->whereIn('id', $ids)->lockForUpdate()->pluck('id')->count();
+                if ($still !== count($ids)) {
+                    throw new \DomainException('Sebagian tiket baru saja berubah. Muat ulang lalu coba lagi.');
+                }
+
                 foreach ($plan as $p) {
                     $this->assignment->changePic($tickets->firstWhere('id', $p['ticket_id']), $actor, $p['to_user_id'], $reason, $note);
                 }

@@ -176,6 +176,34 @@ class ReassignTest extends ApiTestCase
         $this->assertNotSame($this->dimas->id, (int) $a->fresh()->assigned_to);
     }
 
+    public function test_ticket_changed_after_planning_aborts_everything(): void
+    {
+        $a = $this->dimasTicket('high', '1 day');
+        $b = $this->dimasTicket('low', '2 days');
+        // Rencana dihitung, lalu tiket b ditutup orang lain sebelum eksekusi.
+        $this->app->bind(\App\Services\Assignment\ReassignPlanner::class, fn ($app) => new class($app->make(\App\Services\Assignment\PicPicker::class), $b->id) extends \App\Services\Assignment\ReassignPlanner {
+            public function __construct(\App\Services\Assignment\PicPicker $p, private int $closeId)
+            {
+                parent::__construct($p);
+            }
+
+            public function plan(int $teamId, int $fromUserId, \Illuminate\Support\Collection $tickets, string $mode, ?int $toUserId): array
+            {
+                $plan = parent::plan($teamId, $fromUserId, $tickets, $mode, $toUserId);
+                Ticket::whereKey($this->closeId)->update(['status' => 'closed']);
+
+                return $plan;
+            }
+        });
+        Sanctum::actingAs($this->lead);
+
+        $this->postJson($this->url(), ['ticket_ids' => [$a->id, $b->id], 'mode' => 'auto'])
+            ->assertStatus(422)->assertJsonPath('message', 'Sebagian tiket baru saja berubah. Muat ulang lalu coba lagi.');
+
+        $this->assertSame($this->dimas->id, (int) $a->fresh()->assigned_to);
+        $this->assertSame(0, TicketEvent::where('type', TicketEvent::PIC_CHANGED)->count());
+    }
+
     public function test_validation(): void
     {
         Sanctum::actingAs($this->lead);
