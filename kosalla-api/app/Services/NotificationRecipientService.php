@@ -65,8 +65,9 @@ class NotificationRecipientService
     /**
      * Penerima email TIKET BARU (paket penugasan, fitur 9):
      * - sisi customer tidak berubah: semua user organisasi tiket + pembuat;
-     * - sisi Viriya: hanya PIC; tiket menunggu PIC → Team Lead aktif divisi;
-     *   tiket tanpa divisi → perilaku lama (anggota tim yang di-attach ke org).
+     * - sisi Viriya: hanya PIC; tiket menunggu PIC → Team Lead aktif divisi
+     *   (divisi tanpa Team Lead aktif → perilaku lama); tiket tanpa divisi →
+     *   perilaku lama (anggota tim yang di-attach ke org).
      *
      * @return Collection<int, User>
      */
@@ -76,6 +77,11 @@ class NotificationRecipientService
             $staff = User::whereKey($ticket->assigned_to)->get();
         } elseif ($ticket->team_group_id) {
             $staff = $this->divisionLeads((int) $ticket->team_group_id, (int) $ticket->organization_id);
+            if ($staff->isEmpty()) {
+                // Divisi tanpa Team Lead aktif → perilaku lama, supaya tetap
+                // ada staf yang tahu tiket ini.
+                $staff = $this->getTeamRecipientsForTicket($ticket);
+            }
         } else {
             $staff = $this->getTeamRecipientsForTicket($ticket);
         }

@@ -140,6 +140,22 @@ class AssignOnCreateTest extends ApiTestCase
         Notification::assertNotSentTo($engineer, TicketCreatedNotification::class);
     }
 
+    public function test_waiting_ticket_in_division_without_lead_falls_back_to_team_broadcast(): void
+    {
+        [$org, $location] = $this->orgWithContract();
+        $empty = $this->division($org, 'Divisi Kosong'); // tanpa anggota → menunggu, tanpa Team Lead
+        $otherTeam = $this->division($org, 'Divisi Lain');
+        $otherMember = $this->member($otherTeam);
+        $item = $this->productFor($org, $empty);
+        Sanctum::actingAs($this->customer($org, $location));
+
+        $ticket = $this->create($this->ticketPayload($item));
+
+        $this->assertNull($ticket->assigned_to);
+        $this->assertSame($empty->id, (int) $ticket->team_group_id);
+        Notification::assertSentTo($otherMember, TicketCreatedNotification::class);
+    }
+
     public function test_ticket_without_division_keeps_old_team_broadcast(): void
     {
         [$org, $location] = $this->orgWithContract();
