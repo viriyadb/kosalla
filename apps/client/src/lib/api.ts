@@ -24,7 +24,7 @@ function getCookie(name: string) {
 // - Cookie/session (Sanctum SPA) -> credentials include sudah cukup
 // - Bearer token -> simpan di localStorage "kosalla_token"
 // Fallback: kalau localStorage kosong, ambil dari cookie "kosalla_token"
-function getToken() {
+export function getToken() {
   if (typeof window === "undefined") return null;
   return localStorage.getItem("kosalla_token") || getCookie("kosalla_token");
 }
