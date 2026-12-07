@@ -104,6 +104,9 @@ Aturan bersama:
 - Label status tetap istilah aplikasi (Open, Closed, …), prioritas diterjemahkan.
 - Kerangka dibuat sebagai komponen Blade anonim `resources/views/components/email/*` + helper `App\Support\EmailFormat`.
 - `TicketCommentNotification` + `ticket-comment.blade.php` (tak terpakai) tidak diubah.
+- Inisial di kotak pesan diambil dari orangnya (pembuat tiket di "Detail masalah", penulis di "Pesan terakhir dari …", pemindah di "Alasan"), bukan dari judul kotak seperti di prototipe (`DM` untuk "Detail masalah").
+- Sapaan email akun memakai nama depan ("Halo Hendra"), seperti prototipe.
+- `TicketTransferredNotification` mendapat argumen opsional terakhir `transferredAt` (default saat notifikasi dibuat); properti nullable supaya job antrean yang dibuat sebelum deploy tetap terkirim.
 
 ## Test
 
