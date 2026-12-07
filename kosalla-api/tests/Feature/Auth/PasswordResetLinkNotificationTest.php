@@ -71,7 +71,9 @@ class PasswordResetLinkNotificationTest extends ApiTestCase
         $this->assertStringContainsString('Tautan ini berlaku 60 menit, sampai <b>2 Des 2026, 11.40 WIB</b>, dan hanya bisa dipakai sekali.', $html);
         $this->assertStringContainsString('Tautan berlaku 60 menit dan hanya bisa dipakai sekali.</span>', $html);
         $this->assertStringContainsString('Email ini dikirim karena ada permintaan lupa password di halaman masuk Kosalla.', $html);
-        $this->assertStringContainsString('Membalas email ini tidak masuk ke tiket', $html);
+        // Email akun tanpa tiket: kaki tidak menyebut tiket.
+        $this->assertStringContainsString('Email otomatis dari Kosalla, jangan dibalas.', $html);
+        $this->assertStringNotContainsString('tidak masuk ke tiket', $html);
 
         // Email akun: tanpa data tiket/organisasi, tanpa gaya eksternal.
         foreach (['TCK-', 'Organisasi', 'portal/tickets', '<style', '<img', 'Catatan internal'] as $bad) {

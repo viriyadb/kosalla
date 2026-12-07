@@ -76,6 +76,8 @@ class TicketChatMailTest extends ApiTestCase
         $this->assertStringContainsString('Balas di Kosalla', $html);
         $this->assertStringContainsString('href="https://kosalla.test/portal/tickets/' . $this->ticket->id . '"', $html);
         $this->assertStringContainsString('karena Anda pelapor tiket ini.', $html);
+        $this->assertStringContainsString('Email otomatis dari Kosalla. Membalas email ini tidak masuk ke tiket, jadi balas lewat Kosalla.', $html);
+        $this->assertStringNotContainsString('jangan dibalas', $html);
         // preheader = cuplikan balasan
         $this->assertStringContainsString('Baik Pak, mohon dikirim log aplikasi.</span>', $html);
 

@@ -29,6 +29,10 @@ class PasswordChangedNotificationTest extends ApiTestCase
         $this->assertStringContainsString('Email ini dikirim karena password akun Anda diganti lewat fitur lupa password.', $html);
         $this->assertStringContainsString('Password akun Anda diganti pada 2 Des 2026, 11.40 WIB.</span>', $html);
 
+        // Email akun tanpa tiket: kaki tidak menyebut tiket.
+        $this->assertStringContainsString('Email otomatis dari Kosalla, jangan dibalas.', $html);
+        $this->assertStringNotContainsString('tidak masuk ke tiket', $html);
+
         foreach (['reset-password', 'TCK-', 'portal/tickets', '<style', '<img'] as $bad) {
             $this->assertStringNotContainsString($bad, $html, $bad);
         }

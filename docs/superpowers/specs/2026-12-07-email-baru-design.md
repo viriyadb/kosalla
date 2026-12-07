@@ -51,7 +51,7 @@ Kerangka (lebar maks 600px, sudut 14px):
 6. **Data dua kolom** (opsional): label kecil huruf besar + nilai; status sebagai pil (Open biru muda, lainnya abu). Kolom kosong tidak ditampilkan.
 7. **Tombol** selebar kartu + "Tombol tidak bisa diklik? Buka <alamat lengkap>".
 8. **Teks setelah tombol** (opsional).
-9. **Kaki**: alasan menerima + "Email otomatis dari Kosalla. Membalas email ini tidak masuk ke tiket, jadi balas lewat Kosalla." + "**Viriya** · Ticketing & KMS".
+9. **Kaki**: alasan menerima + "Email otomatis dari Kosalla. Membalas email ini tidak masuk ke tiket, jadi balas lewat Kosalla." + "**Viriya** · Ticketing & KMS". Email akun (lupa/ganti password, tanpa tiket) memakai "Email otomatis dari Kosalla, jangan dibalas." sebagai gantinya.
 
 ## Per email
 

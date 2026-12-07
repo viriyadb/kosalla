@@ -2,6 +2,7 @@
 <x-email.layout
     preheader="Tautan berlaku 60 menit dan hanya bisa dipakai sekali."
     ribbon="Akun Kosalla"
+    no-ticket
     title="Buat password baru"
     reason="Email ini dikirim karena ada permintaan lupa password di halaman masuk Kosalla.">
     <x-slot:lead>Halo {{ $firstName }}, kami menerima permintaan membuat password baru untuk akun <b>{{ $email }}</b>.</x-slot:lead>

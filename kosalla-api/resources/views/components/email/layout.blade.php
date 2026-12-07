@@ -2,6 +2,7 @@
   Kerangka email desain B "Kop warna" (fitur Tampilan email baru).
   Tabel + gaya inline saja (aman Gmail/Outlook): tanpa <style>, tanpa gambar.
   Slot: $lead (kalimat pembuka, boleh <b>), $slot (kotak pesan, data, tombol, teks).
+  `noTicket` = email akun (lupa/ganti password): kaki tidak menyebut balasan ke tiket.
 --}}
 @props([
     'preheader' => '',
@@ -10,6 +11,7 @@
     'internal' => false,
     'title' => '',
     'reason' => '',
+    'noTicket' => false,
 ])
 @php($ff = "font-family:'Segoe UI',Arial,Helvetica,sans-serif;")
 <!doctype html>
@@ -41,7 +43,7 @@
     <div style="{!! $ff !!}font-size:14px;line-height:1.55;color:#3d4b51;margin-top:8px;">{{ $lead ?? '' }}</div>
   </td></tr>
   <tr><td style="padding:0 28px;">{{ $slot }}</td></tr>
-  <tr><td style="background:#f6f8f9;border-top:1px solid #e3e8ea;border-radius:0 0 14px 14px;padding:16px 28px;{!! $ff !!}font-size:12px;line-height:1.6;color:#5f6f75;">{{ $reason }}<br>Email otomatis dari Kosalla. Membalas email ini tidak masuk ke tiket, jadi balas lewat Kosalla.<br><b style="color:#3d4b51;">Viriya</b> · Ticketing &amp; KMS</td></tr>
+  <tr><td style="background:#f6f8f9;border-top:1px solid #e3e8ea;border-radius:0 0 14px 14px;padding:16px 28px;{!! $ff !!}font-size:12px;line-height:1.6;color:#5f6f75;">{{ $reason }}<br>{{ $noTicket ? 'Email otomatis dari Kosalla, jangan dibalas.' : 'Email otomatis dari Kosalla. Membalas email ini tidak masuk ke tiket, jadi balas lewat Kosalla.' }}<br><b style="color:#3d4b51;">Viriya</b> · Ticketing &amp; KMS</td></tr>
 </table>
 </td></tr>
 </table>
