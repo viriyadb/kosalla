@@ -278,7 +278,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Lampiran sementara (fitur 8 Persentase upload): diunggah saat dipilih,
         // ditautkan saat Kirim lewat upload_ids[].
-        Route::post('uploads', [PendingUploadController::class, 'store']);
+        Route::post('uploads', [PendingUploadController::class, 'store'])->middleware('throttle:60,1');
         Route::delete('uploads/{id}', [PendingUploadController::class, 'destroy'])->whereNumber('id');
     });
 });

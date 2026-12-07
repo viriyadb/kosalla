@@ -9,5 +9,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Fitur 8 Persentase upload: bersihkan lampiran sementara yang tidak jadi dikirim (> 24 jam).
-// Butuh cron di server: * * * * * php artisan schedule:run
-Schedule::command('uploads:purge-pending')->hourly();
+// WAJIB ada cron di server (cPanel), tanpa itu jadwal ini tidak pernah jalan:
+//   * * * * * cd <app>/kosalla-api && php artisan schedule:run >> /dev/null 2>&1
+// withoutOverlapping: kunci di cache (CACHE_STORE), lepas sendiri setelah 60 menit kalau proses mati.
+Schedule::command('uploads:purge-pending')->hourly()->withoutOverlapping(60);

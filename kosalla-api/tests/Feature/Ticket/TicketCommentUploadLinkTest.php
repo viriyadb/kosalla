@@ -91,7 +91,9 @@ class TicketCommentUploadLinkTest extends ApiTestCase
             'upload_ids' => [$own->id, $foreign->id],
         ])->assertStatus(422)
             ->assertJsonPath('message', 'Lampiran tidak ditemukan atau sudah kedaluwarsa. Unggah ulang file itu.')
-            ->assertJsonValidationErrors('upload_ids');
+            ->assertJsonValidationErrors('upload_ids')
+            // hanya id yang bermasalah, supaya browser tahu file mana yang perlu diunggah ulang
+            ->assertJsonPath('missing_upload_ids', [$foreign->id]);
 
         $this->assertSame(0, TicketComment::where('ticket_id', $ticket->id)->count());
         $this->assertSame(0, TicketAttachment::where('ticket_id', $ticket->id)->count());
@@ -110,7 +112,9 @@ class TicketCommentUploadLinkTest extends ApiTestCase
         $this->postJson("/api/tickets/{$ticket->id}/comments", [
             'body' => '<p>coba</p>',
             'upload_ids' => [999999],
-        ])->assertStatus(422)->assertJsonValidationErrors('upload_ids');
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors('upload_ids')
+            ->assertJsonPath('missing_upload_ids', [999999]);
 
         $this->assertSame(0, TicketComment::where('ticket_id', $ticket->id)->count());
     }

@@ -29,15 +29,8 @@ class PendingUploadController extends Controller
             'file' => ['required', 'file', 'max:' . self::MAX_FILE_SIZE_KB, 'mimes:' . self::MIMES],
         ]);
 
-        $user = $request->user();
-
-        if ($this->service->countFor($user) >= PendingUploadService::MAX_PENDING_PER_USER) {
-            return response()->json([
-                'message' => 'Terlalu banyak lampiran yang belum dikirim. Kirim atau hapus dulu sebagian.',
-            ], 422);
-        }
-
-        $upload = $this->service->store($user, $request->file('file'));
+        // Lebih dari PendingUploadService::MAX_PENDING_PER_USER: yang tertua dibuang.
+        $upload = $this->service->store($request->user(), $request->file('file'));
 
         return response()->json([
             'upload' => [

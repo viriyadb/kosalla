@@ -107,7 +107,8 @@ class PortalTicketUploadLinkTest extends ApiTestCase
 
         $this->postJson('/api/portal/tickets', $this->payload(['upload_ids' => [$foreign->id]]))
             ->assertStatus(422)
-            ->assertJsonPath('message', 'Lampiran tidak ditemukan atau sudah kedaluwarsa. Unggah ulang file itu.');
+            ->assertJsonPath('message', 'Lampiran tidak ditemukan atau sudah kedaluwarsa. Unggah ulang file itu.')
+            ->assertJsonPath('missing_upload_ids', [$foreign->id]);
 
         $this->assertSame(0, Ticket::where('organization_id', $this->org->id)->count());
         $this->assertNotNull(PendingUpload::find($foreign->id));

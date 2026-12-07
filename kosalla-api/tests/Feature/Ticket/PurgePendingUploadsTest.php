@@ -65,5 +65,7 @@ class PurgePendingUploadsTest extends ApiTestCase
 
         $this->assertCount(1, $events);
         $this->assertSame('0 * * * *', $events->first()->expression);
+        // Satu jalan sekali: run berikutnya tidak menumpuk kalau yang lama belum selesai.
+        $this->assertTrue($events->first()->withoutOverlapping);
     }
 }

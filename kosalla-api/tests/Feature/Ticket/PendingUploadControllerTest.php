@@ -4,6 +4,7 @@ namespace Tests\Feature\Ticket;
 
 use App\Models\PendingUpload;
 use App\Models\User;
+use App\Services\PendingUploadService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\ApiTestCase;
@@ -82,18 +83,76 @@ class PendingUploadControllerTest extends ApiTestCase
             ->assertJsonValidationErrors('file');
     }
 
-    public function test_upload_limited_to_10_pending_per_user(): void
+    public function test_upload_over_limit_evicts_oldest_pending_of_that_user(): void
     {
-        $user = $this->actingAsRole('custstaff');
-        for ($i = 0; $i < 10; $i++) {
-            $this->pendingFor($user);
-        }
-        // pending milik user lain tidak ikut dihitung
-        $this->pendingFor($this->userWithRole('custstaff'));
+        $this->assertSame(20, PendingUploadService::MAX_PENDING_PER_USER);
 
-        $this->upload(UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'))
-            ->assertStatus(422)
-            ->assertJsonPath('message', 'Terlalu banyak lampiran yang belum dikirim. Kirim atau hapus dulu sebagian.');
+        $user = $this->actingAsRole('custstaff');
+        $rows = [];
+        for ($i = 0; $i < PendingUploadService::MAX_PENDING_PER_USER; $i++) {
+            $row = $this->pendingFor($user);
+            $row->forceFill(['created_at' => now()->subMinutes(100 - $i)])->save();
+            $rows[] = $row;
+        }
+        // pending milik user lain tidak ikut dihitung dan tidak ikut dihapus
+        $foreign = $this->pendingFor($this->userWithRole('custstaff'));
+        $foreign->forceFill(['created_at' => now()->subDays(1)->addMinute()])->save();
+
+        $res = $this->upload(UploadedFile::fake()->create('baru.pdf', 10, 'application/pdf'))
+            ->assertStatus(201);
+
+        $this->assertSame(PendingUploadService::MAX_PENDING_PER_USER, PendingUpload::where('user_id', $user->id)->count());
+        // yang tertua dibuang (baris + file), sisanya utuh
+        $this->assertNull(PendingUpload::find($rows[0]->id));
+        Storage::disk('local')->assertMissing($rows[0]->path);
+        $this->assertNotNull(PendingUpload::find($rows[1]->id));
+        Storage::disk('local')->assertExists($rows[1]->path);
+        $this->assertNotNull(PendingUpload::find($res->json('upload.id')));
+        $this->assertNotNull(PendingUpload::find($foreign->id));
+        Storage::disk('local')->assertExists($foreign->path);
+    }
+
+    public function test_long_original_name_is_truncated_keeping_extension(): void
+    {
+        $this->actingAsRole('custstaff');
+        $name = str_repeat('laporan-bulanan-', 20) . 'akhir.pdf'; // > 255 karakter
+
+        $res = $this->upload(UploadedFile::fake()->create($name, 10, 'application/pdf'))
+            ->assertStatus(201);
+
+        $stored = $res->json('upload.original_name');
+        $this->assertSame(255, mb_strlen($stored));
+        $this->assertStringEndsWith('.pdf', $stored);
+        $this->assertStringStartsWith('laporan-bulanan-laporan-bulanan-', $stored);
+    }
+
+    public function test_stored_file_is_removed_when_insert_fails(): void
+    {
+        $this->actingAsRole('custstaff');
+        PendingUpload::creating(function () {
+            throw new \RuntimeException('insert gagal');
+        });
+
+        try {
+            $this->upload(UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'))
+                ->assertStatus(500);
+        } finally {
+            PendingUpload::flushEventListeners();
+        }
+
+        $this->assertSame(0, PendingUpload::count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_upload_is_throttled_60_per_minute(): void
+    {
+        $this->actingAsRole('custstaff');
+
+        for ($i = 0; $i < 60; $i++) {
+            $this->postJson('/api/uploads', [])->assertStatus(422);
+        }
+
+        $this->postJson('/api/uploads', [])->assertStatus(429);
     }
 
     public function test_owner_can_delete_pending_upload(): void
