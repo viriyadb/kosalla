@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
  * Pemilih PIC otomatis (fitur 9 fase 2).
  *
  * Aturan (SPEC penugasan tahap 1):
- * 1. Kandidat = anggota AKTIF divisi (team_group_user.is_active), semua peran tim
+ * 1. Kandidat = anggota AKTIF divisi AKTIF (team_group_user.is_active,
+ *    team_groups.is_active; divisi nonaktif → tanpa kandidat), semua peran tim
  *    (Team Lead ikut), dan staf Viriya (master_role 1/2).
  * 2. Buang yang tidak tersedia menurut AvailabilityChecker.
  * 3. Tiket aktif paling sedikit (lintas semua divisi & organisasi).
@@ -42,8 +43,10 @@ class PicPicker
 
         $members = DB::table('team_group_user')
             ->join('users', 'users.id', '=', 'team_group_user.user_id')
+            ->join('team_groups', 'team_groups.id', '=', 'team_group_user.team_group_id')
             ->where('team_group_user.team_group_id', $teamGroupId)
             ->where('team_group_user.is_active', true)
+            ->where('team_groups.is_active', true)
             ->whereIn('users.master_role_id', [1, 2])
             ->get(['users.id', 'users.name', 'team_group_user.role']);
 
