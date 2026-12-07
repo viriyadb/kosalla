@@ -92,7 +92,14 @@ class TicketHistoryServiceTest extends ApiTestCase
             ['reopened', 'Dibuka kembali oleh Budi Santoso', null],
         ], array_map(fn ($i) => [$i['type'], $i['title'], $i['detail']], $items));
 
+        // Pelaku ganti PIC (Team Lead) tidak dibocorkan ke customer.
+        $byType = collect($items)->keyBy('type');
+        $this->assertNull($byType['pic_auto']['actor']);
+        $this->assertNull($byType['pic_changed']['actor']);
+        $this->assertNotNull($byType['closed']['actor']);
+
         $json = json_encode($items);
+        $this->assertStringNotContainsString('Budi Santoso', json_encode($byType['pic_changed']));
         $this->assertStringNotContainsString('Cuti', $json);
         $this->assertStringNotContainsString('Divisi', $json);
         $this->assertStringNotContainsString('Masalah jaringan', $json);

@@ -113,6 +113,16 @@ class TicketHistoryEndpointTest extends ApiTestCase
             ->assertJsonPath('data.assignee.name', 'Sari Wulandari');
 
         $this->assertStringNotContainsString('candidates', $res->getContent());
+        foreach (['team_group_id', 'assigned_at', 'assignment_waiting_since'] as $key) {
+            $this->assertArrayNotHasKey($key, $res->json('data'), $key);
+        }
+
+        // Daftar tiket customer juga tanpa kolom penugasan internal.
+        $row = $this->getJson('/api/portal/tickets')->assertOk()->json('data.0');
+        $this->assertSame($ticket->id, $row['id']);
+        foreach (['team_group_id', 'assigned_at', 'assignment_waiting_since'] as $key) {
+            $this->assertArrayNotHasKey($key, $row, "list: {$key}");
+        }
     }
 
     public function test_manual_and_legacy_assignment_states(): void

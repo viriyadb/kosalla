@@ -121,7 +121,12 @@ class PortalTicketController extends Controller
             }
         }
 
-        $tickets->getCollection()->transform(function ($t) use ($firstByTicket) {
+        $isStaffList = in_array((int) $roleId, [1, 2], true);
+        $tickets->getCollection()->transform(function ($t) use ($firstByTicket, $isStaffList) {
+            if (!$isStaffList) {
+                // Kolom penugasan internal tidak untuk customer.
+                $t->makeHidden(['team_group_id', 'assigned_at', 'assignment_waiting_since']);
+            }
             $c = $firstByTicket[$t->id] ?? null;
             $responder = $c
                 ? ($c->user?->name ?: ($c->user_id ? "User #{$c->user_id}" : null))
@@ -379,6 +384,9 @@ class PortalTicketController extends Controller
             $data['assignment'] = $summary;
             $data['can_change_pic'] = $assignment->canChangePic($user, $ticket);
             $data['can_close'] = $assignment->canClose($user, $ticket);
+        } else {
+            // Kolom penugasan internal tidak untuk customer.
+            unset($data['team_group_id'], $data['assigned_at'], $data['assignment_waiting_since']);
         }
 
         return response()->json(['data' => $data]);

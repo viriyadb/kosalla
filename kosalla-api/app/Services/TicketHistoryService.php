@@ -14,7 +14,8 @@ use Illuminate\Support\Collection;
  * Dua tampilan:
  * - staf Viriya (superadmin/viriyastaff): semua kejadian lengkap dengan alasan;
  * - customer: hanya kejadian yang aman (dibuat, ditangani siapa, ditutup,
- *   dibuka kembali) TANPA alasan, divisi, atau catatan internal.
+ *   dibuka kembali) TANPA alasan, divisi, catatan internal, atau pelaku
+ *   kejadian PIC (actor null untuk pic_*).
  *
  * Penyaringan dilakukan di sini (server), bukan di FE.
  *
@@ -63,12 +64,16 @@ class TicketHistoryService
             ->filter(fn (TicketEvent $e) => in_array($e->type, self::CUSTOMER_TYPES, true));
         [$users] = $this->lookups($events);
 
-        return $events->map(fn (TicketEvent $e) => $this->item(
-            $e,
-            $this->customerTitle($e, $users),
-            null,
-            $users,
-        ))->values()->all();
+        return $events->map(function (TicketEvent $e) use ($users) {
+            $item = $this->item($e, $this->customerTitle($e, $users), null, $users);
+
+            // Siapa yang memilih/mengganti PIC (Team Lead) adalah info internal.
+            if (str_starts_with($e->type, 'pic_')) {
+                $item['actor'] = null;
+            }
+
+            return $item;
+        })->values()->all();
     }
 
     /** @return Collection<int, TicketEvent> */
