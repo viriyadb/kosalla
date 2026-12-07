@@ -83,12 +83,30 @@ class TicketAssignmentService
      * Pilih PIC otomatis di divisi tiket (ticket.team_group_id) dan simpan.
      * Ada kandidat → pic_auto. Tidak ada → tiket menunggu (pic_waiting), kecuali
      * $recordWaiting=false (dipakai sweep agar riwayat tidak penuh "menunggu").
+     *
+     * Baris tiket dikunci (FOR UPDATE) dan dibaca ulang dulu, baru kunci divisi
+     * (urutan kunci sama dengan changePic/transfer: baris → divisi). $ticket
+     * disegarkan dari baris terkunci.
+     *
+     * SOURCE_SWEEP: berhenti (null, tanpa menulis apa pun) bila sejak dimuat
+     * sweep tiket sudah tidak menunggu lagi — sudah ditutup, sudah punya PIC,
+     * assignment_waiting_since kosong, atau pindah divisi. Sumber lain tidak
+     * pernah mengembalikan null.
      */
-    public function autoAssign(Ticket $ticket, string $source, bool $recordWaiting = true): PicPickResult
+    public function autoAssign(Ticket $ticket, string $source, bool $recordWaiting = true): ?PicPickResult
     {
-        $teamId = (int) $ticket->team_group_id;
+        $expectedTeamId = (int) $ticket->team_group_id;
 
-        return DB::transaction(function () use ($ticket, $teamId, $source, $recordWaiting) {
+        return DB::transaction(function () use ($ticket, $expectedTeamId, $source, $recordWaiting) {
+            if (!$this->lockTicket($ticket)) {
+                return null;
+            }
+
+            if ($source === self::SOURCE_SWEEP && !$this->stillWaiting($ticket, $expectedTeamId)) {
+                return null;
+            }
+
+            $teamId = (int) $ticket->team_group_id;
             $this->lockDivision($teamId);
 
             $result = $this->picker->pick($teamId);
@@ -127,6 +145,32 @@ class TicketAssignmentService
 
             return $result;
         });
+    }
+
+    /** Tiket (baris terbaru) masih menunggu PIC di divisi yang sama. */
+    private function stillWaiting(Ticket $ticket, int $expectedTeamId): bool
+    {
+        return !$this->isClosed($ticket)
+            && !$ticket->assigned_to
+            && $ticket->assignment_waiting_since !== null
+            && $expectedTeamId > 0
+            && (int) $ticket->team_group_id === $expectedTeamId;
+    }
+
+    /**
+     * Kunci baris tiket (SELECT ... FOR UPDATE) dan segarkan $ticket dari
+     * baris itu. Harus dipanggil di dalam transaksi. false = tiket hilang.
+     */
+    private function lockTicket(Ticket $ticket): bool
+    {
+        $locked = Ticket::query()->whereKey($ticket->getKey())->lockForUpdate()->first();
+        if (!$locked) {
+            return false;
+        }
+
+        $ticket->setRawAttributes($locked->getAttributes(), true);
+
+        return true;
     }
 
     /**
@@ -168,25 +212,28 @@ class TicketAssignmentService
      */
     public function changePic(Ticket $ticket, User $actor, int $newUserId, string $reason, ?string $note): ?User
     {
-        if ($this->isClosed($ticket)) {
-            throw new \DomainException('Tiket sudah ditutup.');
-        }
-
-        $teamId = $this->primaryDivisionId($ticket);
-        $isMember = $teamId !== null && collect($this->picker->candidates($teamId))
-            ->contains(fn ($c) => $c['user_id'] === $newUserId);
-        if (!$isMember) {
-            throw new \DomainException('PIC baru harus anggota aktif divisi ini.');
-        }
-
-        if ((int) $ticket->assigned_to === $newUserId) {
-            throw new \DomainException('Orang ini sudah menjadi PIC.');
-        }
-
-        $oldUserId = $ticket->assigned_to ? (int) $ticket->assigned_to : null;
         $note = $note !== null && trim($note) !== '' ? trim($note) : null;
 
-        DB::transaction(function () use ($ticket, $actor, $newUserId, $reason, $note, $teamId, $oldUserId) {
+        // Validasi dan penulisan memakai baris yang dikunci (FOR UPDATE), supaya
+        // tidak bentrok dengan sweep/lempar/ganti PIC lain yang berjalan bersamaan.
+        $oldUserId = DB::transaction(function () use ($ticket, $actor, $newUserId, $reason, $note) {
+            if (!$this->lockTicket($ticket) || $this->isClosed($ticket)) {
+                throw new \DomainException('Tiket sudah ditutup.');
+            }
+
+            $teamId = $this->primaryDivisionId($ticket);
+            $isMember = $teamId !== null && collect($this->picker->candidates($teamId))
+                ->contains(fn ($c) => $c['user_id'] === $newUserId);
+            if (!$isMember) {
+                throw new \DomainException('PIC baru harus anggota aktif divisi ini.');
+            }
+
+            if ((int) $ticket->assigned_to === $newUserId) {
+                throw new \DomainException('Orang ini sudah menjadi PIC.');
+            }
+
+            $oldUserId = $ticket->assigned_to ? (int) $ticket->assigned_to : null;
+
             $ticket->forceFill([
                 'team_group_id'            => $teamId,
                 'assigned_to'              => $newUserId,
@@ -203,6 +250,8 @@ class TicketAssignmentService
                 'reason'           => $reason,
                 'note'             => $note,
             ]);
+
+            return $oldUserId;
         });
 
         return $oldUserId ? User::find($oldUserId) : null;
@@ -295,6 +344,9 @@ class TicketAssignmentService
     public function transfer(Ticket $ticket, User $actor, int $toTeamGroupId, string $note): PicPickResult
     {
         return DB::transaction(function () use ($ticket, $actor, $toTeamGroupId, $note) {
+            // Kunci + baca ulang baris dulu (urutan kunci: baris → divisi).
+            $this->lockTicket($ticket);
+
             $fromTeamId = $this->primaryDivisionId($ticket);
             $fromUserId = $ticket->assigned_to ? (int) $ticket->assigned_to : null;
 

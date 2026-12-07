@@ -17,6 +17,11 @@ use Illuminate\Support\Facades\Notification;
  *
  * Hanya tiket dengan assignment_waiting_since terisi (dibuat/dilempar setelah
  * fitur ini aktif) — tiket lama tanpa PIC tidak pernah tersentuh.
+ *
+ * Urutan pemrosesan = id (chunkById). Jangan tambah orderBy lain: chunkById
+ * memakai id terakhir sebagai kursor, urutan lain membuat baris terlewat.
+ * Tiket yang berubah sejak chunk dimuat (dapat PIC, dilempar, ditutup)
+ * dilewati di dalam autoAssign (baris dikunci dan dibaca ulang).
  */
 class AssignWaitingTickets extends Command
 {
@@ -28,17 +33,21 @@ class AssignWaitingTickets extends Command
     {
         $assigned = 0;
         $waiting = 0;
+        $skipped = 0;
 
         Ticket::query()
             ->whereNotNull('assignment_waiting_since')
             ->whereNull('assigned_to')
             ->whereNotNull('team_group_id')
             ->whereNotIn('status', PicPicker::CLOSED_STATUSES)
-            ->orderBy('assignment_waiting_since')
-            ->orderBy('id')
-            ->chunkById(100, function ($tickets) use ($assignment, $recipients, &$assigned, &$waiting) {
+            ->chunkById(100, function ($tickets) use ($assignment, $recipients, &$assigned, &$waiting, &$skipped) {
                 foreach ($tickets as $ticket) {
                     $result = $assignment->autoAssign($ticket, TicketAssignmentService::SOURCE_SWEEP, false);
+
+                    if ($result === null) {
+                        $skipped++;
+                        continue;
+                    }
 
                     if (!$result->user) {
                         $waiting++;
@@ -53,8 +62,8 @@ class AssignWaitingTickets extends Command
                 }
             });
 
-        Log::info('[tickets:assign-waiting] selesai', ['assigned' => $assigned, 'still_waiting' => $waiting]);
-        $this->info("PIC terpilih: {$assigned}, masih menunggu: {$waiting}");
+        Log::info('[tickets:assign-waiting] selesai', ['assigned' => $assigned, 'still_waiting' => $waiting, 'skipped' => $skipped]);
+        $this->info("PIC terpilih: {$assigned}, masih menunggu: {$waiting}, dilewati: {$skipped}");
 
         return self::SUCCESS;
     }

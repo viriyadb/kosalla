@@ -12,4 +12,6 @@ Artisan::command('inspire', function () {
 // Butuh cron server: * * * * * php artisan schedule:run (lihat DEPLOY.md).
 Schedule::command('tickets:assign-waiting')
     ->everyTenMinutes()
-    ->withoutOverlapping();
+    // Kunci overlap kedaluwarsa 10 menit (default 24 jam bisa menahan sweep
+    // seharian bila proses mati di tengah jalan).
+    ->withoutOverlapping(10);
