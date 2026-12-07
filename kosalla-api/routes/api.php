@@ -191,6 +191,11 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('organizations/{id}/restore', [OrganizationController::class, 'restore']);
             Route::delete('organizations/{id}/force', [OrganizationController::class, 'forceDelete']);
 
+            // Paket penugasan: data Proyek (fitur 12, routing via PM)
+            Route::get('projects', [\App\Http\Controllers\Api\AdminProjectController::class, 'index']);
+            Route::post('projects', [\App\Http\Controllers\Api\AdminProjectController::class, 'store']);
+            Route::put('projects/{project}', [\App\Http\Controllers\Api\AdminProjectController::class, 'update']);
+
             // Organizations CRUD
             Route::apiResource('organizations', OrganizationController::class);
             Route::apiResource('organizations.locations', LocationController::class)->shallow();
