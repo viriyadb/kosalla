@@ -16,7 +16,9 @@ import {
 
 const mocked = vi.mocked(apiFetch);
 
-beforeEach(() => mocked.mockReset());
+beforeEach(() => {
+  mocked.mockReset();
+});
 
 describe("lib/availability", () => {
   it("lists divisions and unwraps data", async () => {

@@ -33,6 +33,18 @@ function menu(isStaff: boolean, user: Record<string, unknown>) {
   };
 }
 
+function hasDistribution(isStaff: boolean, user: Record<string, unknown>) {
+  session.user = user;
+  render(
+    <PortalShell userName="U" userEmail="u@x" isStaff={isStaff}>
+      <div />
+    </PortalShell>
+  );
+  const found = screen.queryAllByRole("link", { name: /Distribusi Tiket/ }).length > 0;
+  cleanup();
+  return found;
+}
+
 describe("PortalShell menu paket penugasan", () => {
   it("customer sees neither", () => {
     expect(menu(false, { master_role_id: 3 })).toEqual({ mine: false, avail: false });
@@ -40,6 +52,12 @@ describe("PortalShell menu paket penugasan", () => {
 
   it("engineer sees Tiket Saya only", () => {
     expect(menu(true, { master_role_id: 2, is_team_lead: false })).toEqual({ mine: true, avail: false });
+  });
+
+  it("Distribusi Tiket only for staff who are PM of an active project", () => {
+    expect(hasDistribution(true, { master_role_id: 2, is_pm: true })).toBe(true);
+    expect(hasDistribution(true, { master_role_id: 2, is_pm: false })).toBe(false);
+    expect(hasDistribution(false, { master_role_id: 3, is_pm: true })).toBe(false);
   });
 
   it("team lead and superadmin also see Ketersediaan PIC", () => {

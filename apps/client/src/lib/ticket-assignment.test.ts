@@ -73,6 +73,7 @@ describe("lib/ticket-assignment helpers", () => {
     expect(assignmentStateLabel("auto")).toBe("Otomatis");
     expect(assignmentStateLabel("manual")).toBe("Diganti Team Lead");
     expect(assignmentStateLabel("waiting")).toBe("Menunggu PIC");
+    expect(assignmentStateLabel("pm")).toBe("Menunggu PM");
     expect(assignmentStateLabel("none")).toBe("Belum tercatat");
   });
 

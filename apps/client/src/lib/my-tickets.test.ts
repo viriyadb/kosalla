@@ -7,7 +7,9 @@ import { getMyTickets, lastSenderLabel, waitingLabel } from "./my-tickets";
 
 const mocked = vi.mocked(apiFetch);
 
-beforeEach(() => mocked.mockReset());
+beforeEach(() => {
+  mocked.mockReset();
+});
 
 describe("lib/my-tickets", () => {
   it("GETs my tickets and keeps the server order", async () => {

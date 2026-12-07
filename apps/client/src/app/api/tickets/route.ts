@@ -94,6 +94,9 @@ export async function POST(req: Request) {
 
   const project = String(form.get("project") ?? "");
   if (project) fd.set("project", project);
+  // Paket penugasan (fitur 12): proyek dari data proyek organisasi.
+  const projectId = String(form.get("project_id") ?? "");
+  if (projectId) fd.set("project_id", projectId);
   const customer = String(form.get("customer") ?? "");
   if (customer) fd.set("customer", customer);
   const severity = String(form.get("severity") ?? "");

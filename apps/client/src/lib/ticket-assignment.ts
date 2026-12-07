@@ -1,7 +1,7 @@
 // Paket penugasan (fase 2): riwayat tiket (fitur 11) + PIC otomatis (fitur 9).
 import { apiFetch } from "@/lib/api";
 
-export type AssignmentState = "auto" | "manual" | "waiting" | "none";
+export type AssignmentState = "auto" | "manual" | "waiting" | "pm" | "none";
 
 /** Satu baris riwayat. Judul & detail sudah dirender server (bahasa Indonesia). */
 export type TicketHistoryItem = {
@@ -82,6 +82,8 @@ export function assignmentStateLabel(state: AssignmentState): string {
       return "Diganti Team Lead";
     case "waiting":
       return "Menunggu PIC";
+    case "pm":
+      return "Menunggu PM";
     default:
       return "Belum tercatat";
   }

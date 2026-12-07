@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
+import ProjectSelect from "@/components/portal/ProjectSelect";
+import { getPortalProjects, type PortalProject } from "@/lib/projects";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -174,7 +176,9 @@ export default function CreateTicketPage() {
   const [patchNo, setPatchNo] = useState("");
   const [moduleName, setModuleName] = useState("");
   const [errorCode, setErrorCode] = useState("");
-  const [project, setProject] = useState("");
+  // Proyek dipilih dari data proyek organisasi (paket penugasan, fitur 12).
+  const [projects, setProjects] = useState<PortalProject[]>([]);
+  const [projectId, setProjectId] = useState<number | null>(null);
   const [severity, setSeverity] = useState("N/A");
   const [expectedDate, setExpectedDate] = useState("");
 
@@ -237,6 +241,16 @@ export default function CreateTicketPage() {
       alive = false;
     };
   }, [router]);
+
+  useEffect(() => {
+    let alive = true;
+    getPortalProjects()
+      .then((rows) => alive && setProjects(rows))
+      .catch(() => alive && setProjects([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     async function loadProducts() {
@@ -332,7 +346,7 @@ export default function CreateTicketPage() {
       fd.append("patch_no", patchNo);
       fd.append("module", moduleName);
       fd.append("error_code", errorCode);
-      fd.append("project", project);
+      if (projectId) fd.append("project_id", String(projectId));
       fd.append("severity", severity);
       // PIC dipilih server (paket penugasan) — assigned_to tidak dikirim lagi.
       fd.append("description_html", descriptionHtml);
@@ -588,13 +602,8 @@ export default function CreateTicketPage() {
                   )}
                 </Field>
 
-                <Field label="Project">
-                  <input
-                    className={inputCls}
-                    value={project}
-                    onChange={(e) => setProject(e.target.value)}
-                    placeholder="Masukkan nama project"
-                  />
+                <Field label="Proyek">
+                  <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} className={inputCls} />
                 </Field>
               </div>
             </SectionCard>

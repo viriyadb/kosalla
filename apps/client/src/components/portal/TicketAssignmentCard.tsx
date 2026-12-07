@@ -24,6 +24,7 @@ const STATE_CLS: Record<TicketAssignment["state"], string> = {
   auto: "bg-teal-50 text-teal-700 border-teal-200",
   manual: "bg-amber-50 text-amber-700 border-amber-200",
   waiting: "bg-amber-50 text-amber-700 border-amber-200",
+  pm: "bg-sky-50 text-sky-700 border-sky-200",
   none: "bg-slate-50 text-slate-500 border-slate-200",
 };
 

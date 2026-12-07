@@ -11,6 +11,7 @@ import {
   ListChecks,
   ClipboardList,
   UserCheck,
+  Share2,
   User,
   Menu,
   X,
@@ -37,6 +38,8 @@ interface NavItem {
   staffOnly?: boolean;
   /** Hanya Team Lead atau superadmin (paket penugasan, fitur 10). */
   leadOnly?: boolean;
+  /** Hanya PM proyek aktif (paket penugasan, fitur 12). */
+  pmOnly?: boolean;
 }
 
 const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
@@ -47,6 +50,7 @@ const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
       { label: "Tickets", href: "/portal/tickets", icon: Ticket },
       { label: "Tiket Saya", href: "/portal/my-tickets", icon: ClipboardList, staffOnly: true },
       { label: "Ketersediaan PIC", href: "/portal/availability", icon: UserCheck, leadOnly: true },
+      { label: "Distribusi Tiket", href: "/portal/distribution", icon: Share2, pmOnly: true },
       {
         label: "Create Ticket",
         href: "/portal/tickets/new",
@@ -91,6 +95,7 @@ function getPageInfo(pathname: string): { breadcrumb: string; title: string } {
   if (/^\/portal\/tickets\/\d+/.test(pathname)) return { breadcrumb: "Portal / Ticket History", title: "Ticket Detail" };
   if (pathname === "/portal/my-tickets") return { breadcrumb: "Portal", title: "Tiket Saya" };
   if (pathname === "/portal/availability") return { breadcrumb: "Portal", title: "Ketersediaan PIC" };
+  if (pathname === "/portal/distribution") return { breadcrumb: "Portal", title: "Distribusi Tiket" };
   if (pathname === "/portal/profile") return { breadcrumb: "Portal", title: "Profile" };
   if (pathname.startsWith("/portal/manage/tutorial")) return { breadcrumb: "Portal", title: "Knowledge Base" };
   if (pathname.startsWith("/portal/tutorial")) return { breadcrumb: "Portal", title: "Knowledge Base" };
@@ -228,6 +233,7 @@ export function PortalShell({
                   if (item.requiresCreate && !perms.canCreate) return null;
                   if (item.staffOnly && !isStaff) return null;
                   if (item.leadOnly && !(isStaff && canManageAvailability)) return null;
+                  if (item.pmOnly && !(isStaff && Boolean(user?.is_pm))) return null;
                   const href =
                     item.staffHref && isStaff ? item.staffHref : item.href;
                   const active =
