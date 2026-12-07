@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\User;
+use App\Services\Assignment\TicketAssignmentService;
+use Illuminate\Support\Facades\DB;
 use App\Notifications\TicketClosedNotification;
 use App\Services\NotificationRecipientService;
 use Illuminate\Http\Request;
@@ -15,11 +18,15 @@ class TicketCloseController extends Controller
     // PATCH /api/tickets/{ticket}/close
     public function close(Request $request, Ticket $ticket)
     {
-        // Role sudah dijaga oleh middleware master_role:viriyastaff,superadmin
-        $status = strtolower((string) $ticket->status);
-        $isClosed = in_array($status, ['closed', 'close'], true);
+        // Role dijaga middleware master_role:viriyastaff,superadmin. Paket
+        // penugasan: yang boleh menutup hanya PIC, Team Lead divisi, superadmin.
+        $assignment = app(TicketAssignmentService::class);
+        $as = $assignment->closeRole($request->user(), $ticket);
+        if ($as === null) {
+            return response()->json(['message' => TicketAssignmentService::CLOSE_FORBIDDEN], 403);
+        }
 
-        if ($isClosed) {
+        if ($assignment->isClosed($ticket)) {
             return response()->json([
                 'ok' => true,
                 'message' => 'Ticket sudah closed.',
@@ -27,10 +34,17 @@ class TicketCloseController extends Controller
             ]);
         }
 
-        $ticket->status = 'closed';
-        $ticket->closed_at = now(); // opsional, kalau kolom ada
-        $ticket->closed_by = $request->user()->id; // siapa yang menutup
-        $ticket->save();
+        DB::transaction(function () use ($ticket, $request, $as) {
+            $ticket->status = 'closed';
+            $ticket->closed_at = now(); // opsional, kalau kolom ada
+            $ticket->closed_by = $request->user()->id; // siapa yang menutup
+            $ticket->save();
+
+            TicketEvent::record($ticket, TicketEvent::CLOSED, [
+                'actor_id' => $request->user()->id,
+                'meta'     => ['as' => $as],
+            ]);
+        });
 
         // === SEND EMAIL NOTIF: member tim yang di-attach ke org + creator ===
         $ticket->loadMissing(['creator', 'assignee:id,name,email']);

@@ -25,6 +25,8 @@ class TicketAssignmentService
     public const SOURCE_TRANSFER = 'transfer';
     public const SOURCE_SWEEP = 'sweep';
 
+    public const CLOSE_FORBIDDEN = 'Hanya PIC atau Team Lead divisi ini yang bisa menutup tiket.';
+
     /** Alasan ganti PIC (mockup f1). 'Lainnya' wajib disertai catatan. */
     public const CHANGE_REASONS = [
         'Butuh keahlian khusus',

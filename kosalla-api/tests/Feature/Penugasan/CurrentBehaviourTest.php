@@ -25,20 +25,6 @@ class CurrentBehaviourTest extends ApiTestCase
         Notification::fake();
     }
 
-    public function test_any_viriyastaff_can_close_any_ticket(): void
-    {
-        $org = Organization::factory()->create();
-        $team = $this->division($org);
-        $pic = $this->member($team);
-        $stranger = $this->userWithRole('viriyastaff');
-        $ticket = Ticket::factory()->create(['organization_id' => $org->id, 'assigned_to' => $pic->id]);
-
-        Sanctum::actingAs($stranger);
-        $this->patchJson("/api/tickets/{$ticket->id}/close")->assertOk();
-
-        $this->assertSame('closed', $ticket->fresh()->status);
-    }
-
     public function test_viriyastaff_without_team_sees_all_organisations(): void
     {
         $orgA = Organization::factory()->create();
