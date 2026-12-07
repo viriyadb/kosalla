@@ -9,6 +9,8 @@ import {
   PlusCircle,
   BookOpen,
   ListChecks,
+  ClipboardList,
+  UserCheck,
   User,
   Menu,
   X,
@@ -31,6 +33,10 @@ interface NavItem {
   exact?: boolean;
   hideForStaff?: boolean;
   requiresCreate?: boolean;
+  /** Hanya staf Viriya (superadmin/viriyastaff). */
+  staffOnly?: boolean;
+  /** Hanya Team Lead atau superadmin (paket penugasan, fitur 10). */
+  leadOnly?: boolean;
 }
 
 const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
@@ -39,6 +45,8 @@ const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
     items: [
       { label: "Dashboard", href: "/portal", icon: LayoutDashboard, exact: true },
       { label: "Tickets", href: "/portal/tickets", icon: Ticket },
+      { label: "Tiket Saya", href: "/portal/my-tickets", icon: ClipboardList, staffOnly: true },
+      { label: "Ketersediaan PIC", href: "/portal/availability", icon: UserCheck, leadOnly: true },
       {
         label: "Create Ticket",
         href: "/portal/tickets/new",
@@ -81,6 +89,8 @@ function getPageInfo(pathname: string): { breadcrumb: string; title: string } {
   if (pathname === "/portal/tickets") return { breadcrumb: "Portal", title: "Ticket History" };
   if (pathname.startsWith("/portal/tickets/new")) return { breadcrumb: "Portal / Tickets", title: "Create a New Ticket" };
   if (/^\/portal\/tickets\/\d+/.test(pathname)) return { breadcrumb: "Portal / Ticket History", title: "Ticket Detail" };
+  if (pathname === "/portal/my-tickets") return { breadcrumb: "Portal", title: "Tiket Saya" };
+  if (pathname === "/portal/availability") return { breadcrumb: "Portal", title: "Ketersediaan PIC" };
   if (pathname === "/portal/profile") return { breadcrumb: "Portal", title: "Profile" };
   if (pathname.startsWith("/portal/manage/tutorial")) return { breadcrumb: "Portal", title: "Knowledge Base" };
   if (pathname.startsWith("/portal/tutorial")) return { breadcrumb: "Portal", title: "Knowledge Base" };
@@ -103,7 +113,8 @@ export function PortalShell({
 }: PortalShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { perms } = useClientSession();
+  const { perms, user } = useClientSession();
+  const canManageAvailability = Number(user?.master_role_id) === 1 || Boolean(user?.is_team_lead);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -215,6 +226,8 @@ export function PortalShell({
                 {section.items.map((item) => {
                   if (item.hideForStaff && isStaff) return null;
                   if (item.requiresCreate && !perms.canCreate) return null;
+                  if (item.staffOnly && !isStaff) return null;
+                  if (item.leadOnly && !(isStaff && canManageAvailability)) return null;
                   const href =
                     item.staffHref && isStaff ? item.staffHref : item.href;
                   const active =
