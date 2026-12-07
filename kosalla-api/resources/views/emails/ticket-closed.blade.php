@@ -1,4 +1,5 @@
 @use('App\Support\EmailFormat')
+@use('App\Support\HtmlSanitizer')
 @php
     $lastName = $lastMessage?->user?->name ?? 'pengguna';
     $lastAt = $lastMessage ? EmailFormat::dateTime($lastMessage->created_at) : null;
@@ -13,7 +14,7 @@
     <x-slot:lead>Tiket ini sudah ditutup{!! $closerName ? ' oleh <b>' . e($closerName) . '</b>' : '' !!} pada {{ $closedAt }}.</x-slot:lead>
 
     @if($lastMessage)
-        <x-email.message :name="'Pesan terakhir dari ' . $lastName" :initials-of="$lastName" :meta="$lastOrigin . ($lastAt ? ' · ' . $lastAt : '')">{!! $lastMessage->body !!}</x-email.message>
+        <x-email.message :name="'Pesan terakhir dari ' . $lastName" :initials-of="$lastName" :meta="$lastOrigin . ($lastAt ? ' · ' . $lastAt : '')">{!! HtmlSanitizer::cleanForEmail($lastMessage->body) !!}</x-email.message>
     @endif
 
     <x-email.data :rows="[

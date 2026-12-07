@@ -1,4 +1,5 @@
 @use('App\Support\EmailFormat')
+@use('App\Support\HtmlSanitizer')
 @php
     $sentAt = EmailFormat::dateTime($comment->created_at);
     $meta = $isInternal ? 'catatan internal' : ($isSelf ? 'Anda' : $origin);
@@ -13,7 +14,7 @@
     :reason="$reason">
     <x-slot:lead>@if($isSelf && $isInternal)Catatan internal Anda di tiket @if($orgName)<b>{{ $orgName }}</b>@else ini @endif sudah tersimpan.@elseif($isSelf)Balasan Anda di tiket @if($orgName)<b>{{ $orgName }}</b>@else ini @endif sudah terkirim ke customer.@elseif($isInternal)<b>{{ $authorName }}</b> menulis catatan internal di tiket {{ $orgName ?: 'ini' }}.@else<b>{{ $authorName }}</b> dari {{ $origin }} membalas tiket ini.@endif</x-slot:lead>
 
-    <x-email.message :name="$authorName" :meta="$meta . ($sentAt ? ' · ' . $sentAt : '')" :internal="$isInternal">{!! $comment->body !!}</x-email.message>
+    <x-email.message :name="$authorName" :meta="$meta . ($sentAt ? ' · ' . $sentAt : '')" :internal="$isInternal">{!! HtmlSanitizer::cleanForEmail($comment->body) !!}</x-email.message>
 
     @if(! $isInternal)
         <x-email.data :rows="$isSelf

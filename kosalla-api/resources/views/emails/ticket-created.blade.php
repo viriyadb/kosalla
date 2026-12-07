@@ -1,4 +1,5 @@
 @use('App\Support\EmailFormat')
+@use('App\Support\HtmlSanitizer')
 @php
     $creatorName = $ticket->creator?->name ?? 'Pengguna';
     $orgName = $ticket->organization?->name;
@@ -12,7 +13,7 @@
     :reason="$reason">
     <x-slot:lead><b>{{ $creatorName }}</b>@if($orgName) dari {{ $orgName }}@endif membuat tiket baru.</x-slot:lead>
 
-    <x-email.message name="Detail masalah" :initials-of="$creatorName" :meta="EmailFormat::dateTime($ticket->created_at)">{!! $ticket->description_html !!}</x-email.message>
+    <x-email.message name="Detail masalah" :initials-of="$creatorName" :meta="EmailFormat::dateTime($ticket->created_at)">{!! HtmlSanitizer::cleanForEmail($ticket->description_html) !!}</x-email.message>
 
     <x-email.data :rows="[
         'Nomor tiket' => ['mono' => $ticket->ticket_number],

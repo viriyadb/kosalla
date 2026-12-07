@@ -12,6 +12,8 @@ use Tests\Feature\ApiTestCase;
 
 class TicketCreatedMailTest extends ApiTestCase
 {
+    use SanitizedEmailBodyAssertions;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -112,5 +114,13 @@ class TicketCreatedMailTest extends ApiTestCase
 
         $this->assertStringNotContainsString('<b>Rusak</b>', $html);
         $this->assertStringContainsString('&lt;b&gt;Rusak&lt;/b&gt; &amp; mati', $html);
+    }
+
+    public function test_malicious_description_is_sanitized_when_rendered(): void
+    {
+        $ticket = $this->ticket(['description_html' => $this->maliciousBody()]);
+        $html = (string) (new TicketCreatedNotification($ticket))->toMail($this->userWithRole('viriyastaff'))->render();
+
+        $this->assertMaliciousBodyNeutralised($html, 'Buka tiket');
     }
 }

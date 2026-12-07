@@ -12,6 +12,8 @@ use Tests\Feature\ApiTestCase;
 
 class TicketClosedMailTest extends ApiTestCase
 {
+    use SanitizedEmailBodyAssertions;
+
     private Ticket $ticket;
     private User $reporter;
     private User $staff;
@@ -99,5 +101,14 @@ class TicketClosedMailTest extends ApiTestCase
         $this->assertStringContainsString('Tiket ini sudah ditutup pada 25 Nov 2026, 15.20 WIB.', $html);
         $this->assertStringNotContainsString('Pesan terakhir dari', $html);
         $this->assertStringNotContainsString('RAHASIA-INTERNAL', $html);
+    }
+
+    public function test_malicious_last_message_is_sanitized_when_rendered(): void
+    {
+        $this->comment($this->staff, $this->maliciousBody(), false, '2026-11-25 08:05:00');
+
+        $html = (string) (new TicketClosedNotification($this->ticket, 'Andi Pratama'))->toMail($this->reporter)->render();
+
+        $this->assertMaliciousBodyNeutralised($html, 'Lihat tiket');
     }
 }

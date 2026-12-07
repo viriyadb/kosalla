@@ -12,6 +12,8 @@ use Tests\Feature\ApiTestCase;
 
 class TicketChatMailTest extends ApiTestCase
 {
+    use SanitizedEmailBodyAssertions;
+
     private Ticket $ticket;
     private User $reporter;
     private User $staff;
@@ -152,5 +154,19 @@ class TicketChatMailTest extends ApiTestCase
         $this->assertStringNotContainsString('<script>x</script>', $html);
         $this->assertStringNotContainsString('<i>Andi</i>', $html);
         $this->assertStringContainsString('&lt;i&gt;Andi&lt;/i&gt;', $html);
+    }
+
+    public function test_malicious_body_is_sanitized_when_rendered(): void
+    {
+        $cases = [
+            [$this->reporter, false, 'Balas di Kosalla'],
+            [$this->pic, true, 'Buka tiket'],
+        ];
+        foreach ($cases as [$to, $internal, $next]) {
+            $c = $this->comment($this->staff, $this->maliciousBody(), $internal);
+            $html = (string) $this->mail($c, $to)->render();
+
+            $this->assertMaliciousBodyNeutralised($html, $next);
+        }
     }
 }

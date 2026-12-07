@@ -1,7 +1,7 @@
 {{--
   Kotak pesan dengan inisial (desain B). `internal` = versi kuning catatan internal.
   `name` = judul kotak, `initialsOf` = nama untuk inisial (default `name`).
-  Slot = isi pesan (HTML yang sudah disanitasi saat disimpan, atau teks ter-escape).
+  Slot = isi pesan: HTML lewat HtmlSanitizer::cleanForEmail() saat render, atau teks ter-escape.
 --}}
 @props(['name' => '', 'meta' => '', 'initialsOf' => null, 'internal' => false])
 @php

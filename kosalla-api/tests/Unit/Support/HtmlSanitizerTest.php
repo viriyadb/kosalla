@@ -79,4 +79,84 @@ class HtmlSanitizerTest extends TestCase
         $this->assertStringContainsString('colspan="2"', $out);
         $this->assertStringContainsString('rowspan="3"', $out);
     }
+
+    public function test_obfuscated_javascript_href_is_removed(): void
+    {
+        foreach ([
+            '<a href=javascript:alert(1)>x</a>',
+            '<a href="&#106;avascript:alert(1)">x</a>',
+            '<a href="java&#x09;script:alert(1)">x</a>',
+            "<a href=\"java\nscript:alert(1)\">x</a>",
+            '<a href="&#x01;javascript:alert(1)">x</a>',
+            '<a href=" JaVaScRiPt:alert(1)">x</a>',
+        ] as $html) {
+            $out = HtmlSanitizer::clean($html);
+            $this->assertStringNotContainsString('href', $out, $html);
+            $this->assertStringContainsString('x', $out);
+        }
+    }
+
+    public function test_stray_closing_tags_do_not_drop_or_unbalance_content(): void
+    {
+        $out = HtmlSanitizer::clean('<p>a</p></div></td></tr></table><p>b</p></body></html><p>c</p>');
+
+        $this->assertStringContainsString('<p>a</p>', $out);
+        $this->assertStringContainsString('<p>b</p>', $out);
+        $this->assertStringContainsString('<p>c</p>', $out);
+        $this->assertStringNotContainsString('</div>', $out);
+        $this->assertStringNotContainsString('</table>', $out);
+    }
+
+    public function test_default_clean_still_strips_all_styles(): void
+    {
+        $out = HtmlSanitizer::clean('<span style="color:#e11d48">x</span>');
+        $this->assertStringNotContainsString('style', $out);
+    }
+
+    public function test_clean_for_email_keeps_only_safe_colour_and_alignment(): void
+    {
+        $out = HtmlSanitizer::cleanForEmail(
+            '<p style="text-align: center">t</p>'
+            . '<span style="color: rgb(225, 29, 72); font-family: Inter">r</span>'
+            . '<span style="color: #958DF1">h</span>'
+            . '<h2 style="text-align:right;COLOR:teal">j</h2>'
+        );
+
+        $this->assertStringContainsString('<p style="text-align:center">t</p>', $out);
+        $this->assertStringContainsString('<span style="color:rgb(225, 29, 72)">r</span>', $out);
+        $this->assertStringContainsString('<span style="color:#958DF1">h</span>', $out);
+        $this->assertStringContainsString('<h2 style="text-align:right;color:teal">j</h2>', $out);
+        $this->assertStringNotContainsString('font-family', $out);
+    }
+
+    public function test_clean_for_email_drops_unsafe_style_values(): void
+    {
+        $out = HtmlSanitizer::cleanForEmail(
+            '<span style="color: expression(alert(1))">a</span>'
+            . '<span style="color: red; background-image: url(https://evil.test/x.png)">b</span>'
+            . '<span style="color:#fff;position:fixed;top:0">c</span>'
+            . '<span style="color: red /* x */; text-align: \6a ustify">d</span>'
+            . '<p style="text-align: center; background: url(https://evil.test/y)">e</p>'
+            . '<a href="https://example.com" style="display:block;background:#0f766e;color:#fff">f</a>'
+            . '<div style="color:red">g</div>'
+        );
+
+        foreach (['expression', 'url(', 'evil.test', 'position', 'top:', 'background', 'display', '/*', '\\'] as $bad) {
+            $this->assertStringNotContainsString($bad, $out, $bad);
+        }
+        $this->assertStringContainsString('<span>a</span>', $out);
+        $this->assertStringContainsString('<span style="color:red">b</span>', $out);
+        $this->assertStringContainsString('<span style="color:#fff">c</span>', $out);
+        $this->assertStringContainsString('<span>d</span>', $out);
+        $this->assertStringContainsString('<p style="text-align:center">e</p>', $out);
+        $this->assertStringContainsString('<a href="https://example.com">f</a>', $out);
+        $this->assertStringContainsString('<div>g</div>', $out);
+    }
+
+    public function test_clean_for_email_drops_remote_images_and_dangerous_tags(): void
+    {
+        $out = HtmlSanitizer::cleanForEmail('<p>ok</p><img src="https://evil.test/t.png"><svg/onload=alert(1)></svg><form><input></form><meta http-equiv="refresh"><base href="https://evil.test/"><link rel="stylesheet" href="https://evil.test/x.css">');
+
+        $this->assertSame('<p>ok</p>', $out);
+    }
 }
