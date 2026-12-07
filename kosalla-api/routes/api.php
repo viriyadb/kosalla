@@ -92,6 +92,9 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('tickets', [PortalTicketController::class, 'store'])->middleware('active_contract');
             Route::get('tickets/{ticket}', [PortalTicketController::class, 'show']);
 
+            // Paket penugasan: riwayat tiket (fitur 11)
+            Route::get('tickets/{ticket}/history', [\App\Http\Controllers\Api\PortalTicketHistoryController::class, 'index']);
+
             // Transfer/lempar tiket ke team group lain (otorisasi team-lead dicek di controller)
             Route::get('transfer-targets/{ticket}', [PortalTicketTransferController::class, 'targets']);
             Route::patch('tickets/{ticket}/transfer', [PortalTicketTransferController::class, 'transfer']);

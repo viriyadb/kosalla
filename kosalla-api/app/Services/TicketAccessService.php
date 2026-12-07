@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Ticket;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Siapa boleh melihat tiket mana (dipakai daftar, detail, riwayat, kandidat PIC).
+ *
+ * - superadmin (1): semua tiket.
+ * - viriyastaff (2): hanya tiket organisasi yang timnya (keanggotaan aktif)
+ *   di-attach.
+ * - selain itu (custstaff): hanya tiket organisasinya sendiri.
+ */
+class TicketAccessService
+{
+    /**
+     * Organisasi yang boleh dilihat viriyastaff. null = tidak dibatasi
+     * (bukan viriyastaff).
+     *
+     * @return array<int,int>|null
+     */
+    public function staffOrgIds(User $user): ?array
+    {
+        if ((int) $user->master_role_id !== 2) {
+            return null;
+        }
+
+        $teamIds = $user->teamGroups()
+            ->wherePivot('is_active', true)
+            ->pluck('team_groups.id');
+
+        if ($teamIds->isEmpty()) {
+            // Perilaku lama: viriyastaff tanpa tim tidak dibatasi.
+            return null;
+        }
+
+        return DB::table('organization_team_groups')
+            ->whereIn('team_group_id', $teamIds)
+            ->pluck('organization_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    public function canView(User $user, Ticket $ticket): bool
+    {
+        $roleId = (int) $user->master_role_id;
+
+        if ($roleId === 1) {
+            return true;
+        }
+
+        if ($roleId === 2) {
+            $orgIds = $this->staffOrgIds($user);
+
+            return $orgIds === null || in_array((int) $ticket->organization_id, $orgIds, true);
+        }
+
+        return $user->organization_id && (int) $ticket->organization_id === (int) $user->organization_id;
+    }
+
+    public function isStaff(User $user): bool
+    {
+        return in_array((int) $user->master_role_id, [1, 2], true);
+    }
+}

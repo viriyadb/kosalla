@@ -118,6 +118,98 @@ class TicketAssignmentService
     }
 
     /**
+     * Boleh mengganti PIC: Team Lead aktif divisi tiket, atau superadmin.
+     * Tiket closed atau tanpa divisi sama sekali → tidak bisa.
+     */
+    public function canChangePic(User $user, Ticket $ticket): bool
+    {
+        if ($this->isClosed($ticket) || empty($this->divisionIds($ticket))) {
+            return false;
+        }
+
+        return (int) $user->master_role_id === 1 || $this->isDivisionLead($user, $ticket);
+    }
+
+    /**
+     * Boleh menutup (izin, tidak melihat status): PIC tiket, Team Lead aktif
+     * divisi tiket, atau superadmin.
+     */
+    public function canClose(User $user, Ticket $ticket): bool
+    {
+        return $this->closeRole($user, $ticket) !== null;
+    }
+
+    /** 'superadmin' | 'pic' | 'lead' | null (tidak boleh). */
+    public function closeRole(User $user, Ticket $ticket): ?string
+    {
+        if ((int) $user->master_role_id === 1) {
+            return 'superadmin';
+        }
+        if ((int) $user->master_role_id !== 2) {
+            return null;
+        }
+        if ($ticket->assigned_to && (int) $ticket->assigned_to === (int) $user->id) {
+            return 'pic';
+        }
+
+        return $this->isDivisionLead($user, $ticket) ? 'lead' : null;
+    }
+
+    public function isClosed(Ticket $ticket): bool
+    {
+        return in_array(strtolower((string) $ticket->status), PicPicker::CLOSED_STATUSES, true);
+    }
+
+    /**
+     * Ringkasan penugasan untuk detail tiket (staf saja), diturunkan dari
+     * kejadian penugasan terakhir. Tiket lama tanpa riwayat → state 'none'.
+     *
+     * @return array{state:string,team:?array,pic:?array,at:?string,reason:?string,by:?array,candidates:?array}
+     */
+    public function summary(Ticket $ticket): array
+    {
+        $last = TicketEvent::query()
+            ->where('ticket_id', $ticket->id)
+            ->whereIn('type', TicketEvent::ASSIGNMENT_TYPES)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
+
+        $teamId = $ticket->team_group_id ?: ($this->divisionIds($ticket)[0] ?? null);
+        $team = $teamId ? \App\Models\TeamGroup::find($teamId, ['id', 'name']) : null;
+        $pic = $ticket->assigned_to ? User::find($ticket->assigned_to, ['id', 'name']) : null;
+
+        $state = match ($last?->type) {
+            TicketEvent::PIC_AUTO    => 'auto',
+            TicketEvent::PIC_CHANGED => 'manual',
+            TicketEvent::PIC_WAITING => 'waiting',
+            default                  => 'none',
+        };
+
+        $reason = match ($state) {
+            'manual' => implode(' · ', array_filter([$last->reason, $last->note ? trim($last->note) : null])) ?: null,
+            'auto', 'waiting' => $last->note,
+            default => null,
+        };
+
+        $by = null;
+        if ($state === 'manual' && $last->actor_id) {
+            $actor = User::find($last->actor_id, ['id', 'name']);
+            $by = $actor ? ['id' => (int) $actor->id, 'name' => $actor->name] : null;
+        }
+
+        return [
+            'state'      => $state,
+            'team'       => $team ? ['id' => (int) $team->id, 'name' => $team->name] : null,
+            'pic'        => $pic ? ['id' => (int) $pic->id, 'name' => $pic->name] : null,
+            'at'         => $last?->created_at?->toISOString(),
+            'reason'     => $reason,
+            'by'         => $by,
+            'candidates' => in_array($state, ['auto', 'waiting'], true) ? ($last->meta['candidates'] ?? []) : null,
+        ];
+    }
+
+    /**
      * Team Lead aktif divisi tiket. Tiket lama tanpa team_group_id memakai
      * tim penanganan turunan (TicketTransferService::currentHandlingTeamIds).
      */

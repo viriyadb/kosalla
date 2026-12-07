@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use App\Services\NotificationRecipientService;
 use App\Services\Assignment\TicketAssignmentService;
+use App\Services\TicketAccessService;
 
 class PortalTicketController extends Controller
 {
@@ -315,33 +316,12 @@ class PortalTicketController extends Controller
     {
         $user = $request->user();
 
-        $roleId = (int) $user->master_role_id;
-        $isInternal = in_array($roleId, [1, 2], true);
-
-        if (!$isInternal) {
-            if (!$user?->organization_id || (int) $ticket->organization_id !== (int) $user->organization_id) {
-                return response()->json(['message' => 'Forbidden'], 403);
-            }
+        // Penjaga akses bersama (detail, riwayat, kandidat PIC).
+        $access = app(TicketAccessService::class);
+        if (!$access->canView($user, $ticket)) {
+            return response()->json(['message' => 'Forbidden'], 403);
         }
-
-        // STEP 6 — Guard scoped (organisation_attach_teams): viriyastaff yang
-        // punya tim hanya boleh buka tiket dari organisasi yang timnya di-attach.
-        // Tanpa tim → fallback boleh (tidak dibatasi). Superadmin tetap bebas.
-        if ($roleId === 2) {
-            $userTeamIds = $user->teamGroups()
-                ->wherePivot('is_active', true)
-                ->pluck('team_groups.id');
-
-            if ($userTeamIds->isNotEmpty()) {
-                $orgIds = DB::table('organization_team_groups')
-                    ->whereIn('team_group_id', $userTeamIds)
-                    ->pluck('organization_id');
-
-                if (!$orgIds->contains((int) $ticket->organization_id)) {
-                    return response()->json(['message' => 'Forbidden'], 403);
-                }
-            }
-        }
+        $isInternal = $access->isStaff($user);
 
         $ticket->load([
             'location:id,name,organization_id,branch_id',
@@ -389,6 +369,21 @@ class PortalTicketController extends Controller
         // Flag untuk FE: apakah user login berwenang melempar tiket ini.
         $data['can_transfer'] = app(\App\Services\TicketTransferService::class)
             ->canTransfer($user, $ticket);
+
+        // Paket penugasan: info PIC + izin. Divisi, alasan, dan kandidat hanya
+        // untuk staf Viriya; customer tetap hanya melihat nama assignee.
+        $data['team_group'] = null;
+        $data['assignment'] = null;
+        $data['can_change_pic'] = false;
+        $data['can_close'] = false;
+        if ($isInternal) {
+            $assignment = app(TicketAssignmentService::class);
+            $summary = $assignment->summary($ticket);
+            $data['team_group'] = $summary['team'];
+            $data['assignment'] = $summary;
+            $data['can_change_pic'] = $assignment->canChangePic($user, $ticket);
+            $data['can_close'] = $assignment->canClose($user, $ticket);
+        }
 
         return response()->json(['data' => $data]);
     }
