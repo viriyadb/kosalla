@@ -19,12 +19,14 @@ class TicketEvent extends Model
     public const TRANSFERRED = 'transferred';
     public const CLOSED = 'closed';
     public const REOPENED = 'reopened';
+    /** Tiket proyek ber-PM masuk antrean Distribusi Tiket (fitur 12). to_user_id = PM. */
+    public const PM_QUEUED = 'pm_queued';
 
     /** Kejadian yang berarti seseorang MENERIMA tiket (untuk "terakhir dapat tiket"). */
     public const RECEIVING_TYPES = [self::PIC_AUTO, self::PIC_CHANGED];
 
     /** Kejadian penugasan (sumber info "Penugasan" di detail tiket). */
-    public const ASSIGNMENT_TYPES = [self::PIC_AUTO, self::PIC_CHANGED, self::PIC_WAITING];
+    public const ASSIGNMENT_TYPES = [self::PIC_AUTO, self::PIC_CHANGED, self::PIC_WAITING, self::PM_QUEUED];
 
     public $timestamps = false;
 

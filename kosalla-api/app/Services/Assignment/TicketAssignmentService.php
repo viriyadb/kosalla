@@ -3,6 +3,7 @@
 namespace App\Services\Assignment;
 
 use App\Models\MasterProduct;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
@@ -54,13 +55,27 @@ class TicketAssignmentService
     {
         $product = $this->productOf($ticket);
 
+        $project = $ticket->project_id ? Project::find($ticket->project_id) : null;
+
         TicketEvent::record($ticket, TicketEvent::CREATED, [
             'actor_id' => $creator->id,
             'note'     => implode(' · ', array_filter([
                 $product ? "Produk {$product->name}" : null,
+                $project ? "proyek {$project->name}" : null,
                 $ticket->priority ? "prioritas {$ticket->priority}" : null,
             ])) ?: null,
         ]);
+
+        // Routing via PM (fitur 12): proyek ber-PM → antrean Distribusi Tiket,
+        // divisi dipilih PM nanti. Produk tidak dipakai untuk divisi.
+        if ($project?->pm_user_id) {
+            TicketEvent::record($ticket, TicketEvent::PM_QUEUED, [
+                'to_user_id' => $project->pm_user_id,
+                'note'       => "Proyek {$project->name}",
+            ]);
+
+            return null;
+        }
 
         $team = $ticket->inventory_item_id
             ? $this->products->resolveTeamGroup((int) $ticket->inventory_item_id, (int) $ticket->organization_id)
@@ -404,12 +419,14 @@ class TicketAssignmentService
             TicketEvent::PIC_AUTO    => 'auto',
             TicketEvent::PIC_CHANGED => 'manual',
             TicketEvent::PIC_WAITING => 'waiting',
+            TicketEvent::PM_QUEUED   => 'pm',
             default                  => 'none',
         };
 
         $reason = match ($state) {
             'manual' => implode(' · ', array_filter([$last->reason, $last->note ? trim($last->note) : null])) ?: null,
             'auto', 'waiting' => $last->note,
+            'pm' => 'Menunggu PM ' . (User::find($last->to_user_id, ['id', 'name'])?->name ?? '') . ' memilih divisi.',
             default => null,
         };
 

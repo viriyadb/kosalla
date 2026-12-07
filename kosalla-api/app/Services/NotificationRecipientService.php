@@ -73,8 +73,15 @@ class NotificationRecipientService
      */
     public function newTicketRecipients(Ticket $ticket, User $creator): Collection
     {
+        $pmId = $ticket->project_id && !$ticket->team_group_id && !$ticket->assigned_to
+            ? \App\Models\Project::whereKey($ticket->project_id)->value('pm_user_id')
+            : null;
+
         if ($ticket->assigned_to) {
             $staff = User::whereKey($ticket->assigned_to)->get();
+        } elseif ($pmId) {
+            // Routing via PM (fitur 12): tiket di antrean PM → sisi Viriya cukup PM.
+            $staff = User::whereKey($pmId)->get();
         } elseif ($ticket->team_group_id) {
             $staff = $this->divisionLeads((int) $ticket->team_group_id, (int) $ticket->organization_id);
             if ($staff->isEmpty()) {

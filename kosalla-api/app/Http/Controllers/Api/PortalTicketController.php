@@ -202,11 +202,28 @@ class PortalTicketController extends Controller
             ], 403);
         }
 
+        // Routing via PM (fitur 12): proyek harus aktif dan milik organisasi pelapor.
+        $project = null;
+        if (!empty($payload['project_id'])) {
+            $project = \App\Models\Project::query()
+                ->whereKey((int) $payload['project_id'])
+                ->where('organization_id', $user->organization_id)
+                ->where('is_active', true)
+                ->first();
+
+            if (!$project) {
+                return response()->json([
+                    'message' => 'Proyek tidak ditemukan atau sudah tidak aktif.',
+                    'errors'  => ['project_id' => ['Proyek tidak ditemukan atau sudah tidak aktif.']],
+                ], 422);
+            }
+        }
+
         // PIC dipilih sistem (paket penugasan, fitur 9). Field assigned_to dari
         // klien lama tetap diterima validasi tapi DIABAIKAN.
         $assignment = app(TicketAssignmentService::class);
 
-        $ticket = DB::transaction(function () use ($user, $payload, $assignment) {
+        $ticket = DB::transaction(function () use ($user, $payload, $assignment, $project) {
             // ticket_number unik per organisasi: TCK-{ORGID}-{YYYYMMDD}-{NNNN}
             $date = now()->format('Ymd');
             $prefix = "TCK-{$user->organization_id}-{$date}-";
@@ -255,7 +272,8 @@ class PortalTicketController extends Controller
                 'module' => $payload['module'] ?? null,
                 'error_code' => $payload['error_code'] ?? null,
                 'severity' => $payload['severity'] ?? null,
-                'project' => $payload['project'] ?? null,
+                'project' => $project?->name ?? ($payload['project'] ?? null),
+                'project_id' => $project?->id,
                 'customer' => $payload['customer'] ?? null,
                 'complete_ps' => $payload['complete_ps'] ?? null,
                 'schedule_comment' => $payload['schedule_comment'] ?? null,

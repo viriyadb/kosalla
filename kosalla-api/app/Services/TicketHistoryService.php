@@ -25,6 +25,7 @@ class TicketHistoryService
 {
     private const CUSTOMER_TYPES = [
         TicketEvent::CREATED,
+        TicketEvent::PM_QUEUED,
         TicketEvent::PIC_AUTO,
         TicketEvent::PIC_CHANGED,
         TicketEvent::CLOSED,
@@ -147,6 +148,7 @@ class TicketHistoryService
             TicketEvent::TRANSFERRED => 'Dilempar ke ' . $this->teamName($e->to_team_group_id, $teams) . " oleh {$actor}",
             TicketEvent::CLOSED      => "Ditutup oleh {$actor}" . $this->closeRole($e),
             TicketEvent::REOPENED    => "Dibuka kembali oleh {$actor}",
+            TicketEvent::PM_QUEUED   => 'Masuk antrean Distribusi Tiket',
             default                  => $e->type,
         };
     }
@@ -166,6 +168,7 @@ class TicketHistoryService
                 $note ? "alasan: {$note}" : null,
             ])) ?: null,
             TicketEvent::CLOSED, TicketEvent::REOPENED => $note,
+            TicketEvent::PM_QUEUED => 'PM: ' . $this->userName($e->to_user_id, $users),
             default => $note,
         };
     }
@@ -176,6 +179,7 @@ class TicketHistoryService
 
         return match ($e->type) {
             TicketEvent::CREATED     => "Tiket dibuat oleh {$actor}",
+            TicketEvent::PM_QUEUED   => 'Tiket diterima tim Viriya',
             TicketEvent::PIC_AUTO    => 'Tiket ditangani ' . $this->userName($e->to_user_id, $users),
             TicketEvent::PIC_CHANGED => 'Tiket kini ditangani ' . $this->userName($e->to_user_id, $users),
             TicketEvent::CLOSED      => "Ditutup oleh {$actor}",

@@ -35,6 +35,7 @@ class Ticket extends Model
         'error_code',
         'severity',
         'project',
+        'project_id',
         'customer',
         'complete_ps',
         'schedule_comment',
