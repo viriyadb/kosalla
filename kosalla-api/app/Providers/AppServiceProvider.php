@@ -11,10 +11,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Ketersediaan PIC (fitur 10): tahap 1 semua tersedia. Tahap 2 mengganti binding ini.
+        // Ketersediaan PIC (fitur 10): periode "tidak tersedia s.d. tanggal" dari database.
         $this->app->bind(
             \App\Services\Assignment\AvailabilityChecker::class,
-            \App\Services\Assignment\AlwaysAvailable::class
+            \App\Services\Assignment\DatabaseAvailability::class
         );
     }
 

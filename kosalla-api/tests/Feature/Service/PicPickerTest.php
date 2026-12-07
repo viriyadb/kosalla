@@ -27,9 +27,9 @@ class PicPickerTest extends ApiTestCase
         TicketEvent::record($t, TicketEvent::PIC_AUTO, ['to_user_id' => $user->id, 'created_at' => $when]);
     }
 
-    public function test_default_checker_is_always_available(): void
+    public function test_always_available_checker_marks_nobody(): void
     {
-        $this->assertInstanceOf(AlwaysAvailable::class, app(AvailabilityChecker::class));
+        $this->assertSame([], (new AlwaysAvailable())->unavailable([1, 2], now()));
     }
 
     public function test_fewest_active_tickets_wins_and_lead_is_a_candidate(): void
