@@ -99,6 +99,9 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('tickets/{ticket}/pic-candidates', [\App\Http\Controllers\Api\PortalTicketPicController::class, 'candidates']);
             Route::patch('tickets/{ticket}/pic', [\App\Http\Controllers\Api\PortalTicketPicController::class, 'update']);
 
+            // Paket penugasan: Tiket Saya (fitur 13, staf Viriya)
+            Route::get('my-tickets', [\App\Http\Controllers\Api\PortalMyTicketsController::class, 'index']);
+
             // Paket penugasan: ketersediaan PIC (fitur 10; otorisasi Team Lead di controller)
             Route::get('availability', [\App\Http\Controllers\Api\PortalAvailabilityController::class, 'index']);
             Route::post('availability/{user}', [\App\Http\Controllers\Api\PortalAvailabilityController::class, 'store']);
