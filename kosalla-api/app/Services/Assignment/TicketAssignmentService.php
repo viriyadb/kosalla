@@ -25,6 +25,16 @@ class TicketAssignmentService
     public const SOURCE_TRANSFER = 'transfer';
     public const SOURCE_SWEEP = 'sweep';
 
+    /** Alasan ganti PIC (mockup f1). 'Lainnya' wajib disertai catatan. */
+    public const CHANGE_REASONS = [
+        'Butuh keahlian khusus',
+        'Beban kerja',
+        'Cuti',
+        'Sakit',
+        'Dinas luar',
+        'Lainnya',
+    ];
+
     public function __construct(
         private PicPicker $picker,
         private ProductHandlerService $products,
@@ -118,16 +128,82 @@ class TicketAssignmentService
     }
 
     /**
-     * Boleh mengganti PIC: Team Lead aktif divisi tiket, atau superadmin.
-     * Tiket closed atau tanpa divisi sama sekali → tidak bisa.
+     * Boleh mengganti PIC (izin saja, tanpa melihat status): Team Lead aktif
+     * divisi tiket, atau superadmin. Tiket tanpa divisi sama sekali → tidak.
      */
-    public function canChangePic(User $user, Ticket $ticket): bool
+    public function mayChangePic(User $user, Ticket $ticket): bool
     {
-        if ($this->isClosed($ticket) || empty($this->divisionIds($ticket))) {
+        if ($this->primaryDivisionId($ticket) === null) {
             return false;
         }
 
         return (int) $user->master_role_id === 1 || $this->isDivisionLead($user, $ticket);
+    }
+
+    /** Izin + tiket masih aktif (dipakai flag can_change_pic). */
+    public function canChangePic(User $user, Ticket $ticket): bool
+    {
+        return !$this->isClosed($ticket) && $this->mayChangePic($user, $ticket);
+    }
+
+    /**
+     * Divisi utama tiket: team_group_id, atau (tiket lama) tim penanganan
+     * pertama yang diturunkan dari handler. null = tiket tanpa divisi.
+     */
+    public function primaryDivisionId(Ticket $ticket): ?int
+    {
+        $ids = $this->divisionIds($ticket);
+
+        return $ids[0] ?? null;
+    }
+
+    /**
+     * Ganti PIC oleh Team Lead/superadmin. Validasi bisnis dilempar sebagai
+     * \DomainException (pesan siap tampil). Mengembalikan PIC lama (atau null).
+     *
+     * Tiket lama tanpa team_group_id: divisi turunan ikut disimpan, supaya
+     * riwayat dan pemeriksaan berikutnya memakai divisi yang sama.
+     */
+    public function changePic(Ticket $ticket, User $actor, int $newUserId, string $reason, ?string $note): ?User
+    {
+        if ($this->isClosed($ticket)) {
+            throw new \DomainException('Tiket sudah ditutup.');
+        }
+
+        $teamId = $this->primaryDivisionId($ticket);
+        $isMember = $teamId !== null && collect($this->picker->candidates($teamId))
+            ->contains(fn ($c) => $c['user_id'] === $newUserId);
+        if (!$isMember) {
+            throw new \DomainException('PIC baru harus anggota aktif divisi ini.');
+        }
+
+        if ((int) $ticket->assigned_to === $newUserId) {
+            throw new \DomainException('Orang ini sudah menjadi PIC.');
+        }
+
+        $oldUserId = $ticket->assigned_to ? (int) $ticket->assigned_to : null;
+        $note = $note !== null && trim($note) !== '' ? trim($note) : null;
+
+        DB::transaction(function () use ($ticket, $actor, $newUserId, $reason, $note, $teamId, $oldUserId) {
+            $ticket->forceFill([
+                'team_group_id'            => $teamId,
+                'assigned_to'              => $newUserId,
+                'assigned_at'              => now(),
+                'assignment_waiting_since' => null,
+                'last_activity_at'         => now(),
+            ])->save();
+
+            TicketEvent::record($ticket, TicketEvent::PIC_CHANGED, [
+                'actor_id'         => $actor->id,
+                'from_user_id'     => $oldUserId,
+                'to_user_id'       => $newUserId,
+                'to_team_group_id' => $teamId,
+                'reason'           => $reason,
+                'note'             => $note,
+            ]);
+        });
+
+        return $oldUserId ? User::find($oldUserId) : null;
     }
 
     /**

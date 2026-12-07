@@ -95,6 +95,10 @@ Route::middleware('auth:sanctum')->group(function () {
             // Paket penugasan: riwayat tiket (fitur 11)
             Route::get('tickets/{ticket}/history', [\App\Http\Controllers\Api\PortalTicketHistoryController::class, 'index']);
 
+            // Paket penugasan: ganti PIC oleh Team Lead divisi (fitur 9; otorisasi di controller)
+            Route::get('tickets/{ticket}/pic-candidates', [\App\Http\Controllers\Api\PortalTicketPicController::class, 'candidates']);
+            Route::patch('tickets/{ticket}/pic', [\App\Http\Controllers\Api\PortalTicketPicController::class, 'update']);
+
             // Transfer/lempar tiket ke team group lain (otorisasi team-lead dicek di controller)
             Route::get('transfer-targets/{ticket}', [PortalTicketTransferController::class, 'targets']);
             Route::patch('tickets/{ticket}/transfer', [PortalTicketTransferController::class, 'transfer']);
