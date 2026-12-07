@@ -55,4 +55,29 @@ class PasswordResetLinkNotificationTest extends ApiTestCase
     {
         $this->assertNotInstanceOf(ShouldQueue::class, new PasswordResetLinkNotification('tok123'));
     }
+
+    public function test_mail_uses_design_b_account_layout(): void
+    {
+        $user = User::factory()->make(['name' => 'Hendra Gunawan', 'email' => 'hendra@mitraagro.co.id']);
+        $n = new PasswordResetLinkNotification('tok123');
+        $html = (string) $n->toMail($user)->render();
+
+        $this->assertStringContainsString('KOSALLA', $html);
+        $this->assertStringContainsString('#99f6e4;">Ticketing &amp; KMS</td>', $html);
+        $this->assertStringContainsString('Akun Kosalla', $html);
+        $this->assertStringContainsString('Halo Hendra, kami menerima permintaan membuat password baru untuk akun <b>hendra@mitraagro.co.id</b>.', $html);
+        $this->assertStringContainsString('href="' . e($n->resetUrl($user)) . '"', $html);
+        $this->assertStringContainsString('Tombol tidak bisa diklik?', $html);
+        $this->assertStringContainsString('Tautan ini berlaku 60 menit, sampai <b>2 Des 2026, 11.40 WIB</b>, dan hanya bisa dipakai sekali.', $html);
+        $this->assertStringContainsString('Tautan berlaku 60 menit dan hanya bisa dipakai sekali.</span>', $html);
+        $this->assertStringContainsString('Email ini dikirim karena ada permintaan lupa password di halaman masuk Kosalla.', $html);
+        // Email akun tanpa tiket: kaki tidak menyebut tiket.
+        $this->assertStringContainsString('Email otomatis dari Kosalla, jangan dibalas.', $html);
+        $this->assertStringNotContainsString('tidak masuk ke tiket', $html);
+
+        // Email akun: tanpa data tiket/organisasi, tanpa gaya eksternal.
+        foreach (['TCK-', 'Organisasi', 'portal/tickets', '<style', '<img', 'Catatan internal'] as $bad) {
+            $this->assertStringNotContainsString($bad, $html, $bad);
+        }
+    }
 }

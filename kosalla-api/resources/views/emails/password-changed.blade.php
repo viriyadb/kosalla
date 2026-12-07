@@ -1,15 +1,13 @@
-<!doctype html>
-<html>
-  <body style="font-family: Arial, sans-serif; line-height: 1.5; color: #1f2a30;">
-    <h2 style="margin:0 0 12px 0;">Password Anda baru saja diganti</h2>
+@php($firstName = \Illuminate\Support\Str::before(trim((string) $name), ' ') ?: 'Anda')
+<x-email.layout
+    :preheader="'Password akun Anda diganti pada ' . $changedAt . '.'"
+    ribbon="Akun Kosalla"
+    no-ticket
+    title="Password Anda baru saja diganti"
+    reason="Email ini dikirim karena password akun Anda diganti lewat fitur lupa password.">
+    <x-slot:lead>Halo {{ $firstName }}, password akun Kosalla <b>{{ $email }}</b> diganti pada <b>{{ $changedAt }}</b>. Semua perangkat yang sedang masuk sudah dikeluarkan.</x-slot:lead>
 
-    <p style="margin:0 0 12px 0;">Halo {{ $name }},</p>
+    <x-email.button label="Masuk ke Kosalla" :url="$loginUrl" />
 
-    <p style="margin:0 0 12px 0;">
-      Password akun Kosalla <b>{{ $email }}</b> diganti pada <b>{{ $changedAt }}</b>.
-      Semua perangkat yang sedang masuk sudah dikeluarkan.
-    </p>
-
-    <p style="margin:0;">Kalau bukan Anda yang mengganti, segera hubungi Admin Viriya.</p>
-  </body>
-</html>
+    <x-email.text>Kalau bukan Anda yang mengganti, segera hubungi Admin Viriya.</x-email.text>
+</x-email.layout>
