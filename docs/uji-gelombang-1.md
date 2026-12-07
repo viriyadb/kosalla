@@ -139,4 +139,4 @@ Semua email ada di `laravel.log` setelah `queue:work`. Untuk melihat tampilannya
 
 - WEB: `cd apps/client && NODE_OPTIONS=--no-experimental-webstorage npx vitest run` dan `npx tsc --noEmit`.
 - API: `phpunit.xml` memakai DB `kosalla_test` (container yang sama, harus sudah di-migrate).
-  **Penting:** karena `.env` berisi `TURNSTILE_SECRET_KEY`, 7 test login/lupa password gagal kalau test dijalankan biasa. Jalankan dengan secret dikosongkan: `TURNSTILE_SECRET_KEY= php artisan test`.
+  Secret Turnstile di `.env` tidak mengganggu test: `phpunit.xml` mengosongkannya, cukup `php artisan test`.
