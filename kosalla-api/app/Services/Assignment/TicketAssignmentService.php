@@ -25,6 +25,7 @@ class TicketAssignmentService
     public const SOURCE_CREATE = 'create';
     public const SOURCE_TRANSFER = 'transfer';
     public const SOURCE_SWEEP = 'sweep';
+    public const SOURCE_PM = 'pm';
 
     public const CLOSE_FORBIDDEN = 'Hanya PIC atau Team Lead divisi ini yang bisa menutup tiket.';
 
@@ -178,6 +179,39 @@ class TicketAssignmentService
      * Kunci baris tiket (SELECT ... FOR UPDATE) dan segarkan $ticket dari
      * baris itu. Harus dipanggil di dalam transaksi. false = tiket hilang.
      */
+    /**
+     * Routing via PM (fitur 12): PM memilih divisi tiket di antreannya, lalu
+     * PIC dipilih otomatis di divisi itu. Validasi bisnis dilempar sebagai
+     * \DomainException (pesan siap tampil); otorisasi PM dicek controller.
+     */
+    public function distributeByPm(Ticket $ticket, User $pm, int $teamGroupId): ?PicPickResult
+    {
+        return DB::transaction(function () use ($ticket, $pm, $teamGroupId) {
+            if (!$this->lockTicket($ticket) || $this->isClosed($ticket) || $ticket->team_group_id || $ticket->assigned_to) {
+                throw new \DomainException('Tiket ini sudah didistribusikan.');
+            }
+
+            $teamIds = DB::table('project_team_groups')
+                ->where('project_id', $ticket->project_id)
+                ->pluck('team_group_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            if (!in_array($teamGroupId, $teamIds, true)) {
+                throw new \DomainException('Divisi harus salah satu divisi proyek ini.');
+            }
+
+            $ticket->forceFill(['team_group_id' => $teamGroupId, 'last_activity_at' => now()])->save();
+
+            TicketEvent::record($ticket, TicketEvent::DISTRIBUTED, [
+                'actor_id'         => $pm->id,
+                'to_team_group_id' => $teamGroupId,
+                'note'             => 'Dipilih PM dari ' . count($teamIds) . ' divisi proyek',
+            ]);
+
+            return $this->autoAssign($ticket, self::SOURCE_PM);
+        });
+    }
+
     private function lockTicket(Ticket $ticket): bool
     {
         $locked = Ticket::query()->whereKey($ticket->getKey())->lockForUpdate()->first();

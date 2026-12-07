@@ -58,10 +58,22 @@ class TicketAccessService
         if ($roleId === 2) {
             $orgIds = $this->staffOrgIds($user);
 
-            return $orgIds === null || in_array((int) $ticket->organization_id, $orgIds, true);
+            return $orgIds === null
+                || in_array((int) $ticket->organization_id, $orgIds, true)
+                || $this->isProjectPm($user, $ticket);
         }
 
         return $user->organization_id && (int) $ticket->organization_id === (int) $user->organization_id;
+    }
+
+    /**
+     * PM proyek tiket ini (fitur 12): boleh membuka tiket proyeknya walau
+     * timnya tidak di-attach ke organisasi customer.
+     */
+    public function isProjectPm(User $user, Ticket $ticket): bool
+    {
+        return $ticket->project_id
+            && DB::table('projects')->where('id', $ticket->project_id)->where('pm_user_id', $user->id)->exists();
     }
 
     public function isStaff(User $user): bool

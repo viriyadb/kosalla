@@ -99,8 +99,10 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('tickets/{ticket}/pic-candidates', [\App\Http\Controllers\Api\PortalTicketPicController::class, 'candidates']);
             Route::patch('tickets/{ticket}/pic', [\App\Http\Controllers\Api\PortalTicketPicController::class, 'update']);
 
-            // Paket penugasan: pilihan proyek di tiket baru (fitur 12)
+            // Paket penugasan: pilihan proyek di tiket baru + Distribusi Tiket oleh PM (fitur 12)
             Route::get('projects', [\App\Http\Controllers\Api\PortalProjectController::class, 'index']);
+            Route::get('distribution', [\App\Http\Controllers\Api\PortalDistributionController::class, 'index']);
+            Route::post('tickets/{ticket}/distribute', [\App\Http\Controllers\Api\PortalDistributionController::class, 'distribute']);
 
             // Paket penugasan: Tiket Saya (fitur 13, staf Viriya)
             Route::get('my-tickets', [\App\Http\Controllers\Api\PortalMyTicketsController::class, 'index']);

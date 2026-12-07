@@ -153,6 +153,8 @@ class AuthController extends Controller
 
             // Paket penugasan: menu Ketersediaan PIC (fitur 10)
             'is_team_lead' => !empty(app(\App\Services\Assignment\TeamLeadScope::class)->ledTeamIds($user)),
+            // Routing via PM (fitur 12): menu Distribusi Tiket
+            'is_pm' => \App\Models\Project::where('pm_user_id', $user->id)->where('is_active', true)->exists(),
 
             // optional (kalau nanti pakai spatie lagi)
             'roles' => $user->getRoleNames(),
