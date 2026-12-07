@@ -2,13 +2,17 @@
 
 namespace App\Services;
 
+use App\Models\Organization;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
 use App\Models\TicketComment;
 use App\Models\User;
 use App\Support\HtmlSanitizer;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as DomPdfWrapper;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 /**
@@ -221,6 +225,133 @@ class TicketPdfService
         return [
             'name' => (string) $a->original_name,
             'size' => self::fileSize((int) $a->size),
+        ];
+    }
+
+    /* ------------------------------------------------------------------
+     |  Render
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Render view ke PDF (A4 portrait) + nomor halaman "Halaman X dari Y"
+     * di kanan bawah setiap halaman. counter(pages) CSS tidak didukung
+     * DomPDF 3, jadi nomor digambar lewat canvas setelah render.
+     */
+    public function renderPdf(string $view, array $data): DomPdfWrapper
+    {
+        $pdf = Pdf::loadView($view, $data)
+            ->setPaper('a4', 'portrait')
+            ->setOption('isRemoteEnabled', false) // tidak fetch resource eksternal
+            ->setOption('isPhpEnabled', false)    // tidak eksekusi PHP di template
+            ->setOption('isHtml5ParserEnabled', true)
+            ->setOption('defaultFont', 'DejaVu Sans');
+
+        $pdf->render();
+
+        $dompdf = $pdf->getDomPDF();
+        $font = $dompdf->getFontMetrics()->getFont('DejaVu Sans');
+        $dompdf->getCanvas()->page_script(
+            function (int $page, int $count, $canvas, $metrics) use ($font) {
+                $text = "Halaman {$page} dari {$count}";
+                $size = 6.4;
+                $width = $metrics->getTextWidth($text, $font, $size);
+                // Margin kanan 36px = 27pt; sejajar teks kaki (footer HTML).
+                $canvas->text($canvas->get_width() - 27 - $width, $canvas->get_height() - 31.5, $text, $font, $size, [0.392, 0.455, 0.545]);
+            }
+        );
+
+        return $pdf;
+    }
+
+    /* ------------------------------------------------------------------
+     |  PDF report
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Tiket satu organisasi, terfilter. $from/$to = tanggal WIB (Y-m-d),
+     * inklusif. Status 'closed' juga menangkap status lama 'close'.
+     */
+    public function reportQuery(int $organizationId, ?string $from, ?string $to, ?string $status): Builder
+    {
+        return Ticket::query()
+            ->where('organization_id', $organizationId)
+            ->when($from, fn ($q) => $q->where(
+                'created_at',
+                '>=',
+                Carbon::createFromFormat('Y-m-d', $from, self::TZ)->startOfDay()->utc()
+            ))
+            ->when($to, fn ($q) => $q->where(
+                'created_at',
+                '<',
+                Carbon::createFromFormat('Y-m-d', $to, self::TZ)->startOfDay()->addDay()->utc()
+            ))
+            ->when($status, function ($q) use ($status) {
+                $status === 'closed'
+                    ? $q->whereIn('status', ['closed', 'close'])
+                    : $q->where('status', $status);
+            });
+    }
+
+    /** Data view `pdf.ticket-report`. Tanpa isi pesan, tanpa SLA. */
+    public function reportViewData(
+        Organization $organization,
+        Builder $query,
+        ?string $from,
+        ?string $to,
+        ?string $status,
+        User $printer,
+        CarbonInterface $now
+    ): array {
+        $tickets = (clone $query)
+            ->with(['creator:id,name'])
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->limit(self::REPORT_LIMIT)
+            ->get();
+
+        $closedTickets = $tickets->filter(fn (Ticket $t) => self::isClosedStatus($t->status));
+        $durations = $closedTickets
+            ->map(fn (Ticket $t) => self::seconds($t->created_at, $t->closed_at))
+            ->filter(fn ($s) => $s !== null && $s >= 0);
+        $avg = $durations->isEmpty() ? null : (int) round($durations->avg());
+
+        $rows = $tickets->map(function (Ticket $t) {
+            $closed = self::isClosedStatus($t->status);
+
+            return [
+                'number' => (string) $t->ticket_number,
+                'subject' => (string) $t->subject,
+                'status' => self::statusLabel($t->status),
+                'priority' => self::priorityLabel($t->priority),
+                'created' => self::wibShort($t->created_at),
+                'closed' => $closed ? self::wibShort($t->closed_at) : '—',
+                'duration' => $closed ? self::duration(self::seconds($t->created_at, $t->closed_at)) : '—',
+                'creator' => self::personName($t->creator, $t->created_by),
+            ];
+        })->values()->all();
+
+        $total = $tickets->count();
+        $closedCount = $closedTickets->count();
+
+        return [
+            'internal' => false,
+            'docTitle' => 'Report Tiket',
+            'docSubtitle' => (string) $organization->name,
+            'printedBy' => self::printerLabel($printer),
+            'printedAt' => self::printedAt($now),
+            'meta' => [
+                ['Organisasi', (string) $organization->name],
+                ['Rentang', self::rangeLabel($from, $to)],
+                ['Status', self::statusLabel($status)],
+                ['Dicetak oleh', self::printerLabel($printer)],
+            ],
+            'summary' => [
+                ['Total tiket', (string) $total],
+                ['Open', (string) ($total - $closedCount)],
+                ['Closed', (string) $closedCount],
+                ['Rata-rata selesai', self::duration($avg)],
+            ],
+            'rows' => $rows,
         ];
     }
 

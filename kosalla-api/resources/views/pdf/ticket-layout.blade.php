@@ -1,6 +1,7 @@
 {{--
   Layout bersama PDF tiket (fitur 6) — DomPDF, A4 portrait.
-  Kepala & kaki position:fixed → muncul di setiap halaman.
+  Kepala & kaki position:fixed → muncul di setiap halaman. Nomor halaman
+  digambar TicketPdfService::renderPdf() (counter(pages) tidak didukung DomPDF).
   CSS sederhana (tanpa flex/grid) agar stabil di DomPDF. Tanpa SLA.
   Variabel: $docTitle, $docSubtitle, $internal, $printedBy, $printedAt.
 --}}
@@ -53,9 +54,6 @@
     }
     .foot { width: 100%; border-collapse: collapse; }
     .foot td { padding: 0; }
-    .foot-right { text-align: right; white-space: nowrap; }
-    .pagenum:after { content: counter(page); }
-    .pagecount:after { content: counter(pages); }
 
     .meta { width: 100%; border-collapse: collapse; margin: 0 0 12px 0; }
     .meta th, .meta td { border: 1px solid #e2e8f0; padding: 4px 7px; text-align: left; vertical-align: top; }
@@ -98,7 +96,6 @@
         <table class="foot">
             <tr>
                 <td>Dicetak oleh {{ $printedBy }} · {{ $printedAt }}{{ $internal ? ' · INTERNAL' : '' }}</td>
-                <td class="foot-right">Halaman <span class="pagenum"></span> dari <span class="pagecount"></span></td>
             </tr>
         </table>
     </footer>

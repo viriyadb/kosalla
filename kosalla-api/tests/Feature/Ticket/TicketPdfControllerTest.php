@@ -277,7 +277,6 @@ class TicketPdfControllerTest extends ApiTestCase
             'Andi Pratama (Viriya)',
             'Lampiran: log-aplikasi-pc03.zip (2,4 MB)',
             'Dicetak oleh Admin Viriya (Viriya) · 7 Des 2026 10.40 WIB',
-            'Halaman',
         ] as $needle) {
             $this->assertStringContainsString($needle, $html, "Tidak ada: {$needle}");
         }

@@ -258,6 +258,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Export PDF (fitur 6): report daftar tiket per organisasi + satu tiket.
         // Customer tidak boleh; staf dibatasi aturan lihat (TicketVisibilityService).
+        Route::get('tickets/report-pdf', [TicketPdfController::class, 'report']);
         Route::get('tickets/{ticket}/pdf', [TicketPdfController::class, 'ticket'])->whereNumber('ticket');
     });
 
