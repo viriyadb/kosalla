@@ -14,7 +14,9 @@ class TicketTransferredNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public CarbonInterface $transferredAt;
+    // Nullable + default: job antrean lama (dibuat sebelum properti ini ada)
+    // tetap bisa diproses setelah deploy.
+    public ?CarbonInterface $transferredAt = null;
 
     /**
      * $transferredAt opsional (default: saat notifikasi dibuat, yaitu saat
@@ -57,7 +59,7 @@ class TicketTransferredNotification extends Notification implements ShouldQueue
                 'toTeamName'    => $this->toTeamName,
                 'byUserName'    => $this->byUserName,
                 'note'          => $this->note,
-                'transferredAt' => EmailFormat::dateTime($this->transferredAt),
+                'transferredAt' => EmailFormat::dateTime($this->transferredAt ?? now()),
                 'preheader'     => "{$this->byUserName} memindahkan tiket dari {$this->fromTeamName} ke {$this->toTeamName}.",
                 'reason'        => "Anda menerima email ini karena Anda anggota {$this->toTeamName}.",
             ]);
