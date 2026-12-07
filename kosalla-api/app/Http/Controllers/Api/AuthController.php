@@ -151,6 +151,9 @@ class AuthController extends Controller
             'can_publish' => (bool) $user->can_publish,
             'organization_id' => $user->organization_id,
 
+            // Paket penugasan: menu Ketersediaan PIC (fitur 10)
+            'is_team_lead' => !empty(app(\App\Services\Assignment\TeamLeadScope::class)->ledTeamIds($user)),
+
             // optional (kalau nanti pakai spatie lagi)
             'roles' => $user->getRoleNames(),
             'permissions' => $user->getAllPermissions()->pluck('name'),

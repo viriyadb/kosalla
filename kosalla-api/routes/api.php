@@ -99,6 +99,11 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('tickets/{ticket}/pic-candidates', [\App\Http\Controllers\Api\PortalTicketPicController::class, 'candidates']);
             Route::patch('tickets/{ticket}/pic', [\App\Http\Controllers\Api\PortalTicketPicController::class, 'update']);
 
+            // Paket penugasan: ketersediaan PIC (fitur 10; otorisasi Team Lead di controller)
+            Route::get('availability', [\App\Http\Controllers\Api\PortalAvailabilityController::class, 'index']);
+            Route::post('availability/{user}', [\App\Http\Controllers\Api\PortalAvailabilityController::class, 'store']);
+            Route::delete('availability/{user}', [\App\Http\Controllers\Api\PortalAvailabilityController::class, 'destroy']);
+
             // Transfer/lempar tiket ke team group lain (otorisasi team-lead dicek di controller)
             Route::get('transfer-targets/{ticket}', [PortalTicketTransferController::class, 'targets']);
             Route::patch('tickets/{ticket}/transfer', [PortalTicketTransferController::class, 'transfer']);
