@@ -48,6 +48,11 @@ class StoreTicketRequest extends FormRequest
 
             'complete_ps' => ['nullable', 'boolean'],
             'schedule_comment' => ['nullable', 'string', 'max:255'],
+
+            // Lampiran yang sudah terunggah lebih dulu (fitur 8 Persentase upload).
+            // Maks 5 = batas lampiran tiket di TicketAttachmentController.
+            'upload_ids' => ['nullable', 'array', 'max:5'],
+            'upload_ids.*' => ['integer', 'distinct'],
         ];
     }
 

@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { apiFetch, apiUpload, downloadWithAuth } from "@/lib/api";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
+import { useUploadQueue } from "@/hooks/useUploadQueue";
+import { missingUploadIds } from "@/lib/uploads";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import {
   Dialog,
@@ -331,9 +333,9 @@ export default function TicketDetailPage() {
   // Tab percakapan untuk staf (fitur 13a): balasan ke customer vs catatan internal.
   const [tab, setTab] = useState<CommentTab>("public");
   const [chatBody, setChatBody] = useState<string>("<p></p>");
-  const [chatFiles, setChatFiles] = useState<File[]>([]);
+  // Lampiran balasan diunggah begitu dipilih (fitur 8 Persentase upload).
+  const chatUploads = useUploadQueue();
   const [chatError, setChatError] = useState("");
-  const [chatFileError, setChatFileError] = useState("");
   const [sending, setSending] = useState(false);
 
   const [closing, setClosing] = useState(false);
@@ -473,13 +475,14 @@ export default function TicketDetailPage() {
 
   async function submitChat() {
     setChatError("");
-    setChatFileError("");
     if (!ticketId || busy) return;
     if (!canSend) { setChatError("Ticket sudah closed."); return; }
+    // Kirim hanya setelah semua lampiran selesai terunggah.
+    if (!chatUploads.ready) return;
 
     const text = stripHtmlToText(chatBody);
     const hasImg = hasImageTag(chatBody);
-    if (!text && !hasImg && chatFiles.length === 0) {
+    if (!text && !hasImg && chatUploads.uploadIds.length === 0) {
       setChatError("Pesan wajib diisi (teks / gambar / attachment).");
       return;
     }
@@ -493,12 +496,17 @@ export default function TicketDetailPage() {
       const fd = new FormData();
       fd.append("body", chatBody);
       if (internalTab) fd.append("is_internal", "1");
-      for (const f of chatFiles) fd.append("files[]", f);
+      for (const id of chatUploads.uploadIds) fd.append("upload_ids[]", String(id));
+      // Lampiran sedang ditautkan: jangan dihapus kalau halaman ditinggal.
+      chatUploads.hold(true);
       await apiUpload<Comment>(`/tickets/${ticketId}/comments`, fd);
+      chatUploads.clear();
       await loadComments();
       setChatBody("<p></p>");
-      setChatFiles([]);
     } catch (e: any) {
+      chatUploads.hold(false);
+      // Lampiran kedaluwarsa di server: tandai gagal supaya Coba lagi mengunggah ulang.
+      chatUploads.markMissing(missingUploadIds(e?.data));
       setChatError(e?.message ?? "Gagal kirim message.");
     } finally {
       const min = 500;
@@ -808,12 +816,7 @@ export default function TicketDetailPage() {
 
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex-1">
-                      <AttachmentPicker
-                        files={chatFiles}
-                        setFiles={setChatFiles}
-                        error={chatFileError}
-                        setError={setChatFileError}
-                      />
+                      <AttachmentPicker queue={chatUploads} disabled={busy || !canSend} />
                     </div>
                     <button
                       type="button"
@@ -822,21 +825,22 @@ export default function TicketDetailPage() {
                         busy ||
                         !canSend ||
                         sending ||
+                        !chatUploads.ready ||
                         (stripHtmlToText(chatBody).length === 0 &&
                           !hasImageTag(chatBody) &&
-                          chatFiles.length === 0)
+                          chatUploads.uploadIds.length === 0)
                       }
                       className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:opacity-60"
                     >
                       <Send className="size-4" />
-                      {sending ? "Sending…" : "Send"}
+                      {sending ? "Mengirim…" : chatUploads.pending > 0 ? "Menunggu lampiran…" : "Kirim"}
                     </button>
                   </div>
 
-                  {(chatError || chatFileError) && (
+                  {chatError && (
                     <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                       <XCircle className="mt-0.5 size-4 shrink-0" />
-                      <span>{chatError || chatFileError}</span>
+                      <span>{chatError}</span>
                     </div>
                   )}
                 </div>

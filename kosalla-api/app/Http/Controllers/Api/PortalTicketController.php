@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use App\Services\NotificationRecipientService;
+use App\Services\PendingUploadService;
 
 class PortalTicketController extends Controller
 {
@@ -275,6 +276,9 @@ class PortalTicketController extends Controller
                 'complete_ps' => $payload['complete_ps'] ?? null,
                 'schedule_comment' => $payload['schedule_comment'] ?? null,
             ]);
+
+            // Lampiran sementara milik user ini -> lampiran tiket (422 + rollback kalau tidak valid)
+            app(PendingUploadService::class)->attach($user, $payload['upload_ids'] ?? [], $ticket);
 
             return $ticket;
         });

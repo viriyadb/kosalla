@@ -24,7 +24,7 @@ function getCookie(name: string) {
 // - Cookie/session (Sanctum SPA) -> credentials include sudah cukup
 // - Bearer token -> simpan di localStorage "kosalla_token"
 // Fallback: kalau localStorage kosong, ambil dari cookie "kosalla_token"
-function getToken() {
+export function getToken() {
   if (typeof window === "undefined") return null;
   return localStorage.getItem("kosalla_token") || getCookie("kosalla_token");
 }
@@ -84,6 +84,19 @@ export async function apiFetch<T>(
   return res.json() as Promise<T>;
 }
 
+/** Error dari apiUpload: pesan server + status + body JSON (mis. `missing_upload_ids`). */
+export class ApiError extends Error {
+  status: number;
+  data: unknown;
+
+  constructor(message: string, status: number, data: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data;
+  }
+}
+
 export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
   const token = getToken();
 
@@ -103,11 +116,12 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
 
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
+    let data: unknown = null;
     try {
-      const data = await res.json();
-      msg = data?.message ?? msg;
+      data = await res.json();
+      msg = (data as { message?: string } | null)?.message ?? msg;
     } catch {}
-    throw new Error(msg);
+    throw new ApiError(msg, res.status, data);
   }
 
   if (res.status === 204) return undefined as T;

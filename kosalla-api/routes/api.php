@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\PortalTeamLeadController;
 use App\Http\Controllers\Api\PortalTicketTransferController;
 use App\Http\Controllers\Api\PortalProductTeamLeadController;
 use App\Http\Controllers\Api\TicketAttachmentController;
+use App\Http\Controllers\Api\PendingUploadController;
 use App\Http\Controllers\Api\TicketCloseController;
 use App\Http\Controllers\Api\PortalKbController;
 use App\Http\Controllers\Api\PortalPopupController;
@@ -281,6 +282,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('tickets/{ticket}/comments', [TicketCommentController::class, 'index']);
         Route::post('tickets/{ticket}/comments', [TicketCommentController::class, 'store']);
+
+        // Lampiran sementara (fitur 8 Persentase upload): diunggah saat dipilih,
+        // ditautkan saat Kirim lewat upload_ids[].
+        Route::post('uploads', [PendingUploadController::class, 'store'])->middleware('throttle:60,1');
+        Route::delete('uploads/{id}', [PendingUploadController::class, 'destroy'])->whereNumber('id');
     });
 });
 

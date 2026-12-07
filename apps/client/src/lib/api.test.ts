@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { apiFetch, apiUpload, downloadWithAuth, API_BASE } from "./api";
+import { apiFetch, apiUpload, downloadWithAuth, API_BASE, ApiError } from "./api";
 
 function mockFetch(
   resolved: Partial<{
@@ -132,6 +132,18 @@ describe("lib/api apiUpload", () => {
     mockFetch({ ok: false, status: 422, json: async () => ({ message: "Bad file" }) });
 
     await expect(apiUpload("/upload", new FormData())).rejects.toThrow("Bad file");
+  });
+
+  it("error membawa status dan body JSON server (mis. missing_upload_ids)", async () => {
+    const body = { message: "Lampiran tidak ditemukan", missing_upload_ids: [7] };
+    mockFetch({ ok: false, status: 422, json: async () => body });
+
+    const err = (await apiUpload("/upload", new FormData()).catch((e) => e)) as ApiError;
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toBe("Lampiran tidak ditemukan");
+    expect(err.status).toBe(422);
+    expect(err.data).toEqual(body);
   });
 });
 
