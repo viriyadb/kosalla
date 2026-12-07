@@ -385,22 +385,18 @@ class TicketReportPdfTest extends ApiTestCase
         $this->assertStringContainsString('Semua tanggal', $this->html());
     }
 
-    public function test_report_raises_a_low_memory_limit_but_never_lowers_a_higher_one(): void
+    public function test_report_raises_low_memory_and_time_limits_but_never_lowers_higher_ones(): void
     {
-        $org = $this->org();
-        $this->actingAsRole('superadmin');
-        $before = ini_get('memory_limit');
+        $mem = [\App\Http\Controllers\Api\TicketPdfController::class, 'raisedMemoryLimit'];
+        $this->assertSame('256M', $mem('128M'));
+        $this->assertSame('256M', $mem('134217728'));
+        $this->assertNull($mem('256M'));
+        $this->assertNull($mem('1G'));
+        $this->assertNull($mem('-1'));
 
-        try {
-            ini_set('memory_limit', '128M');
-            $this->get($this->url(['organization_id' => $org->id]))->assertOk();
-            $this->assertSame('256M', ini_get('memory_limit'));
-
-            ini_set('memory_limit', '1G');
-            $this->get($this->url(['organization_id' => $org->id]))->assertOk();
-            $this->assertSame('1G', ini_get('memory_limit'));
-        } finally {
-            ini_set('memory_limit', $before);
-        }
+        $time = [\App\Http\Controllers\Api\TicketPdfController::class, 'raisedTimeLimit'];
+        $this->assertSame(120, $time(30));
+        $this->assertNull($time(0));
+        $this->assertNull($time(300));
     }
 }

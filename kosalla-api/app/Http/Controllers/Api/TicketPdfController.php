@@ -121,15 +121,30 @@ class TicketPdfController extends Controller
      */
     private function raiseLimitsForReport(): void
     {
-        $limit = (string) ini_get('memory_limit');
-        if ($limit !== '-1' && ini_parse_quantity($limit) < 256 * 1024 * 1024) {
-            ini_set('memory_limit', '256M');
+        $memory = self::raisedMemoryLimit((string) ini_get('memory_limit'));
+        if ($memory !== null) {
+            @ini_set('memory_limit', $memory);
         }
-        // 0 = tanpa batas (CLI); hanya batas pendek yang dinaikkan.
-        $max = (int) ini_get('max_execution_time');
-        if ($max > 0 && $max < 120 && function_exists('set_time_limit')) {
-            @set_time_limit(120);
+        $seconds = self::raisedTimeLimit((int) ini_get('max_execution_time'));
+        if ($seconds !== null && function_exists('set_time_limit')) {
+            @set_time_limit($seconds);
         }
+    }
+
+    /** '256M' kalau batas sekarang lebih rendah; null kalau sudah cukup atau tanpa batas (-1). */
+    public static function raisedMemoryLimit(string $current): ?string
+    {
+        if ($current === '-1' || $current === '') {
+            return null;
+        }
+
+        return ini_parse_quantity($current) < 256 * 1024 * 1024 ? '256M' : null;
+    }
+
+    /** 120 kalau batas sekarang lebih pendek; null kalau sudah cukup atau tanpa batas (0, seperti CLI). */
+    public static function raisedTimeLimit(int $current): ?int
+    {
+        return $current > 0 && $current < 120 ? 120 : null;
     }
 
     private function download(string $view, array $data, string $filename): Response
