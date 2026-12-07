@@ -9,6 +9,7 @@ use App\Models\TicketComment;
 use App\Models\User;
 use App\Notifications\TicketChatNotification;
 use App\Services\NotificationRecipientService;
+use App\Services\PendingUploadService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -204,6 +205,9 @@ class TicketCommentController extends Controller
             'is_internal' => ['nullable', 'boolean'],
             'files' => ['nullable', 'array', 'max:' . self::MAX_FILES_PER_MESSAGE],
             'files.*' => ['file', 'max:' . self::MAX_FILE_SIZE_KB],
+            // Lampiran yang sudah terunggah lebih dulu (fitur 8 Persentase upload)
+            'upload_ids' => ['nullable', 'array', 'max:' . self::MAX_FILES_PER_MESSAGE],
+            'upload_ids.*' => ['integer', 'distinct'],
         ]);
 
         // is_internal hanya internal staff
@@ -215,11 +219,16 @@ class TicketCommentController extends Controller
         $files = $request->file('files', []);
         if (!is_array($files)) $files = [];
 
+        $uploadIds = $validated['upload_ids'] ?? [];
+        if (count($files) + count($uploadIds) > self::MAX_FILES_PER_MESSAGE) {
+            return response()->json(['message' => 'Maksimal 5 file per pesan.'], 422);
+        }
+
         // ✅ sanitize body before save
         $cleanBody = $this->sanitizeRichText($validated['body']);
 
         // ✅ create comment + attachments in transaction
-        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files) {
+        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files, $uploadIds) {
             $comment = TicketComment::create([
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
@@ -241,6 +250,9 @@ class TicketCommentController extends Controller
                     'size' => $file->getSize(),
                 ]);
             }
+
+            // Lampiran sementara milik user ini -> lampiran balasan (422 + rollback kalau tidak valid)
+            app(PendingUploadService::class)->attach($user, $uploadIds, $ticket, $comment);
 
             if (Schema::hasColumn('tickets', 'last_activity_at')) {
                 $ticket->update(['last_activity_at' => now()]);
