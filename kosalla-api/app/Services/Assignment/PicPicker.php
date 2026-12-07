@@ -39,16 +39,36 @@ class PicPicker
      */
     public function candidates(int $teamGroupId, ?CarbonInterface $at = null): array
     {
+        return $this->candidatesInTeams([$teamGroupId], $at);
+    }
+
+    /**
+     * Seperti candidates(), tetapi gabungan anggota beberapa divisi (dipakai
+     * Team Lead memilih PIC tiket yang belum terdistribusi). Orang yang ada di
+     * beberapa divisi muncul sekali, dengan peran di divisi ber-id terkecil.
+     *
+     * @param  array<int,int>  $teamGroupIds
+     * @return array<int, array<string,mixed>>
+     */
+    public function candidatesInTeams(array $teamGroupIds, ?CarbonInterface $at = null): array
+    {
+        if (empty($teamGroupIds)) {
+            return [];
+        }
+
         $at ??= Carbon::now();
 
         $members = DB::table('team_group_user')
             ->join('users', 'users.id', '=', 'team_group_user.user_id')
             ->join('team_groups', 'team_groups.id', '=', 'team_group_user.team_group_id')
-            ->where('team_group_user.team_group_id', $teamGroupId)
+            ->whereIn('team_group_user.team_group_id', $teamGroupIds)
             ->where('team_group_user.is_active', true)
             ->where('team_groups.is_active', true)
             ->whereIn('users.master_role_id', [1, 2])
-            ->get(['users.id', 'users.name', 'team_group_user.role']);
+            ->orderBy('team_group_user.team_group_id')
+            ->get(['users.id', 'users.name', 'team_group_user.role'])
+            ->unique('id')
+            ->values();
 
         if ($members->isEmpty()) {
             return [];

@@ -27,6 +27,8 @@ class TicketAssignmentService
 
     public const CLOSE_FORBIDDEN = 'Hanya PIC atau Team Lead divisi ini yang bisa menutup tiket.';
 
+    public const CHANGE_FORBIDDEN = 'Hanya Team Lead divisi ini yang bisa mengganti PIC.';
+
     /** Alasan ganti PIC (mockup f1). 'Lainnya' wajib disertai catatan. */
     public const CHANGE_REASONS = [
         'Butuh keahlian khusus',
@@ -175,15 +177,67 @@ class TicketAssignmentService
 
     /**
      * Boleh mengganti PIC (izin saja, tanpa melihat status): Team Lead aktif
-     * divisi tiket, atau superadmin. Tiket tanpa divisi sama sekali → tidak.
+     * divisi tiket, atau superadmin.
+     *
+     * Tiket belum terdistribusi (tanpa divisi & tanpa PIC) — keputusan user
+     * 2026-12-07: Team Lead tim aktif mana pun yang di-attach ke organisasi
+     * tiket boleh memilih PIC. Superadmin tidak berubah (tiket tanpa divisi →
+     * tidak bisa memilih PIC kecuali ia juga Team Lead tim tersebut).
      */
     public function mayChangePic(User $user, Ticket $ticket): bool
     {
         if ($this->primaryDivisionId($ticket) === null) {
-            return false;
+            return $this->isUndistributed($ticket)
+                && in_array((int) $user->master_role_id, [1, 2], true)
+                && !empty($this->orgLeadTeamIds($user, $ticket));
         }
 
         return (int) $user->master_role_id === 1 || $this->isDivisionLead($user, $ticket);
+    }
+
+    /** Tiket tanpa divisi dan tanpa PIC (belum didistribusikan ke siapa pun). */
+    public function isUndistributed(Ticket $ticket): bool
+    {
+        return !$ticket->team_group_id && !$ticket->assigned_to;
+    }
+
+    /**
+     * Tim AKTIF yang di-attach ke organisasi tiket tempat $user menjadi Team
+     * Lead aktif, urut id.
+     *
+     * @return array<int,int>
+     */
+    public function orgLeadTeamIds(User $user, Ticket $ticket): array
+    {
+        return DB::table('team_group_user')
+            ->join('organization_team_groups', 'organization_team_groups.team_group_id', '=', 'team_group_user.team_group_id')
+            ->join('team_groups', 'team_groups.id', '=', 'team_group_user.team_group_id')
+            ->where('organization_team_groups.organization_id', $ticket->organization_id)
+            ->where('team_group_user.user_id', $user->id)
+            ->where('team_group_user.role', 'team-lead')
+            ->where('team_group_user.is_active', true)
+            ->where('team_groups.is_active', true)
+            ->orderBy('team_group_user.team_group_id')
+            ->distinct()
+            ->pluck('team_group_user.team_group_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Divisi asal kandidat PIC bagi $actor: divisi utama tiket; tiket belum
+     * terdistribusi → tim yang dipimpin $actor di organisasi tiket.
+     *
+     * @return array<int,int>
+     */
+    public function picTeamIds(User $actor, Ticket $ticket): array
+    {
+        $primary = $this->primaryDivisionId($ticket);
+        if ($primary !== null) {
+            return [$primary];
+        }
+
+        return $this->isUndistributed($ticket) ? $this->orgLeadTeamIds($actor, $ticket) : [];
     }
 
     /** Izin + tiket masih aktif (dipakai flag can_change_pic). */
@@ -209,6 +263,10 @@ class TicketAssignmentService
      *
      * Tiket lama tanpa team_group_id: divisi turunan ikut disimpan, supaya
      * riwayat dan pemeriksaan berikutnya memakai divisi yang sama.
+     *
+     * Tiket belum terdistribusi: team_group_id diisi tim Team Lead tempat PIC
+     * baru berada (beberapa tim → id terkecil) dan dicatat "distributed"
+     * (actor = Team Lead), lalu tiket kembali ke alur normal.
      */
     public function changePic(Ticket $ticket, User $actor, int $newUserId, string $reason, ?string $note): ?User
     {
@@ -221,10 +279,15 @@ class TicketAssignmentService
                 throw new \DomainException('Tiket sudah ditutup.');
             }
 
-            $teamId = $this->primaryDivisionId($ticket);
-            $isMember = $teamId !== null && collect($this->picker->candidates($teamId))
-                ->contains(fn ($c) => $c['user_id'] === $newUserId);
-            if (!$isMember) {
+            // Izin dicek ulang pada baris terbaru (tiket bisa saja baru
+            // mendapat divisi/PIC sejak pemeriksaan di controller).
+            if (!$this->mayChangePic($actor, $ticket)) {
+                throw new \DomainException(self::CHANGE_FORBIDDEN);
+            }
+
+            $wasUndistributed = $this->isUndistributed($ticket);
+            $teamId = $this->memberTeamId($this->picTeamIds($actor, $ticket), $newUserId);
+            if ($teamId === null) {
                 throw new \DomainException('PIC baru harus anggota aktif divisi ini.');
             }
 
@@ -233,6 +296,14 @@ class TicketAssignmentService
             }
 
             $oldUserId = $ticket->assigned_to ? (int) $ticket->assigned_to : null;
+
+            if ($wasUndistributed) {
+                TicketEvent::record($ticket, TicketEvent::DISTRIBUTED, [
+                    'actor_id'         => $actor->id,
+                    'to_team_group_id' => $teamId,
+                    'note'             => 'Ditetapkan Team Lead saat memilih PIC',
+                ]);
+            }
 
             $ticket->forceFill([
                 'team_group_id'            => $teamId,
@@ -258,8 +329,27 @@ class TicketAssignmentService
     }
 
     /**
+     * Tim pertama (urut $teamIds) tempat $userId menjadi kandidat PIC
+     * (anggota aktif divisi aktif, staf Viriya). null = bukan kandidat.
+     *
+     * @param  array<int,int>  $teamIds
+     */
+    private function memberTeamId(array $teamIds, int $userId): ?int
+    {
+        foreach ($teamIds as $teamId) {
+            if (collect($this->picker->candidates($teamId))->contains(fn ($c) => $c['user_id'] === $userId)) {
+                return $teamId;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Boleh menutup (izin, tidak melihat status): PIC tiket, Team Lead aktif
-     * divisi tiket, atau superadmin.
+     * divisi tiket, atau superadmin. Tiket belum terdistribusi: Team Lead tim
+     * aktif mana pun yang di-attach ke organisasi tiket (keputusan user
+     * 2026-12-07).
      */
     public function canClose(User $user, Ticket $ticket): bool
     {
@@ -279,7 +369,11 @@ class TicketAssignmentService
             return 'pic';
         }
 
-        return $this->isDivisionLead($user, $ticket) ? 'lead' : null;
+        if ($this->isDivisionLead($user, $ticket)) {
+            return 'lead';
+        }
+
+        return $this->isUndistributed($ticket) && !empty($this->orgLeadTeamIds($user, $ticket)) ? 'lead' : null;
     }
 
     public function isClosed(Ticket $ticket): bool

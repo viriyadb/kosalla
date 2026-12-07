@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Notification;
  */
 class PortalTicketPicController extends Controller
 {
-    private const FORBIDDEN = 'Hanya Team Lead divisi ini yang bisa mengganti PIC.';
+    private const FORBIDDEN = TicketAssignmentService::CHANGE_FORBIDDEN;
 
     public function __construct(
         private TicketAssignmentService $assignment,
@@ -37,12 +37,14 @@ class PortalTicketPicController extends Controller
             return response()->json(['message' => self::FORBIDDEN], 403);
         }
 
-        $teamId = $this->assignment->primaryDivisionId($ticket);
+        // Biasanya satu divisi. Tiket belum terdistribusi: gabungan anggota tim
+        // yang dipimpin user di organisasi tiket (tanpa duplikat).
+        $teamIds = $this->assignment->picTeamIds($user, $ticket);
         $current = (int) $ticket->assigned_to;
 
         $rows = array_map(
             fn ($c) => $c + ['is_current' => $c['user_id'] === $current],
-            $this->picker->candidates($teamId)
+            $this->picker->candidatesInTeams($teamIds)
         );
 
         return response()->json(['data' => $rows]);
