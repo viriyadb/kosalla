@@ -104,7 +104,7 @@ Meneruskan semua `upload_ids[]` dari form ke `POST portal/tickets`. Jalur lama `
 ### `src/lib/uploads.ts`
 
 - `validateAttachment(file, currentCount): string | null` — aturan browser (pindahan dari `AttachmentPicker`): maks 5 file, 10 MB, ekstensi yang diizinkan. Mengembalikan pesan Indonesia atau `null`.
-- `formatSize(bytes)` — `640 KB`, `8,4 MB` (koma desimal, 1 angka di belakang koma untuk MB, minimal 1 KB).
+- `formatSize(bytes)` — `640 KB`, `8,4 MB` (koma desimal, 1 angka di belakang koma untuk MB, minimal 1 KB; 0 byte = `0 KB`).
 - `formatRemaining(seconds)` — `12 detik`, `3 menit` (≥ 60 detik dibulatkan ke atas ke menit).
 - `estimateRemainingSeconds(loaded, total, elapsedMs)` — dari kecepatan rata-rata file yang sedang berjalan; `null` kalau belum ada data (elapsed < 500 ms atau loaded 0).
 - `uploadPendingFile(file, onProgress)` → `{ promise, abort }` memakai `XMLHttpRequest` ke `${API_BASE}/uploads` dengan `Authorization: Bearer` (token dari `getToken`, diekspor dari `api.ts`) dan `withCredentials`. `xhr.upload.onprogress` → `onProgress(loaded, total)` (dipetakan ke ukuran file). Hasil: `PendingUpload`. Error: `UploadError` dengan `kind` `network` | `aborted` | `server` dan `message` (pesan server kalau ada, selain itu `Upload gagal (status N).`).
@@ -112,7 +112,7 @@ Meneruskan semua `upload_ids[]` dari form ke `POST portal/tickets`. Jalur lama `
 
 ### `src/hooks/useUploadQueue.ts`
 
-State per file: `{ key, file, status: 'queue' | 'up' | 'done' | 'fail', loaded, startedAt, uploadId?, error? }`.
+State per file: `{ key, file, status: 'queue' | 'up' | 'done' | 'fail', loaded, startedAt, lastProgressAt, uploadId?, error? }`. `lastProgressAt` dicatat di event progres supaya estimasi sisa waktu tidak memanggil `Date.now()` saat render. Logika antrean ada di mesin biasa (closure) yang dibuat sekali per komponen; React hanya menerima salinan daftar.
 
 - `add(files)` — validasi satu per satu, yang lolos masuk antrean; mengembalikan/menyimpan pesan tolak terakhir (`reject`).
 - Pompa: kalau tidak ada yang `up` dan ada yang `queue`, mulai file `queue` pertama.
