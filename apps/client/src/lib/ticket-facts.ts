@@ -48,9 +48,10 @@ export function formatAgo(iso: string, now: Date, fmt: (iso: string) => string):
 
 /** Ukuran total lampiran: `9,0 MB` mulai 1 MB, di bawahnya `640 KB` (minimal 1 KB). */
 export function formatSize(bytes: number): string {
-  const mb = bytes / (1024 * 1024);
-  if (mb >= 1) return `${mb.toFixed(1).replace(".", ",")} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  // Batas dicek setelah pembulatan KB, supaya 1023,9 KB tidak tampil "1024 KB".
+  const kb = Math.max(1, Math.round(bytes / 1024));
+  if (kb < 1024) return `${kb} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
 
 function isViriyaSender(user: CommentFactInput["user"]): boolean {
