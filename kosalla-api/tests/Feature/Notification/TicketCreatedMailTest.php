@@ -95,6 +95,23 @@ class TicketCreatedMailTest extends ApiTestCase
         }
     }
 
+    public function test_outlook_desktop_gets_fixed_600px_wrapper(): void
+    {
+        $ticket = $this->ticket();
+        $html = (string) (new TicketCreatedNotification($ticket))->toMail($this->userWithRole('viriyastaff'))->render();
+
+        $open = '<!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->';
+        $close = '<!--[if mso]></td></tr></table><![endif]-->';
+        $this->assertSame(1, substr_count($html, $open));
+        $this->assertSame(1, substr_count($html, $close));
+
+        // Pembungkus Outlook mengapit kartu 600px: buka sebelum kartu, tutup setelah kaki.
+        $card = strpos($html, 'max-width:600px');
+        $footer = strpos($html, 'Ticketing &amp; KMS</td></tr>');
+        $this->assertLessThan($card, strpos($html, $open));
+        $this->assertGreaterThan($footer, strpos($html, $close));
+    }
+
     public function test_reason_for_reporter_and_org_user(): void
     {
         $ticket = $this->ticket();

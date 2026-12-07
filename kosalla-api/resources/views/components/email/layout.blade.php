@@ -26,6 +26,8 @@
 <span style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#e8eef0;mso-hide:all;">{{ $preheader }}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#e8eef0;">
 <tr><td align="center" style="padding:24px 12px;">
+{{-- Outlook desktop mengabaikan max-width: kunci lebar 600px lewat tabel bersyarat. --}}
+<!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;border-collapse:separate;background:#ffffff;border-radius:14px;">
   <tr><td style="background:#0f766e;border-radius:14px 14px 0 0;padding:18px 28px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr>
@@ -45,6 +47,7 @@
   <tr><td style="padding:0 28px;">{{ $slot }}</td></tr>
   <tr><td style="background:#f6f8f9;border-top:1px solid #e3e8ea;border-radius:0 0 14px 14px;padding:16px 28px;{!! $ff !!}font-size:12px;line-height:1.6;color:#5f6f75;">{{ $reason }}<br>{{ $noTicket ? 'Email otomatis dari Kosalla, jangan dibalas.' : 'Email otomatis dari Kosalla. Membalas email ini tidak masuk ke tiket, jadi balas lewat Kosalla.' }}<br><b style="color:#3d4b51;">Viriya</b> · Ticketing &amp; KMS</td></tr>
 </table>
+<!--[if mso]></td></tr></table><![endif]-->
 </td></tr>
 </table>
 </body>
