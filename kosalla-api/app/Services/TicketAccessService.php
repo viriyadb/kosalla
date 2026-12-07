@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
  *
  * - superadmin (1): semua tiket.
  * - viriyastaff (2): hanya tiket organisasi yang timnya (keanggotaan aktif)
- *   di-attach.
+ *   di-attach; tanpa tim aktif → tidak ada tiket.
  * - selain itu (custstaff): hanya tiket organisasinya sendiri.
  */
 class TicketAccessService
@@ -33,8 +33,9 @@ class TicketAccessService
             ->pluck('team_groups.id');
 
         if ($teamIds->isEmpty()) {
-            // Perilaku lama: viriyastaff tanpa tim tidak dibatasi.
-            return null;
+            // Paket penugasan (ACC 2026-11-25 (b)): viriyastaff tanpa tim
+            // aktif TIDAK melihat tiket apa pun. Dulu: tidak dibatasi.
+            return [];
         }
 
         return DB::table('organization_team_groups')

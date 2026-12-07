@@ -84,19 +84,15 @@ class PortalTicketController extends Controller
 
         // STEP 6 — Scoped ticket list (organisation_attach_teams):
         // viriyastaff (role 2) hanya melihat tiket dari ORGANISASI yang
-        // timnya di-attach. Tanpa tim → fallback lihat semua. Superadmin (1)
-        // & custstaff (3) memakai behaviour org existing (tidak dibatasi di sini).
-        if ($roleId === 2) {
-            $userTeamIds = $user->teamGroups()
-                ->wherePivot('is_active', true)
-                ->pluck('team_groups.id');
-
-            if ($userTeamIds->isNotEmpty()) {
-                $orgIds = DB::table('organization_team_groups')
-                    ->whereIn('team_group_id', $userTeamIds)
-                    ->pluck('organization_id');
-
-                $q->whereIn('organization_id', $orgIds);
+        // timnya di-attach. Tanpa tim aktif → TIDAK ada tiket (paket penugasan,
+        // ACC 2026-11-25 (b)). Superadmin (1) & custstaff (3) memakai behaviour
+        // org existing (tidak dibatasi di sini).
+        $staffOrgIds = app(TicketAccessService::class)->staffOrgIds($user);
+        if ($staffOrgIds !== null) {
+            if (empty($staffOrgIds)) {
+                $q->whereRaw('1 = 0');
+            } else {
+                $q->whereIn('organization_id', $staffOrgIds);
             }
         }
 
