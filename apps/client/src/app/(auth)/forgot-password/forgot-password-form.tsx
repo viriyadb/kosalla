@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { z } from "zod";
 
-import { generateCaptchaCode, renderCaptchaImage } from "@/lib/captcha";
+import TurnstileWidget, { turnstileSiteKey } from "@/components/TurnstileWidget";
 import { requestPasswordReset } from "@/lib/password-reset";
 import { AuthAlert, AuthCard, buttonClass, inputClass } from "../auth-card";
 
@@ -12,25 +12,18 @@ const emailSchema = z.email("Email tidak valid");
 
 export default function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
-  const [captcha, setCaptcha] = useState("");
-  const [captchaText, setCaptchaText] = useState("");
-  const [captchaImage, setCaptchaImage] = useState("");
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
   const [busy, setBusy] = useState(false);
+  const needCaptcha = turnstileSiteKey() !== "";
 
-  function regenCaptcha() {
-    const code = generateCaptchaCode();
-    setCaptchaText(code);
-    setCaptchaImage(renderCaptchaImage(code));
-    setCaptcha("");
+  // Token Turnstile hanya bisa dipakai sekali: setiap percobaan yang gagal minta token baru.
+  function renewCaptcha() {
+    setCaptchaToken(null);
+    setCaptchaReset((n) => n + 1);
   }
-
-  // Captcha digambar di canvas, jadi baru bisa dibuat di browser setelah mount (sama seperti halaman masuk).
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    regenCaptcha();
-  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,19 +34,14 @@ export default function ForgotPasswordForm() {
       setError("Email tidak valid");
       return;
     }
-    if (captcha.trim() !== captchaText) {
-      setError("Captcha salah, silakan coba lagi.");
-      regenCaptcha();
-      return;
-    }
 
     setBusy(true);
-    const res = await requestPasswordReset(value);
+    const res = await requestPasswordReset(value, captchaToken);
     setBusy(false);
     if (res.ok) setSent(res.message);
     else {
       setError(res.message);
-      regenCaptcha();
+      renewCaptcha();
     }
   }
 
@@ -91,32 +79,9 @@ export default function ForgotPasswordForm() {
           />
         </div>
 
-        <div className="space-y-2">
-          <label htmlFor="fp-captcha" className="text-sm font-semibold text-slate-700">Captcha</label>
-          <div className="flex items-center gap-3">
-            <input
-              id="fp-captcha"
-              className={`${inputClass} flex-1`}
-              placeholder="Masukkan kode di samping"
-              value={captcha}
-              onChange={(e) => setCaptcha(e.target.value)}
-            />
-            <div className="flex flex-col items-center gap-2">
-              <div className="px-2 py-1 rounded-md border bg-slate-900 text-white font-mono tracking-widest shadow-inner">
-                {captchaImage ? (
-                  <img src={captchaImage} alt="captcha" className="h-[50px] w-[160px] object-cover select-none" draggable={false} />
-                ) : (
-                  <span className="text-sm">------</span>
-                )}
-              </div>
-              <button type="button" className="text-xs text-blue-600 hover:text-blue-700" onClick={regenCaptcha}>
-                Refresh
-              </button>
-            </div>
-          </div>
-        </div>
+        <TurnstileWidget onToken={setCaptchaToken} resetKey={captchaReset} />
 
-        <button type="submit" className={buttonClass} disabled={busy}>
+        <button type="submit" className={buttonClass} disabled={busy || (needCaptcha && !captchaToken)}>
           {busy ? "Memproses..." : "Kirim tautan reset"}
         </button>
       </form>

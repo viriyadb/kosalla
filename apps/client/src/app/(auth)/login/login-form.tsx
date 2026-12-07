@@ -5,16 +5,15 @@ import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 
 import { login } from "@/lib/auth";
-import { generateCaptchaCode, renderCaptchaImage } from "@/lib/captcha";
+import TurnstileWidget, { turnstileSiteKey } from "@/components/TurnstileWidget";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 
 const schema = z.object({
   email: z.email("Email tidak valid"),
   password: z.string().min(1, "Password harus diisi"),
-  captcha: z.string().min(1, "Captcha wajib diisi"),
 });
 type FormValues = z.infer<typeof schema>;
 
@@ -23,42 +22,22 @@ export default function LoginForm() {
   const next = search.get("next");
 
   const [error, setError] = useState("");
-  const [captchaText, setCaptchaText] = useState("");
-  const [captchaImage, setCaptchaImage] = useState<string>("");
+  // Captcha klik (fitur 8 fase 2): token Turnstile dicek server, hanya bisa dipakai sekali.
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const needCaptcha = turnstileSiteKey() !== "";
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "", password: "", captcha: "" },
+    defaultValues: { email: "", password: "" },
   });
-
-  // generate captcha saat load awal
-  useEffect(() => {
-    regenCaptcha();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // generate captcha sederhana (kombinasi huruf besar/kecil + angka, min 1 digit)
-  function regenCaptcha() {
-    const newCode = generateCaptchaCode();
-    setCaptchaText(newCode);
-    setCaptchaImage(renderCaptchaImage(newCode));
-    form.setValue("captcha", "");
-  }
 
   const onSubmit = async (values: FormValues) => {
     try {
       setError("");
 
-      // validasi captcha sederhana di sisi client
-      const input = values.captcha.trim();
-      if (input !== captchaText) {
-        setError("Captcha salah, silakan coba lagi.");
-        regenCaptcha();
-        return;
-      }
-
       // 1) Login ke backend Laravel
-      const resp: any = await login(values.email, values.password);
+      const resp: any = await login(values.email, values.password, captchaToken);
 
       // 2) Ambil token dengan fallback (penting)
       const token =
@@ -102,6 +81,8 @@ export default function LoginForm() {
     } catch (e: any) {
       console.error("Г?O [LOGIN] error", e);
       setError(e?.message ?? "Login gagal");
+      setCaptchaToken(null);
+      setCaptchaReset((n) => n + 1);
     }
   };
 
@@ -244,49 +225,11 @@ export default function LoginForm() {
                 )}
               </div>
 
-              <div className="space-y-2">
-                <label htmlFor="login-captcha" className="text-sm font-semibold text-slate-700">Captcha</label>
-                <div className="flex items-center gap-3">
-                  <div className="flex-1">
-                    <input
-                      id="login-captcha"
-                      className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-slate-50 hover:bg-white"
-                      placeholder="Masukkan kode di samping"
-                      {...form.register("captcha")}
-                    />
-                    {form.formState.errors.captcha && (
-                      <p className="text-red-600 text-xs mt-1">
-                        {form.formState.errors.captcha.message}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-col items-center gap-2">
-                    <div className="px-2 py-1 rounded-md border bg-slate-900 text-white font-mono tracking-widest shadow-inner">
-                      {captchaImage ? (
-                        <img
-                          src={captchaImage}
-                          alt="captcha"
-                          className="h-[50px] w-[160px] object-cover select-none"
-                          draggable={false}
-                        />
-                      ) : (
-                        <span className="text-sm">------</span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className="text-xs text-blue-600 hover:text-blue-700"
-                      onClick={regenCaptcha}
-                    >
-                      Refresh
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <TurnstileWidget onToken={setCaptchaToken} resetKey={captchaReset} />
 
               <button
                 className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold rounded-lg px-4 py-3 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl active:scale-95"
-                disabled={form.formState.isSubmitting}
+                disabled={form.formState.isSubmitting || (needCaptcha && !captchaToken)}
               >
                 {form.formState.isSubmitting ? (
                   <span className="flex items-center justify-center gap-2">

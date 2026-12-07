@@ -26,6 +26,14 @@ describe("lib/password-reset requestPasswordReset", () => {
     expect(JSON.parse(init.body)).toEqual({ email: "hendra@mitraagro.co.id" });
   });
 
+  it("sends the captcha token as captcha_token when given", async () => {
+    const fetchMock = mockFetch({ message: "ok" });
+
+    await requestPasswordReset("hendra@mitraagro.co.id", "tok-1");
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: "hendra@mitraagro.co.id", captcha_token: "tok-1" });
+  });
+
   it("returns the server message on 429", async () => {
     mockFetch({ message: "Terlalu banyak permintaan dari jaringan ini. Coba lagi dalam 12 menit." }, false, 429);
     expect(await requestPasswordReset("a@b.id")).toEqual({

@@ -21,8 +21,8 @@ async function post(path: string, body: unknown): Promise<{ status: number; data
   }
 }
 
-export async function requestPasswordReset(email: string): Promise<{ ok: boolean; message: string }> {
-  const res = await post("/auth/forgot-password", { email });
+export async function requestPasswordReset(email: string, captchaToken?: string | null): Promise<{ ok: boolean; message: string }> {
+  const res = await post("/auth/forgot-password", { email, ...(captchaToken ? { captcha_token: captchaToken } : {}) });
   if (!res) return { ok: false, message: GENERIC_ERROR };
 
   const message = res.data?.message;
