@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const publicRoutes = ["/", "/login", "/register", "/unauthorized"];
+const publicRoutes = ["/", "/login", "/register", "/unauthorized", "/forgot-password", "/reset-password"];
 
 /**
  * Normalize role string:
