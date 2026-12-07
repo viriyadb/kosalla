@@ -404,6 +404,11 @@ class PortalTicketController extends Controller
             ];
         });
 
+        // Nama penutup → field eksplisit (relasi closedBy bentrok dgn kolom integer
+        // closed_by saat serialisasi; pola sama dgn TicketController). Untuk baris ringkasan tiket.
+        $ticket->setAttribute('closed_by_name', $ticket->closedBy?->name);
+        $ticket->unsetRelation('closedBy');
+
         $data = $ticket->toArray();
         $data['attachments'] = $attachments;
 

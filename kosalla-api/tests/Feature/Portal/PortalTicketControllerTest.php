@@ -204,6 +204,43 @@ class PortalTicketControllerTest extends ApiTestCase
             ->assertJsonPath('data.organization_id', $org->id);
     }
 
+    public function test_show_includes_closer_name_for_closed_ticket(): void
+    {
+        $org  = Organization::factory()->create();
+        $user = $this->actingAsRole('custstaff', ['organization_id' => $org->id]);
+        $closer = $this->userWithRole('viriyastaff', ['name' => 'Andi Pratama']);
+
+        $ticket = Ticket::factory()->create([
+            'organization_id' => $org->id,
+            'created_by'      => $user->id,
+            'status'          => 'closed',
+            'closed_by'       => $closer->id,
+            'closed_at'       => now(),
+        ]);
+
+        $res = $this->getJson("/api/portal/tickets/{$ticket->id}")->assertOk();
+
+        $res->assertJsonPath('data.closed_by_name', 'Andi Pratama')
+            ->assertJsonPath('data.closed_by', $closer->id);
+        $this->assertNotNull($res->json('data.closed_at'));
+    }
+
+    public function test_show_closer_name_is_null_for_open_ticket(): void
+    {
+        $org  = Organization::factory()->create();
+        $user = $this->actingAsRole('custstaff', ['organization_id' => $org->id]);
+
+        $ticket = Ticket::factory()->create([
+            'organization_id' => $org->id,
+            'created_by'      => $user->id,
+        ]);
+
+        $res = $this->getJson("/api/portal/tickets/{$ticket->id}")->assertOk();
+
+        $this->assertArrayHasKey('closed_by_name', $res->json('data'));
+        $this->assertNull($res->json('data.closed_by_name'));
+    }
+
     public function test_show_forbids_custstaff_from_viewing_other_org_ticket(): void
     {
         $org      = Organization::factory()->create();

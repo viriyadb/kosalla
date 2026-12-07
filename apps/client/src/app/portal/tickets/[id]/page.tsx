@@ -30,6 +30,8 @@ import {
 import { cn } from "@/lib/utils";
 import { countInternal, visibleComments, type CommentTab } from "@/lib/comment-tabs";
 import { ConversationTabs } from "@/components/portal/ConversationTabs";
+import { ticketFacts } from "@/lib/ticket-facts";
+import { TicketFacts } from "@/components/portal/TicketFacts";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -47,6 +49,8 @@ type Ticket = {
   subject: string;
   status: string;
   created_at: string;
+  closed_at?: string | null;
+  closed_by_name?: string | null;
   description_html: string;
   category?: string | null;
   priority?: string | null;
@@ -352,6 +356,25 @@ export default function TicketDetailPage() {
   const internal = useMemo(() => isInternal(meUser), [meUser]);
   const internalTab = internal && tab === "internal";
   const shownComments = useMemo(() => visibleComments(comments, tab, internal), [comments, tab, internal]);
+
+  // Kartu ringkasan (fitur 1): ikut berubah setelah loadTicket()/loadComments().
+  const facts = useMemo(() => {
+    if (!ticket) return [];
+    return ticketFacts(
+      {
+        status: ticket.status,
+        created_at: ticket.created_at,
+        creator_name: ticket.creator?.name,
+        closed_at: ticket.closed_at,
+        closed_by_name: ticket.closed_by_name,
+        attachments: ticket.attachments,
+      },
+      comments,
+      internal,
+      new Date(),
+      fmtDate,
+    );
+  }, [ticket, comments, internal]);
   const canSend = !closed || internal;
   const busy = sending || closing;
 
@@ -630,6 +653,9 @@ export default function TicketDetailPage() {
             )}
           </div>
         </div>
+
+        {/* Kartu ringkasan tiket (fitur 1) */}
+        {!loading && ticket && <TicketFacts facts={facts} />}
 
         {/* Alerts */}
         {(error || closeError) && (
