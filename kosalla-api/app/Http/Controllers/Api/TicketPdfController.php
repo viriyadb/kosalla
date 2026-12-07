@@ -80,6 +80,7 @@ class TicketPdfController extends Controller
             ], 422);
         }
 
+        $this->raiseLimitsForReport();
         $data = $this->pdf->reportViewData($organization, $query, $from, $to, $status, $user, now());
 
         return $this->download(
@@ -112,6 +113,23 @@ class TicketPdfController extends Controller
             $data,
             TicketPdfService::ticketFilename((string) $ticket->ticket_number, $internal)
         );
+    }
+
+    /**
+     * Report ±500 tiket butuh sekitar 160 MB dan beberapa detik, sedangkan PHP hosting
+     * sering dibatasi 128M / 30 detik. Batas yang lebih rendah dinaikkan, tidak pernah diturunkan.
+     */
+    private function raiseLimitsForReport(): void
+    {
+        $limit = (string) ini_get('memory_limit');
+        if ($limit !== '-1' && ini_parse_quantity($limit) < 256 * 1024 * 1024) {
+            ini_set('memory_limit', '256M');
+        }
+        // 0 = tanpa batas (CLI); hanya batas pendek yang dinaikkan.
+        $max = (int) ini_get('max_execution_time');
+        if ($max > 0 && $max < 120 && function_exists('set_time_limit')) {
+            @set_time_limit(120);
+        }
     }
 
     private function download(string $view, array $data, string $filename): Response

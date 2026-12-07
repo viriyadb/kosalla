@@ -384,4 +384,23 @@ class TicketReportPdfTest extends ApiTestCase
         $this->assertStringContainsString('Tidak ada tiket dengan filter ini.', $this->html());
         $this->assertStringContainsString('Semua tanggal', $this->html());
     }
+
+    public function test_report_raises_a_low_memory_limit_but_never_lowers_a_higher_one(): void
+    {
+        $org = $this->org();
+        $this->actingAsRole('superadmin');
+        $before = ini_get('memory_limit');
+
+        try {
+            ini_set('memory_limit', '128M');
+            $this->get($this->url(['organization_id' => $org->id]))->assertOk();
+            $this->assertSame('256M', ini_get('memory_limit'));
+
+            ini_set('memory_limit', '1G');
+            $this->get($this->url(['organization_id' => $org->id]))->assertOk();
+            $this->assertSame('1G', ini_get('memory_limit'));
+        } finally {
+            ini_set('memory_limit', $before);
+        }
+    }
 }
