@@ -56,6 +56,7 @@ describe("formatSize", () => {
   it("KB di bawah 1 MB, minimal 1 KB", () => {
     expect(formatSize(640 * 1024)).toBe("640 KB");
     expect(formatSize(12)).toBe("1 KB");
+    expect(formatSize(0)).toBe("0 KB");
   });
   it("MB dengan satu angka desimal memakai koma", () => {
     expect(formatSize(8.4 * MB)).toBe("8,4 MB");

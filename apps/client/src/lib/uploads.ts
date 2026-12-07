@@ -57,6 +57,7 @@ export function validateAttachment(file: File, currentCount: number): string | n
 
 /** 640 KB, 8,4 MB (koma desimal). */
 export function formatSize(bytes: number): string {
+  if (bytes <= 0) return "0 KB";
   const mb = bytes / (1024 * 1024);
   if (mb >= 1) return `${mb.toFixed(1).replace(".", ",")} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
+import { useUploadQueue } from "@/hooks/useUploadQueue";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -182,8 +183,8 @@ export default function CreateTicketPage() {
   const [descriptionHtml, setDescriptionHtml] = useState("<p></p>");
 
   // Attachments
-  const [files, setFiles] = useState<File[]>([]);
-  const [fileError, setFileError] = useState("");
+  // Lampiran diunggah begitu dipilih (fitur 8 Persentase upload).
+  const uploads = useUploadQueue();
 
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -302,12 +303,14 @@ export default function CreateTicketPage() {
 
   async function submit(status: "Draft" | "Open") {
     setError("");
-    setFileError("");
 
     if (roleBlocked) return;
 
     // ✅ anti double submit (kalau user klik 2x / spam klik)
     if (submitting) return;
+
+    // Kirim hanya setelah semua lampiran selesai terunggah.
+    if (!uploads.ready) return;
 
     if (!subject.trim()) return setError("Subject wajib diisi.");
     if (!category.trim()) return setError("Category wajib diisi.");
@@ -340,7 +343,7 @@ export default function CreateTicketPage() {
       if (resolvedHandler) fd.append("assigned_to", String(resolvedHandler.id));
       fd.append("description_html", descriptionHtml);
 
-      files.forEach((f) => fd.append("attachments[]", f));
+      uploads.uploadIds.forEach((id) => fd.append("upload_ids[]", String(id)));
 
       const res = await fetch("/api/tickets", {
         method: "POST",
@@ -349,7 +352,11 @@ export default function CreateTicketPage() {
 
       if (!res.ok) {
         const msg = await res.text().catch(() => "");
-        throw new Error(msg || `Submit gagal (status ${res.status})`);
+        let message = msg;
+        try {
+          message = JSON.parse(msg)?.message || msg;
+        } catch {}
+        throw new Error(message || `Submit gagal (status ${res.status})`);
       }
 
       // Tiket sukses dibuat. Cek apakah ada peringatan lampiran gagal upload.
@@ -429,10 +436,10 @@ export default function CreateTicketPage() {
           </div>
 
           {/* Error alert */}
-          {(error || fileError) && (
+          {error && (
             <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               <Ban className="mt-0.5 size-4 shrink-0" />
-              <span>{error || fileError}</span>
+              <span>{error}</span>
             </div>
           )}
 
@@ -675,12 +682,7 @@ export default function CreateTicketPage() {
             title="Attachment"
             subtitle="Maks 5 file, 10MB / file"
           >
-            <AttachmentPicker
-              files={files}
-              setFiles={setFiles}
-              error={fileError}
-              setError={setFileError}
-            />
+            <AttachmentPicker queue={uploads} disabled={submitting} />
           </SectionCard>
         </div>
       </div>
@@ -710,7 +712,7 @@ export default function CreateTicketPage() {
             <button
               type="button"
               onClick={() => submit("Draft")}
-              disabled={submitting}
+              disabled={submitting || !uploads.ready}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
             >
               <Save className="size-4" />
@@ -720,12 +722,16 @@ export default function CreateTicketPage() {
             <button
               type="button"
               onClick={() => submit("Open")}
-              disabled={submitting}
+              disabled={submitting || !uploads.ready}
               className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:opacity-60"
             >
               {submitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" /> Submitting…
+                </>
+              ) : uploads.pending > 0 ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" /> Menunggu lampiran…
                 </>
               ) : (
                 <>

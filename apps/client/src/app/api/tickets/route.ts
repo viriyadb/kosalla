@@ -99,6 +99,14 @@ export async function POST(req: Request) {
   const severity = String(form.get("severity") ?? "");
   if (severity) fd.set("severity", severity);
 
+  // Lampiran yang sudah terunggah lebih dulu (fitur 8 Persentase upload):
+  // ditautkan Laravel di transaksi yang sama dengan pembuatan tiket.
+  form
+    .getAll("upload_ids[]")
+    .map((v) => String(v).trim())
+    .filter(Boolean)
+    .forEach((id) => fd.append("upload_ids[]", id));
+
   // Create ticket
   const ticketRes = await fetch(`${API_BASE}/portal/tickets`, {
     method: "POST",
