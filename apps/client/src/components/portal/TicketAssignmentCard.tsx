@@ -81,6 +81,8 @@ export default function TicketAssignmentCard({
   const [error, setError] = useState("");
 
   const cands = assignment.candidates ?? [];
+  // Belum ada PIC (mis. tiket tanpa divisi) → "Pilih PIC", selain itu "Ganti PIC".
+  const actionLabel = assignment.pic ? "Ganti PIC" : "Pilih PIC";
 
   async function openDialog() {
     setOpen(true);
@@ -150,7 +152,7 @@ export default function TicketAssignmentCard({
               onClick={openDialog}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
             >
-              Ganti PIC
+              {actionLabel}
             </button>
           )}
         </div>
@@ -199,7 +201,7 @@ export default function TicketAssignmentCard({
       <Dialog open={open} onOpenChange={(o) => !saving && setOpen(o)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Ganti PIC</DialogTitle>
+            <DialogTitle>{actionLabel}</DialogTitle>
             <DialogDescription>
               Pilih anggota divisi dan alasannya. Pergantian dan alasannya masuk ke riwayat tiket. PIC lama dan baru dapat email.
             </DialogDescription>

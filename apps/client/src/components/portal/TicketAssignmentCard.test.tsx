@@ -71,6 +71,18 @@ describe("TicketAssignmentCard", () => {
     expect(screen.queryByText("Alasan pemilihan PIC")).toBeNull();
   });
 
+  it("offers 'Pilih PIC' for a ticket without division and PIC", async () => {
+    candidates.mockResolvedValue([]);
+    const none: TicketAssignment = { state: "none", team: null, pic: null, at: null, reason: null, by: null, candidates: null };
+    render(<TicketAssignmentCard ticketId={7} assignment={none} canChangePic onChanged={vi.fn()} />);
+
+    expect(screen.getByText("Tiket belum masuk divisi")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ganti PIC" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Pilih PIC" }));
+    await waitFor(() => expect(candidates).toHaveBeenCalledWith(7));
+    expect(screen.getByRole("heading", { name: "Pilih PIC" })).toBeTruthy();
+  });
+
   it("validates and saves a PIC change, then calls onChanged", async () => {
     candidates.mockResolvedValue([
       { user_id: 2, name: "Sari Wulandari", is_lead: false, active_count: 2, last_assigned_at: null, available: true, status: "Tersedia", is_current: true },
