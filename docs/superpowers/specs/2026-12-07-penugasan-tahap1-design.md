@@ -140,6 +140,7 @@ Tidak ada kandidat → `assigned_to = null`, `assignment_waiting_since = now()`,
   - Boleh: Team Lead aktif divisi tiket (`team_group_id`; tiket lama tanpa divisi → `currentHandlingTeamIds`) dan superadmin (keputusan Claude: superadmin tidak berubah, selalu boleh). Selain itu 403 `Hanya Team Lead divisi ini yang bisa mengganti PIC.`
   - Tiket closed → 422 `Tiket sudah ditutup.` Target harus anggota aktif divisi dan staf Viriya → selain itu 422 `PIC baru harus anggota aktif divisi ini.` Target sama dengan PIC sekarang → 422 `Orang ini sudah menjadi PIC.`
   - Berlaku juga untuk tiket yang menunggu PIC (dari `null`). Ketersediaan **tidak** diperiksa saat ganti manual (Team Lead tahu konteks).
+  - Tiket lama tanpa `team_group_id`: divisi turunan (tim tempat handler jadi Team Lead) dipakai untuk kandidat dan **ikut disimpan** ke `team_group_id` saat PIC diganti (keputusan Claude, supaya pemeriksaan berikutnya konsisten).
   - Efek: `assigned_to`, `assigned_at = now`, `assignment_waiting_since = null`, `last_activity_at = now`, event `pic_changed`. Email `TicketAssignedNotification` ke PIC baru dan ke PIC lama (versi "dialihkan dari Anda") bila ada.
 
 ### Lempar ke divisi lain
@@ -170,7 +171,7 @@ Tidak ada kandidat → `assigned_to = null`, `assignment_waiting_since = now()`,
 | GET | `/api/portal/tickets/{ticket}/history` | siapa pun yang boleh `show`; customer dapat versi tersaring |
 | GET | `/api/portal/tickets/{ticket}/pic-candidates` | Team Lead divisi + superadmin |
 | PATCH | `/api/portal/tickets/{ticket}/pic` | Team Lead divisi + superadmin |
-| GET | `/api/portal/tickets/{ticket}` | + `team_group`, `assigned_at`, `assignment` (staf), `can_change_pic`, `can_close` |
+| GET | `/api/portal/tickets/{ticket}` | + `team_group` (staf; customer `null`), `assigned_at`, `assignment` (staf; customer `null`), `can_change_pic`, `can_close` (customer selalu `false`) |
 
 Bentuk `history` item: `{ id, type, at, title, detail, actor: {id,name}|null }` — judul dan detail sudah dirender server dalam bahasa Indonesia (satu sumber teks, dipakai juga oleh PDF nanti).
 
@@ -186,11 +187,12 @@ Bentuk `assignment` (staf saja, `null` untuk customer): `{ state: 'auto'|'manual
 
 ## Yang bisa dipakai tahap 2 (kontrak)
 
-- `ticket_events` + `App\Models\TicketEvent::record(...)` + `App\Services\TicketHistoryService` (render judul/detail, filter customer).
-- `App\Services\Assignment\PicPicker::pick(TeamGroup|int, ?Carbon)` → `PicPickResult` (`user`, `candidates`, `note`); `PicPicker::candidates(teamId)` untuk kandidat dan beban; `PicPicker::activeCount/lastAssignedAt`.
-- `App\Services\Assignment\AvailabilityChecker` (interface `unavailableUserIds(array $userIds, CarbonInterface $at): array` + `reasonFor`), default `AlwaysAvailable`. Fitur 10: buat tabel ketersediaan + implementasi baru, ikat di `AppServiceProvider`.
-- `App\Services\Assignment\TicketAssignmentService`: `assignOnCreate`, `autoAssign(ticket, source, actor)`, `changePic`, `canChangePic`, `canClose`, `isDivisionLead`. Fitur 10 "alihkan tiket aktif" memanggil `changePic` / `autoAssign` per tiket. Fitur 12 (PM memilih divisi) memanggil `autoAssign` setelah mengisi `team_group_id` dan mencatat event `distributed` dengan actor PM.
-- `tickets.assigned_at` untuk urutan Tiket Saya (13).
+- `ticket_events` + `App\Models\TicketEvent::record($ticket, $type, $attrs)` (konstanta tipe, `RECEIVING_TYPES`, `ASSIGNMENT_TYPES`) + `App\Services\TicketHistoryService` (`forStaff`, `forCustomer`, `forUser`; tipe baru cukup ditambah di `staffTitle`/`staffDetail` dan, bila aman untuk customer, `CUSTOMER_TYPES`).
+- `App\Services\Assignment\PicPicker`: `pick(int $teamGroupId, ?CarbonInterface $at)` → `PicPickResult` (`teamGroupId`, `user`, `candidates`, `note`); `candidates(int $teamGroupId)` untuk daftar anggota + beban (dipakai layar Ketersediaan fitur 10); `activeCounts(array $userIds)`, `lastAssignedAt(array $userIds)`.
+- `App\Services\Assignment\AvailabilityChecker` (interface `unavailable(array $userIds, CarbonInterface $at): array<int,string>` → map user_id ⇒ label status, mis. "Cuti s.d. 28 Nov"), default `AlwaysAvailable`, diikat di `AppServiceProvider::register`. Fitur 10: buat tabel ketersediaan + implementasi baru, ganti binding. Label status otomatis tampil di tabel kandidat ("Tidak tersedia").
+- `App\Services\Assignment\TicketAssignmentService`: `assignOnCreate`, `autoAssign($ticket, $source, $recordWaiting = true)`, `transfer`, `changePic`, `mayChangePic`/`canChangePic`, `closeRole`/`canClose`, `isDivisionLead`, `primaryDivisionId`, `summary`. Fitur 10 "alihkan tiket aktif" memanggil `changePic` / `autoAssign` per tiket. Fitur 12 (PM memilih divisi) mengisi `team_group_id`, mencatat event `distributed` dengan actor PM, lalu memanggil `autoAssign`.
+- `App\Services\TicketAccessService` (`canView`, `staffOrgIds`) — penjaga akses bersama untuk endpoint tiket baru.
+- `tickets.assigned_at` untuk urutan Tiket Saya (13); `tickets_assigned_status_idx` (sudah ada) untuk "tiket aktif saya".
 
 ## Deploy
 
