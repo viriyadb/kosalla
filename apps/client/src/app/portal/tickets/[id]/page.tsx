@@ -351,7 +351,7 @@ export default function TicketDetailPage() {
 
   const internal = useMemo(() => isInternal(meUser), [meUser]);
 
-  // Baris ringkasan (fitur 7): ikut berubah setelah loadTicket()/loadComments().
+  // Kartu ringkasan (fitur 1): ikut berubah setelah loadTicket()/loadComments().
   const facts = useMemo(() => {
     if (!ticket) return [];
     return ticketFacts(
@@ -361,6 +361,7 @@ export default function TicketDetailPage() {
         creator_name: ticket.creator?.name,
         closed_at: ticket.closed_at,
         closed_by_name: ticket.closed_by_name,
+        attachments: ticket.attachments,
       },
       comments,
       internal,
@@ -596,7 +597,6 @@ export default function TicketDetailPage() {
                 <p className="mt-1 text-sm text-slate-500">
                   Ticket #{ticket.ticket_number}
                 </p>
-                <TicketFacts facts={facts} />
               </>
             ) : null}
           </div>
@@ -646,6 +646,9 @@ export default function TicketDetailPage() {
             )}
           </div>
         </div>
+
+        {/* Kartu ringkasan tiket (fitur 1) */}
+        {!loading && ticket && <TicketFacts facts={facts} />}
 
         {/* Alerts */}
         {(error || closeError) && (
