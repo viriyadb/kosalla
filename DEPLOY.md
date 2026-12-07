@@ -118,3 +118,19 @@ Karena sudah pernah tersebar, sebaiknya **rotasi** semuanya di server produksi:
 - ganti password DB & user PostgreSQL,
 - `php artisan key:generate` (APP_KEY baru),
 - ganti password SMTP mail.
+
+---
+
+## 7. Cron scheduler Laravel (sekali saja)
+
+Sejak paket penugasan (PIC otomatis), Laravel punya tugas terjadwal: `tickets:assign-waiting`
+tiap 10 menit (mencoba lagi memilih PIC untuk tiket yang sedang menunggu PIC).
+Tugas terjadwal hanya jalan kalau cron `schedule:run` aktif. Tambahkan di cPanel → **Cron Jobs**
+(setiap menit):
+
+```bash
+* * * * * cd /home/<user>/kosalla_app/kosalla-api && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Cek daftar jadwal: `php artisan schedule:list`. Cron queue worker yang sudah ada tetap dipakai
+(email dikirim lewat antrean).
