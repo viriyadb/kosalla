@@ -5,14 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ticket\ChangeTicketPicRequest;
 use App\Models\Ticket;
-use App\Models\User;
-use App\Notifications\TicketAssignedNotification;
+use App\Services\Assignment\PicChangeNotifier;
 use App\Services\Assignment\PicPicker;
 use App\Services\Assignment\TicketAssignmentService;
-use App\Services\NotificationRecipientService;
 use App\Services\TicketAccessService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Notification;
 
 /**
  * Ganti PIC oleh Team Lead divisi (fitur 9 fase 2).
@@ -27,6 +24,7 @@ class PortalTicketPicController extends Controller
         private TicketAssignmentService $assignment,
         private TicketAccessService $access,
         private PicPicker $picker,
+        private PicChangeNotifier $notifier,
     ) {}
 
     public function candidates(Request $request, Ticket $ticket)
@@ -72,29 +70,12 @@ class PortalTicketPicController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        $this->notify($ticket->fresh(), $user, $old, $data);
+        $this->notifier->notify($ticket->fresh(), $user, $old, $data['reason'], $data['note'] ?? null);
 
         $fresh = $ticket->fresh()->load(['assignee:id,name,email']);
         $payload = $fresh->toArray();
         $payload['assignment'] = $this->assignment->summary($fresh);
 
         return response()->json(['message' => 'PIC diganti', 'data' => $payload]);
-    }
-
-    private function notify(Ticket $ticket, User $actor, ?User $old, array $data): void
-    {
-        $new = User::find($ticket->assigned_to);
-        $reason = implode(' · ', array_filter([$data['reason'], isset($data['note']) ? trim((string) $data['note']) : null]));
-        $service = app(NotificationRecipientService::class);
-
-        if ($new && !empty($new->email)) {
-            $service->logDispatch(TicketAssignedNotification::class, $ticket, collect([$new]), 'ticket.pic.change.new');
-            Notification::send($new, new TicketAssignedNotification($ticket, 'new', $actor->name, $reason));
-        }
-
-        if ($old && !empty($old->email) && $old->id !== $new?->id) {
-            $service->logDispatch(TicketAssignedNotification::class, $ticket, collect([$old]), 'ticket.pic.change.old');
-            Notification::send($old, new TicketAssignedNotification($ticket, 'old', $actor->name, $reason, $new?->name));
-        }
     }
 }

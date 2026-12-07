@@ -103,6 +103,8 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('availability', [\App\Http\Controllers\Api\PortalAvailabilityController::class, 'index']);
             Route::post('availability/{user}', [\App\Http\Controllers\Api\PortalAvailabilityController::class, 'store']);
             Route::delete('availability/{user}', [\App\Http\Controllers\Api\PortalAvailabilityController::class, 'destroy']);
+            Route::get('teams/{team}/members/{user}/tickets', [\App\Http\Controllers\Api\PortalReassignController::class, 'tickets']);
+            Route::post('teams/{team}/members/{user}/reassign', [\App\Http\Controllers\Api\PortalReassignController::class, 'reassign']);
 
             // Transfer/lempar tiket ke team group lain (otorisasi team-lead dicek di controller)
             Route::get('transfer-targets/{ticket}', [PortalTicketTransferController::class, 'targets']);
