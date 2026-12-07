@@ -2,6 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Ticket;
+use App\Models\TicketAttachment;
+use App\Models\TicketComment;
+use App\Models\User;
+use App\Support\HtmlSanitizer;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
@@ -155,6 +160,160 @@ class TicketPdfService
         $safe = trim((string) $safe, '-') ?: 'tiket';
 
         return $safe . ($internal ? '-internal' : '') . '.pdf';
+    }
+
+    /* ------------------------------------------------------------------
+     |  Bantuan isi
+     * ------------------------------------------------------------------ */
+
+    private static function isInternalRole(?User $user): bool
+    {
+        return $user !== null && in_array((int) $user->master_role_id, [1, 2], true);
+    }
+
+    /** "Admin Viriya (Viriya)" — pencetak selalu superadmin/staf. */
+    private static function printerLabel(User $printer): string
+    {
+        return trim((string) $printer->name) . ' (Viriya)';
+    }
+
+    private static function personName(?User $user, $fallbackId = null): string
+    {
+        if ($user && trim((string) $user->name) !== '') {
+            return (string) $user->name;
+        }
+
+        return $fallbackId ? "Pengguna #{$fallbackId}" : '—';
+    }
+
+    /**
+     * HTML isi pesan/deskripsi untuk PDF: dibersihkan (whitelist), gambar
+     * diganti teks "[gambar]" (PDF tidak menyematkan gambar). Teks polos
+     * (tanpa tag) di-escape dan baris barunya dipertahankan.
+     */
+    public static function bodyHtml(?string $body): string
+    {
+        $body = (string) $body;
+        if (trim($body) === '') {
+            return '';
+        }
+
+        if (!preg_match('/<[a-z!\/][^>]*>/i', $body)) {
+            return nl2br(e(trim($body)), false);
+        }
+
+        $clean = HtmlSanitizer::clean($body);
+
+        return trim((string) preg_replace('/<img\b[^>]*>/i', '[gambar]', $clean));
+    }
+
+    private static function seconds(?CarbonInterface $from, ?CarbonInterface $to): ?int
+    {
+        if (!$from || !$to) {
+            return null;
+        }
+
+        return $to->getTimestamp() - $from->getTimestamp();
+    }
+
+    private static function attachmentRow(TicketAttachment $a): array
+    {
+        return [
+            'name' => (string) $a->original_name,
+            'size' => self::fileSize((int) $a->size),
+        ];
+    }
+
+    /* ------------------------------------------------------------------
+     |  PDF satu tiket
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Data view `pdf.ticket-detail`.
+     * $internal = false → komentar is_internal (beserta lampirannya) TIDAK diambil.
+     */
+    public function ticketViewData(Ticket $ticket, bool $internal, User $printer, CarbonInterface $now): array
+    {
+        $ticket->loadMissing([
+            'organization:id,name',
+            'location:id,name,branch_id',
+            'location.branch:id,name',
+            'creator:id,name,master_role_id',
+            'closedBy:id,name',
+            'assignee:id,name',
+            'teamGroup:id,name',
+            'inventoryItem:id,name',
+        ]);
+
+        $comments = TicketComment::query()
+            ->where('ticket_id', $ticket->id)
+            ->when(!$internal, fn ($q) => $q->where('is_internal', false))
+            ->with([
+                'user:id,name,master_role_id',
+                'attachments' => fn ($q) => $q->orderBy('created_at')->orderBy('id'),
+            ])
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $ticketAttachments = TicketAttachment::query()
+            ->where('ticket_id', $ticket->id)
+            ->whereNull('ticket_comment_id')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $closed = self::isClosedStatus($ticket->status);
+
+        $location = $ticket->location
+            ? implode(' · ', array_filter([$ticket->location->branch?->name, $ticket->location->name]))
+            : '';
+
+        $closedValue = 'Belum ditutup';
+        if ($closed) {
+            $closedValue = self::wibDateTime($ticket->closed_at)
+                . ($ticket->closedBy ? ' · ' . $ticket->closedBy->name : '');
+        }
+
+        $division = trim((string) $ticket->teamGroup?->name);
+        $pic = trim((string) $ticket->assignee?->name);
+
+        $rows = [
+            ['Subjek', (string) $ticket->subject],
+            ['Status', self::statusLabel($ticket->status)],
+            ['Organisasi', (string) ($ticket->organization?->name ?? '—')],
+            ['Lokasi', $location !== '' ? $location : '—'],
+            ['Produk', (string) ($ticket->inventoryItem?->name ?? '—')],
+            ['Kategori', trim((string) $ticket->category) !== '' ? (string) $ticket->category : '—'],
+            ['Prioritas', self::priorityLabel($ticket->priority)],
+            ['Dibuat', self::wibDateTime($ticket->created_at) . ' · ' . self::personName($ticket->creator, $ticket->created_by)],
+            ['Ditutup', $closedValue],
+            $closed
+                ? ['Lama penanganan', self::duration(self::seconds($ticket->created_at, $ticket->closed_at))]
+                : ['Terbuka', self::duration(self::seconds($ticket->created_at, $now))],
+            ['Divisi · PIC', ($division !== '' ? $division : '—') . ' · ' . ($pic !== '' ? $pic : '—')],
+        ];
+
+        $messages = $comments->map(fn (TicketComment $c) => [
+            'author' => self::personName($c->user, $c->user_id)
+                . ($c->user ? (self::isInternalRole($c->user) ? ' (Viriya)' : ' (Customer)') : ''),
+            'at' => self::wibDateTime($c->created_at),
+            'isInternal' => (bool) $c->is_internal,
+            'bodyHtml' => self::bodyHtml($c->body),
+            'attachments' => $c->attachments->map(fn ($a) => self::attachmentRow($a))->values()->all(),
+        ])->values()->all();
+
+        return [
+            'internal' => $internal,
+            'docTitle' => 'Detail Tiket',
+            'docSubtitle' => (string) $ticket->ticket_number,
+            'printedBy' => self::printerLabel($printer),
+            'printedAt' => self::printedAt($now),
+            'rows' => $rows,
+            'descriptionHtml' => self::bodyHtml($ticket->description_html),
+            'ticketAttachments' => $ticketAttachments->map(fn ($a) => self::attachmentRow($a))->values()->all(),
+            'messages' => $messages,
+        ];
     }
 
     public static function limitMessage(int $count, bool $isSuperadmin): string

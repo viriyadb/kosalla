@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\PortalTicketTransferController;
 use App\Http\Controllers\Api\PortalProductTeamLeadController;
 use App\Http\Controllers\Api\TicketAttachmentController;
 use App\Http\Controllers\Api\TicketCloseController;
+use App\Http\Controllers\Api\TicketPdfController;
 use App\Http\Controllers\Api\PortalKbController;
 use App\Http\Controllers\Api\PortalPopupController;
 
@@ -254,6 +255,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware(['master_role:viriyastaff,superadmin'])->group(function () {
         Route::patch('tickets/{ticket}/status', [TicketStatusController::class, 'update']);
         Route::patch('tickets/{ticket}/close', [TicketCloseController::class, 'close']);
+
+        // Export PDF (fitur 6): report daftar tiket per organisasi + satu tiket.
+        // Customer tidak boleh; staf dibatasi aturan lihat (TicketVisibilityService).
+        Route::get('tickets/{ticket}/pdf', [TicketPdfController::class, 'ticket'])->whereNumber('ticket');
     });
 
     /**
