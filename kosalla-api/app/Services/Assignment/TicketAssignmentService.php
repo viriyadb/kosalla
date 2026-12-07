@@ -286,6 +286,34 @@ class TicketAssignmentService
     }
 
     /**
+     * Lempar tiket ke divisi lain: pindahkan team_group_id, catat "dilempar",
+     * lalu pilih PIC otomatis di divisi tujuan. Validasi tim tujuan & izin
+     * tetap di TicketTransferService/controller.
+     */
+    public function transfer(Ticket $ticket, User $actor, int $toTeamGroupId, string $note): PicPickResult
+    {
+        return DB::transaction(function () use ($ticket, $actor, $toTeamGroupId, $note) {
+            $fromTeamId = $this->primaryDivisionId($ticket);
+            $fromUserId = $ticket->assigned_to ? (int) $ticket->assigned_to : null;
+
+            $ticket->forceFill([
+                'team_group_id'    => $toTeamGroupId,
+                'last_activity_at' => now(),
+            ])->save();
+
+            TicketEvent::record($ticket, TicketEvent::TRANSFERRED, [
+                'actor_id'           => $actor->id,
+                'from_user_id'       => $fromUserId,
+                'from_team_group_id' => $fromTeamId,
+                'to_team_group_id'   => $toTeamGroupId,
+                'note'               => trim($note),
+            ]);
+
+            return $this->autoAssign($ticket, self::SOURCE_TRANSFER);
+        });
+    }
+
+    /**
      * Team Lead aktif divisi tiket. Tiket lama tanpa team_group_id memakai
      * tim penanganan turunan (TicketTransferService::currentHandlingTeamIds).
      */

@@ -25,26 +25,6 @@ class CurrentBehaviourTest extends ApiTestCase
         Notification::fake();
     }
 
-    public function test_transfer_overwrites_handler_with_target_lead_without_db_trace(): void
-    {
-        $org = Organization::factory()->create();
-        $from = $this->division($org, 'Divisi Database');
-        $fromLead = $this->member($from, 'team-lead');
-        $to = $this->division($org, 'Divisi Infrastruktur');
-        $toLead = $this->member($to, 'team-lead');
-        $ticket = Ticket::factory()->create(['organization_id' => $org->id, 'assigned_to' => $fromLead->id]);
-
-        Sanctum::actingAs($fromLead);
-        $this->patchJson("/api/portal/tickets/{$ticket->id}/transfer", [
-            'to_team_group_id' => $to->id,
-            'note'             => 'Salah divisi',
-        ])->assertOk();
-
-        $fresh = $ticket->fresh();
-        $this->assertSame($toLead->id, (int) $fresh->assigned_to);
-        $this->assertNull($fresh->team_group_id);
-    }
-
     public function test_any_viriyastaff_can_close_any_ticket(): void
     {
         $org = Organization::factory()->create();
