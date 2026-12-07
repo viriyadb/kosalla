@@ -90,3 +90,10 @@ Periode **aktif** pada waktu `$at`: `ended_at` kosong dan `until_date >= tanggal
   - `my-tickets` hanya tiket aktif milik user, urutan, `waiting_since`/`last_public_from` tanpa catatan internal, customer ditolak;
   - `is_team_lead` di `/auth/me`.
 - **WEB:** helper API dan halaman (render, dialog tandai, perkiraan pengalihan, menu sesuai peran).
+
+## Catatan implementasi (2026-12-07)
+
+- Pengalihan memeriksa ulang tiket dengan kunci baris di dalam transaksi. Kalau ada tiket yang berubah sejak perkiraan dihitung (diganti PIC, dilempar, ditutup), semuanya dibatalkan dengan 422 "Sebagian tiket baru saja berubah. Muat ulang lalu coba lagi." *(keputusan Claude)*
+- Email ganti PIC dipindah ke `PicChangeNotifier`, dipakai ganti manual dan pengalihan. Penerima tidak berubah: PIC baru, dan PIC lama kalau berbeda.
+- Tombol "Alihkan tiket aktif" muncul kalau `active_count > 0`. Angka ini lintas divisi, padahal yang dipindah hanya tiket di divisi itu. Kalau semua tiketnya di divisi lain, dialog tampil kosong. *(minor, dibiarkan)*
+- Tiket Saya: tiket dengan `is_internal` NULL dianggap pesan publik, sama dengan perlakuan di tempat lain.
