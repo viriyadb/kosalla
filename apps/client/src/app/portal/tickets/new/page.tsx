@@ -18,6 +18,7 @@ import {
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
 import { useUploadQueue } from "@/hooks/useUploadQueue";
+import { missingUploadIds } from "@/lib/uploads";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -345,6 +346,9 @@ export default function CreateTicketPage() {
 
       uploads.uploadIds.forEach((id) => fd.append("upload_ids[]", String(id)));
 
+      // Lampiran sedang ditautkan: jangan dihapus kalau halaman ditinggal.
+      uploads.hold(true);
+
       const res = await fetch("/api/tickets", {
         method: "POST",
         body: fd,
@@ -354,7 +358,10 @@ export default function CreateTicketPage() {
         const msg = await res.text().catch(() => "");
         let message = msg;
         try {
-          message = JSON.parse(msg)?.message || msg;
+          const body = JSON.parse(msg);
+          message = body?.message || msg;
+          // Lampiran kedaluwarsa di server: tandai gagal supaya Coba lagi mengunggah ulang.
+          uploads.markMissing(missingUploadIds(body));
         } catch {}
         throw new Error(message || `Submit gagal (status ${res.status})`);
       }
@@ -373,6 +380,7 @@ export default function CreateTicketPage() {
       router.refresh();
       return;
     } catch (e: any) {
+      uploads.hold(false);
       setError(e?.message ?? "Submit gagal");
       setSubmitting(false); // ✅ unlock kalau gagal saja
     }

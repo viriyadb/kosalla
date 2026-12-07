@@ -132,3 +132,37 @@ export async function deletePendingUpload(id: number): Promise<void> {
     // diabaikan
   }
 }
+
+/**
+ * Halaman ditinggal (pagehide / unmount): hapus lampiran yang sudah terunggah
+ * tapi tidak jadi dikirim. `keepalive` supaya request tetap jalan walau
+ * halaman sudah ditutup. Best effort: yang lolos dibuang server (batas per
+ * user, lalu jadwal 24 jam).
+ */
+export function discardPendingUploads(ids: number[]): void {
+  if (ids.length === 0) return;
+  const headers: Record<string, string> = { Accept: "application/json" };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  for (const id of ids) {
+    try {
+      void fetch(`${API_BASE}/uploads/${id}`, {
+        method: "DELETE",
+        headers,
+        credentials: "include",
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      // diabaikan
+    }
+  }
+}
+
+/** `missing_upload_ids` dari body 422 server (lampiran kedaluwarsa / sudah dibersihkan). */
+export function missingUploadIds(payload: unknown): number[] {
+  if (!payload || typeof payload !== "object") return [];
+  const raw = (payload as { missing_upload_ids?: unknown }).missing_upload_ids;
+  if (!Array.isArray(raw)) return [];
+  return raw.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+}

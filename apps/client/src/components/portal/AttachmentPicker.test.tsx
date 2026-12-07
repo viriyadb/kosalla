@@ -32,6 +32,8 @@ function queueOf(items: UploadItem[], extra: Partial<UploadQueue> = {}): UploadQ
     cancel: vi.fn(),
     retry: vi.fn(),
     clear: vi.fn(),
+    hold: vi.fn(),
+    markMissing: vi.fn(),
     uploadIds: [],
     pending,
     hasFailed,

@@ -6,6 +6,8 @@ import {
   estimateRemainingSeconds,
   uploadPendingFile,
   deletePendingUpload,
+  discardPendingUploads,
+  missingUploadIds,
   UploadError,
 } from "./uploads";
 import { API_BASE } from "./api";
@@ -217,5 +219,57 @@ describe("deletePendingUpload", () => {
   it("menelan error", async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error("offline")) as unknown as typeof fetch;
     await expect(deletePendingUpload(9)).resolves.toBeUndefined();
+  });
+});
+
+describe("discardPendingUploads", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("DELETE keepalive per id dengan token (tetap terkirim walau halaman ditutup)", () => {
+    localStorage.setItem("kosalla_token", "tok9");
+    const fn = vi.fn().mockResolvedValue({ ok: true, status: 204 });
+    global.fetch = fn as unknown as typeof fetch;
+
+    discardPendingUploads([3, 4]);
+
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(fn.mock.calls.map((c) => c[0])).toEqual([`${API_BASE}/uploads/3`, `${API_BASE}/uploads/4`]);
+    const init = fn.mock.calls[0][1];
+    expect(init.method).toBe("DELETE");
+    expect(init.keepalive).toBe(true);
+    expect(init.credentials).toBe("include");
+    expect(init.headers.Authorization).toBe("Bearer tok9");
+    expect(init.headers.Accept).toBe("application/json");
+  });
+
+  it("tanpa id tidak memanggil fetch", () => {
+    const fn = vi.fn();
+    global.fetch = fn as unknown as typeof fetch;
+    discardPendingUploads([]);
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("menelan error (sinkron maupun async)", () => {
+    global.fetch = vi.fn(() => {
+      throw new TypeError("keepalive tidak didukung");
+    }) as unknown as typeof fetch;
+    expect(() => discardPendingUploads([1])).not.toThrow();
+
+    global.fetch = vi.fn().mockRejectedValue(new Error("offline")) as unknown as typeof fetch;
+    expect(() => discardPendingUploads([1])).not.toThrow();
+  });
+});
+
+describe("missingUploadIds", () => {
+  it("membaca missing_upload_ids dari body 422", () => {
+    expect(missingUploadIds({ message: "x", missing_upload_ids: [5, "6", 7] })).toEqual([5, 6, 7]);
+  });
+
+  it("kosong kalau tidak ada / bentuk lain", () => {
+    expect(missingUploadIds(null)).toEqual([]);
+    expect(missingUploadIds("teks")).toEqual([]);
+    expect(missingUploadIds({ message: "x" })).toEqual([]);
+    expect(missingUploadIds({ missing_upload_ids: "1" })).toEqual([]);
+    expect(missingUploadIds({ missing_upload_ids: ["a", null] })).toEqual([]);
   });
 });

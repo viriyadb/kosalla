@@ -20,6 +20,7 @@ import {
 import { apiFetch, apiUpload, downloadWithAuth } from "@/lib/api";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
 import { useUploadQueue } from "@/hooks/useUploadQueue";
+import { missingUploadIds } from "@/lib/uploads";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import {
   Dialog,
@@ -466,11 +467,16 @@ export default function TicketDetailPage() {
       const fd = new FormData();
       fd.append("body", chatBody);
       for (const id of chatUploads.uploadIds) fd.append("upload_ids[]", String(id));
+      // Lampiran sedang ditautkan: jangan dihapus kalau halaman ditinggal.
+      chatUploads.hold(true);
       await apiUpload<Comment>(`/tickets/${ticketId}/comments`, fd);
+      chatUploads.clear();
       await loadComments();
       setChatBody("<p></p>");
-      chatUploads.clear();
     } catch (e: any) {
+      chatUploads.hold(false);
+      // Lampiran kedaluwarsa di server: tandai gagal supaya Coba lagi mengunggah ulang.
+      chatUploads.markMissing(missingUploadIds(e?.data));
       setChatError(e?.message ?? "Gagal kirim message.");
     } finally {
       const min = 500;

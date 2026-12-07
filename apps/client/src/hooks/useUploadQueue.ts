@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   deletePendingUpload,
+  discardPendingUploads,
   uploadPendingFile,
   validateAttachment,
   UploadError,
@@ -37,6 +38,13 @@ export type UploadQueue = {
   retry: (key: string) => void;
   /** Kosongkan daftar tanpa menghapus di server (dipakai setelah Kirim berhasil). */
   clear: () => void;
+  /**
+   * Kirim sedang berjalan (true) / gagal (false). Selama ditahan, lampiran tidak
+   * dihapus saat halaman ditinggal, karena sedang ditautkan ke tiket/balasan.
+   */
+  hold: (on: boolean) => void;
+  /** Kirim ditolak karena id ini sudah tidak ada di server: tandai gagal supaya bisa diunggah ulang. */
+  markMissing: (ids: number[]) => void;
   uploadIds: number[];
   /** Jumlah file yang sedang atau masih menunggu diunggah. */
   pending: number;
@@ -50,8 +58,13 @@ type Engine = {
   cancel: (key: string) => void;
   retry: (key: string) => void;
   clear: () => void;
+  hold: (on: boolean) => void;
+  markMissing: (ids: number[]) => void;
   dispose: () => void;
 };
+
+const MISSING_ERROR = "Lampiran sudah kedaluwarsa di server. Klik Coba lagi untuk mengunggah ulang.";
+const LEFT_ERROR = "Upload terhenti karena halaman ditinggalkan. Klik Coba lagi.";
 
 /**
  * Mesin antrean di luar React (state sinkron di closure), memberi tahu React
@@ -61,6 +74,7 @@ function createEngine(onItems: (items: UploadItem[]) => void, onReject: (msg: st
   let items: UploadItem[] = [];
   let active: { key: string; abort: () => void } | null = null;
   let seq = 0;
+  let held = false;
 
   const commit = (next: UploadItem[]) => {
     items = next;
@@ -173,14 +187,53 @@ function createEngine(onItems: (items: UploadItem[]) => void, onReject: (msg: st
 
     clear() {
       stopActive();
+      held = false;
       onReject("");
       commit([]);
     },
 
-    // Halaman ditinggal: hentikan upload yang berjalan. Lampiran yang sudah selesai
-    // tapi tidak dikirim dibersihkan jadwal server (24 jam).
+    hold(on) {
+      held = on;
+    },
+
+    markMissing(ids) {
+      if (ids.length === 0) return;
+      const missing = new Set(ids);
+      commit(
+        items.map((it) =>
+          it.status === "done" && typeof it.uploadId === "number" && missing.has(it.uploadId)
+            ? { ...it, status: "fail", loaded: 0, uploadId: undefined, error: MISSING_ERROR }
+            : it
+        )
+      );
+    },
+
+    // Halaman ditinggal (pagehide / unmount): hentikan upload yang berjalan dan hapus
+    // di server lampiran yang sudah selesai tapi tidak dikirim (fetch keepalive).
+    // Kecuali Kirim sedang berjalan (hold) atau sudah berhasil (clear mengosongkan daftar).
+    // Daftar ditandai gagal supaya kalau halaman kembali dari bfcache, Coba lagi mengunggah ulang.
     dispose() {
       stopActive();
+      if (held) return;
+      const ids = items
+        .filter((it) => it.status === "done" && typeof it.uploadId === "number")
+        .map((it) => it.uploadId as number);
+      if (ids.length > 0) discardPendingUploads(ids);
+      if (items.some((it) => it.status !== "fail")) {
+        commit(
+          items.map((it) =>
+            it.status === "fail"
+              ? it
+              : {
+                  ...it,
+                  status: "fail",
+                  loaded: 0,
+                  uploadId: undefined,
+                  error: it.status === "done" ? MISSING_ERROR : LEFT_ERROR,
+                }
+          )
+        );
+      }
     },
   };
 }
@@ -190,7 +243,14 @@ export function useUploadQueue(): UploadQueue {
   const [reject, setReject] = useState("");
   const [engine] = useState(() => createEngine(setItems, setReject));
 
-  useEffect(() => () => engine.dispose(), [engine]);
+  useEffect(() => {
+    const onPageHide = () => engine.dispose();
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      engine.dispose();
+    };
+  }, [engine]);
 
   return useMemo(() => {
     const uploadIds = items
@@ -205,6 +265,8 @@ export function useUploadQueue(): UploadQueue {
       cancel: engine.cancel,
       retry: engine.retry,
       clear: engine.clear,
+      hold: engine.hold,
+      markMissing: engine.markMissing,
       uploadIds,
       pending,
       hasFailed,
