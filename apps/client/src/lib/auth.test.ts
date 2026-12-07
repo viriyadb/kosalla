@@ -49,6 +49,19 @@ describe("lib/auth login", () => {
     mockFetch({ user: { id: 1 } });
     await expect(login("a@b.com", "x")).rejects.toThrow("missing token");
   });
+
+  it("sends the captcha token as captcha_token when given", async () => {
+    const fetchMock = mockFetch({ token: "abc", user: { id: 1 } });
+
+    await login("a@b.com", "secret", "tok-1");
+
+    expect(JSON.parse(findCall(fetchMock, "/auth/login")![1].body)).toEqual({
+      email: "a@b.com",
+      password: "secret",
+      device_name: "web",
+      captcha_token: "tok-1",
+    });
+  });
 });
 
 describe("lib/auth me", () => {

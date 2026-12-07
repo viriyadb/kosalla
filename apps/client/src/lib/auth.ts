@@ -46,15 +46,15 @@ async function clearSessionCookie() {
   }).catch(() => {});
 }
 
-export async function login(email: string, password: string): Promise<LoginResponse> {
+export async function login(email: string, password: string, captchaToken?: string | null): Promise<LoginResponse> {
   const res = await fetch(`${API_BASE}/auth/login`, {
     method: "POST",
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
     },
-    // device_name optional, tapi gapapa
-    body: JSON.stringify({ email, password, device_name: "web" }),
+    // device_name optional, tapi gapapa. captcha_token dicek server (fitur 8 fase 2).
+    body: JSON.stringify({ email, password, device_name: "web", ...(captchaToken ? { captcha_token: captchaToken } : {}) }),
     cache: "no-store",
   });
 
