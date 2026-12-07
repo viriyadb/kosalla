@@ -20,6 +20,9 @@ import {
 import { apiFetch, apiUpload, downloadWithAuth } from "@/lib/api";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
 import RichTextEditor from "@/components/portal/RichTextEditor";
+import TicketAssignmentCard from "@/components/portal/TicketAssignmentCard";
+import TicketHistory from "@/components/portal/TicketHistory";
+import type { TicketAssignment } from "@/lib/ticket-assignment";
 import {
   Dialog,
   DialogContent,
@@ -72,6 +75,11 @@ type Ticket = {
   attachments_count?: number;
   team_group_id?: number | null;
   can_transfer?: boolean;
+  // Paket penugasan (staf saja; customer = null/false)
+  team_group?: { id: number; name: string } | null;
+  assignment?: TicketAssignment | null;
+  can_change_pic?: boolean;
+  can_close?: boolean;
 };
 
 type TransferTarget = {
@@ -329,6 +337,8 @@ export default function TicketDetailPage() {
   const [sending, setSending] = useState(false);
 
   const [closing, setClosing] = useState(false);
+  // Naikkan untuk memuat ulang riwayat setelah tutup / lempar / ganti PIC.
+  const [historyKey, setHistoryKey] = useState(0);
   const [closeError, setCloseError] = useState("");
 
   // Transfer / lempar tiket ke team lain
@@ -396,6 +406,7 @@ export default function TicketDetailPage() {
   }
 
   async function loadAll() {
+    setHistoryKey((k) => k + 1);
     await Promise.all([loadMe(), loadTicket(), loadComments()]);
   }
 
@@ -414,7 +425,7 @@ export default function TicketDetailPage() {
       { label: "Category", value: ticket.category ?? "-" },
       { label: "Inventory", value: ticket.inventory_item?.name ?? ticket.inventory_item_name ?? "-" },
       { label: "Reporter", value: ticket.reporter_name ?? ticket.user?.name ?? ticket.creator?.name ?? "-" },
-      { label: "Handler", value: ticket.assignee?.name ?? "-" },
+      { label: "PIC", value: ticket.assignee?.name ?? "-" },
       { label: "Organization", value: ticket.organization?.name ?? "-" },
       { label: "Tagging Word", value: ticket.tagging_word || "-" },
       { label: "Requested Date", value: fmtDateShort(ticket.requested_resolution_date ?? undefined) },
@@ -488,6 +499,7 @@ export default function TicketDetailPage() {
       await apiFetch<any>(`/tickets/${ticketId}/close`, { method: "PATCH" });
       await loadTicket();
       await loadComments();
+      setHistoryKey((k) => k + 1);
     } catch (e: any) {
       setCloseError(e?.message ?? "Gagal close ticket.");
     } finally {
@@ -537,6 +549,7 @@ export default function TicketDetailPage() {
       });
       setTransferOpen(false);
       await Promise.all([loadTicket(), loadComments()]);
+      setHistoryKey((k) => k + 1);
     } catch (e: any) {
       setTransferError(e?.message ?? "Gagal transfer ticket.");
     } finally {
@@ -611,7 +624,8 @@ export default function TicketDetailPage() {
               Back
             </button>
 
-            {!meLoading && internal && (
+            {/* Tutup hanya PIC / Team Lead divisi / superadmin (can_close dari server). */}
+            {!meLoading && internal && (closed || ticket?.can_close) && (
               <button
                 type="button"
                 onClick={closeTicket}
@@ -665,6 +679,22 @@ export default function TicketDetailPage() {
                 ))}
               </div>
             </SectionCard>
+
+            {/* ── PENUGASAN (staf Viriya) ── */}
+            {internal && ticket.assignment && (
+              <TicketAssignmentCard
+                ticketId={ticket.id}
+                assignment={ticket.assignment}
+                canChangePic={!!ticket.can_change_pic}
+                onChanged={() => {
+                  setHistoryKey((k) => k + 1);
+                  loadTicket();
+                }}
+              />
+            )}
+
+            {/* ── RIWAYAT ── */}
+            <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
 
             {/* ── ADDITIONAL INFORMATION ── */}
             <SectionCard
@@ -926,7 +956,7 @@ export default function TicketDetailPage() {
           <DialogHeader>
             <DialogTitle>Lempar Tiket ke Team Lain</DialogTitle>
             <DialogDescription>
-              Tiket akan ditugaskan ke Team Lead dari team tujuan. Semua member team tujuan akan dapat email.
+              PIC dipilih otomatis di divisi tujuan (tiket aktif paling sedikit). Email dikirim ke PIC baru. Pemindahan dan alasannya masuk ke riwayat tiket.
             </DialogDescription>
           </DialogHeader>
 
