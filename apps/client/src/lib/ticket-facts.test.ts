@@ -1,86 +1,170 @@
 import { describe, it, expect } from "vitest";
-import { ticketFacts, formatDuration, formatAgo, type CommentFactInput } from "./ticket-facts";
+import { ticketFacts, formatDuration, formatAgo, formatSize, type CommentFactInput, type TicketFactInput } from "./ticket-facts";
 
 const fmt = (iso: string) => `F(${iso})`;
-const now = new Date("2026-12-02T10:40:00Z");
+const now = new Date("2026-12-01T10:40:00Z");
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 
 const staff = { name: "Andi Pratama", master_role: "viriyastaff", master_role_id: 2 };
 const customer = { name: "Hendra Gunawan", master_role: "custstaff", master_role_id: 3 };
 
-const openTicket = { status: "open", created_at: "2026-11-21T09:40:00Z", creator_name: "Hendra Gunawan" };
-const reply = (created_at: string, user: CommentFactInput["user"], is_internal = false): CommentFactInput => ({ created_at, user, is_internal });
+const reply = (
+  created_at: string,
+  user: CommentFactInput["user"],
+  is_internal = false,
+  sizes: number[] = [],
+): CommentFactInput => ({ created_at, user, is_internal, attachments: sizes.map((size) => ({ size })) });
+
+const openTicket: TicketFactInput = {
+  status: "open",
+  created_at: "2026-11-21T09:14:00Z",
+  creator_name: "Hendra Gunawan",
+  attachments: [{ size: 8_808_038 }],
+};
+
+// Sengaja tidak urut (API mengirim terbaru dulu) dan berisi catatan internal.
+const conversation = [
+  reply("2026-11-28T16:40:00Z", customer),
+  reply("2026-12-01T08:55:00Z", staff, true, [2048]),
+  reply("2026-11-21T09:20:00Z", customer),
+  reply("2026-11-21T10:02:00Z", staff, false, [671_089]),
+];
+
+const cell = (facts: ReturnType<typeof ticketFacts>, label: string) => facts.find((f) => f.label === label);
 
 describe("lib/ticket-facts ticketFacts", () => {
-  it("open ticket: created, open duration, last reply from Viriya as seen by the customer", () => {
-    const facts = ticketFacts(openTicket, [reply("2026-12-02T08:40:00Z", staff)], false, now, fmt);
-
-    expect(facts).toEqual([
-      { label: "Dibuat", value: "F(2026-11-21T09:40:00Z)", by: "Hendra Gunawan" },
-      { label: "Terbuka", value: "11 hari 1 jam" },
-      { label: "Pesan terakhir:", value: "Andi Pratama (Viriya), 2 jam lalu" },
+  it("open ticket seen by staff: all eight cells", () => {
+    expect(ticketFacts(openTicket, conversation, true, now, fmt)).toEqual([
+      { label: "Status", value: "Open", detail: "· terbuka 10 hari 1 jam" },
+      { label: "Menunggu", value: "Balasan Viriya", detail: "· sejak F(2026-11-28T16:40:00Z)" },
+      { label: "Respons pertama", value: "48 menit", detail: "setelah dibuat" },
+      { label: "Dibuat", value: "F(2026-11-21T09:14:00Z)", detail: "· Hendra Gunawan" },
+      { label: "Ditutup", value: "–" },
+      { label: "Percakapan", value: "3 pesan", detail: "· 1 catatan internal" },
+      { label: "Lampiran", value: "2 file", detail: "· 9,0 MB" },
+      { label: "Pesan terakhir", value: "Andi Pratama (catatan internal)", detail: "· 1 jam lalu" },
     ]);
   });
 
-  it("closed ticket: closed by and handling time", () => {
+  it("customer never gets anything from internal notes, even if the data contains one", () => {
+    const facts = ticketFacts(openTicket, conversation, false, now, fmt);
+
+    expect(cell(facts, "Percakapan")).toEqual({ label: "Percakapan", value: "3 pesan" });
+    expect(cell(facts, "Pesan terakhir")).toEqual({ label: "Pesan terakhir", value: "Hendra Gunawan", detail: "· F(2026-11-28T16:40:00Z)" });
+    expect(cell(facts, "Lampiran")).toEqual({ label: "Lampiran", value: "2 file", detail: "· 9,0 MB" });
+    expect(JSON.stringify(facts)).not.toContain("catatan internal");
+  });
+
+  it("staff does not count attachments of internal notes either", () => {
+    const facts = ticketFacts({ ...openTicket, attachments: [] }, [reply("2026-12-01T08:55:00Z", staff, true, [5_000_000])], true, now, fmt);
+    expect(cell(facts, "Lampiran")).toEqual({ label: "Lampiran", value: "Tidak ada" });
+    expect(cell(facts, "Percakapan")).toEqual({ label: "Percakapan", value: "0 pesan", detail: "· 1 catatan internal" });
+  });
+
+  it("waiting on the customer after a public Viriya reply", () => {
+    const comments = [reply("2026-11-21T09:20:00Z", customer), reply("2026-12-01T09:00:00Z", staff)];
+
+    expect(cell(ticketFacts(openTicket, comments, true, now, fmt), "Menunggu")).toEqual({
+      label: "Menunggu",
+      value: "Balasan customer",
+      detail: "· sejak F(2026-12-01T09:00:00Z)",
+    });
+    expect(cell(ticketFacts(openTicket, comments, false, now, fmt), "Menunggu")).toEqual({
+      label: "Menunggu",
+      value: "Balasan Anda",
+      detail: "· sejak F(2026-12-01T09:00:00Z)",
+    });
+  });
+
+  it("an internal note does not change who is waiting or the first response", () => {
+    const comments = [reply("2026-11-28T16:40:00Z", customer), reply("2026-12-01T09:00:00Z", staff, true)];
+    const facts = ticketFacts(openTicket, comments, true, now, fmt);
+    expect(cell(facts, "Menunggu")?.value).toBe("Balasan Viriya");
+    expect(cell(facts, "Respons pertama")).toEqual({ label: "Respons pertama", value: "Belum ada" });
+  });
+
+  it("no replies yet: waiting on Viriya since creation", () => {
+    const facts = ticketFacts({ ...openTicket, attachments: null }, [], false, now, fmt);
+
+    expect(cell(facts, "Menunggu")).toEqual({ label: "Menunggu", value: "Balasan Viriya", detail: "· sejak F(2026-11-21T09:14:00Z)" });
+    expect(cell(facts, "Respons pertama")).toEqual({ label: "Respons pertama", value: "Belum ada" });
+    expect(cell(facts, "Percakapan")).toEqual({ label: "Percakapan", value: "0 pesan" });
+    expect(cell(facts, "Lampiran")).toEqual({ label: "Lampiran", value: "Tidak ada" });
+    expect(cell(facts, "Pesan terakhir")).toEqual({ label: "Pesan terakhir", value: "–" });
+  });
+
+  it("closed ticket: handling time, closer, nothing waiting", () => {
     const facts = ticketFacts(
-      { status: "closed", created_at: "2026-11-09T08:30:00Z", creator_name: "Hendra Gunawan", closed_at: "2026-11-09T11:40:00Z", closed_by_name: "Andi Pratama" },
-      [],
+      { status: "closed", created_at: "2026-11-18T08:30:00Z", creator_name: "Rudi Hartono", closed_at: "2026-11-20T16:02:00Z", closed_by_name: "Sari Wulandari" },
+      [reply("2026-11-20T15:40:00Z", customer)],
       true,
       now,
       fmt,
     );
 
-    expect(facts).toEqual([
-      { label: "Dibuat", value: "F(2026-11-09T08:30:00Z)", by: "Hendra Gunawan" },
-      { label: "Ditutup", value: "F(2026-11-09T11:40:00Z)", by: "Andi Pratama" },
-      { label: "Lama penanganan", value: "3 jam 10 menit" },
-    ]);
+    expect(cell(facts, "Status")).toEqual({ label: "Status", value: "Closed", detail: "· ditangani 2 hari 7 jam" });
+    expect(cell(facts, "Menunggu")).toEqual({ label: "Menunggu", value: "–" });
+    expect(cell(facts, "Ditutup")).toEqual({ label: "Ditutup", value: "F(2026-11-20T16:02:00Z)", detail: "· Sari Wulandari" });
   });
 
-  it("closed status without closed_at never shows Terbuka", () => {
-    const facts = ticketFacts({ status: "Closed", created_at: "2026-01-01T00:00:00Z" }, [], true, now, fmt);
+  it("legacy 'close' status without closed_at is closed, without a length", () => {
+    const facts = ticketFacts({ status: "close", created_at: "2026-01-01T00:00:00Z", closed_by_name: "Andi Pratama" }, [], true, now, fmt);
 
-    expect(facts.map((f) => f.label)).toEqual(["Dibuat", "Ditutup"]);
-    expect(facts[1]).toEqual({ label: "Ditutup", value: "" });
+    expect(cell(facts, "Status")).toEqual({ label: "Status", value: "Closed" });
+    expect(cell(facts, "Ditutup")).toEqual({ label: "Ditutup", value: "–", detail: "· Andi Pratama" });
+    expect(cell(facts, "Menunggu")).toEqual({ label: "Menunggu", value: "–" });
   });
 
-  it("treats the legacy 'close' status as closed, like the ticket page does", () => {
-    const facts = ticketFacts({ status: "close", created_at: "2026-01-01T00:00:00Z" }, [], true, now, fmt);
-    expect(facts.map((f) => f.label)).toEqual(["Dibuat", "Ditutup"]);
+  it("closed ticket with unknown closer has no detail", () => {
+    const facts = ticketFacts(
+      { status: "Closed", created_at: "2026-11-09T08:30:00Z", closed_at: "2026-11-09T09:00:00Z", closed_by_name: null },
+      [],
+      true,
+      now,
+      fmt,
+    );
+    expect(cell(facts, "Ditutup")).toEqual({ label: "Ditutup", value: "F(2026-11-09T09:00:00Z)" });
+    expect(cell(facts, "Status")).toEqual({ label: "Status", value: "Closed", detail: "· ditangani 30 menit" });
   });
 
-  it("reopened ticket (closed_at cleared) is open again", () => {
+  it("reopened ticket is open again", () => {
     const facts = ticketFacts({ ...openTicket, closed_at: null, closed_by_name: null }, [], true, now, fmt);
-    expect(facts.map((f) => f.label)).toEqual(["Dibuat", "Terbuka"]);
+    expect(cell(facts, "Status")?.value).toBe("Open");
+    expect(cell(facts, "Ditutup")).toEqual({ label: "Ditutup", value: "–" });
   });
 
-  it("closed ticket with unknown closer has no 'by'", () => {
-    const facts = ticketFacts({ status: "closed", created_at: "2026-11-09T08:30:00Z", closed_at: "2026-11-09T09:00:00Z", closed_by_name: null }, [], true, now, fmt);
-    expect(facts[1]).toEqual({ label: "Ditutup", value: "F(2026-11-09T09:00:00Z)" });
+  it("other statuses keep their own text but count as open", () => {
+    const facts = ticketFacts({ ...openTicket, status: "in_progress" }, [], true, now, fmt);
+    expect(cell(facts, "Status")).toEqual({ label: "Status", value: "in_progress", detail: "· terbuka 10 hari 1 jam" });
   });
 
   it("labels the origin of the last message for staff and customers", () => {
     const last = (comments: CommentFactInput[], staffView: boolean) =>
-      ticketFacts(openTicket, comments, staffView, now, fmt).at(-1)?.value;
+      cell(ticketFacts(openTicket, comments, staffView, now, fmt), "Pesan terakhir")?.value;
 
-    expect(last([reply("2026-12-02T10:35:00Z", { ...staff, name: "Sari Wulandari" }, true)], true)).toBe("Sari Wulandari (catatan internal), 5 menit lalu");
-    expect(last([reply("2026-12-02T10:35:00Z", customer)], true)).toBe("Hendra Gunawan (customer), 5 menit lalu");
-    expect(last([reply("2026-12-02T10:35:00Z", customer)], false)).toBe("Hendra Gunawan, 5 menit lalu");
+    expect(last([reply("2026-12-01T10:35:00Z", staff)], true)).toBe("Andi Pratama (Viriya)");
+    expect(last([reply("2026-12-01T10:35:00Z", staff)], false)).toBe("Andi Pratama (Viriya)");
+    expect(last([reply("2026-12-01T10:35:00Z", customer)], true)).toBe("Hendra Gunawan (customer)");
+    expect(last([reply("2026-12-01T10:35:00Z", customer)], false)).toBe("Hendra Gunawan");
   });
 
-  it("picks the newest reply regardless of order", () => {
-    const comments = [reply("2026-12-01T10:00:00Z", customer), reply("2026-12-02T10:10:00Z", staff), reply("2026-11-30T10:00:00Z", customer)];
-    expect(ticketFacts(openTicket, comments, true, now, fmt).at(-1)?.value).toBe("Andi Pratama (Viriya), 30 menit lalu");
+  it("names a deleted sender 'Pengguna' and treats it as a customer", () => {
+    const facts = ticketFacts(openTicket, [reply("2026-12-01T10:35:00Z", null)], false, now, fmt);
+    expect(cell(facts, "Pesan terakhir")).toEqual({ label: "Pesan terakhir", value: "Pengguna", detail: "· 5 menit lalu" });
+    expect(cell(facts, "Menunggu")?.value).toBe("Balasan Viriya");
   });
+});
 
-  it("names a deleted sender 'Pengguna'", () => {
-    expect(ticketFacts(openTicket, [reply("2026-12-02T10:35:00Z", null)], false, now, fmt).at(-1)?.value).toBe("Pengguna, 5 menit lalu");
-  });
-
-  it("omits the last message fact when there are no replies", () => {
-    expect(ticketFacts(openTicket, [], true, now, fmt).map((f) => f.label)).not.toContain("Pesan terakhir:");
+describe("lib/ticket-facts formatSize", () => {
+  it.each([
+    [500, "1 KB"],
+    [655_360, "640 KB"],
+    [1_048_576, "1,0 MB"],
+    [9_479_127, "9,0 MB"],
+    [15_938_355, "15,2 MB"],
+  ])("%d byte → %s", (bytes, text) => {
+    expect(formatSize(bytes)).toBe(text);
   });
 });
 
