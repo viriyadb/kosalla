@@ -13,6 +13,7 @@ use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 // Import middleware buatan sendiri
 use App\Http\Middleware\MasterRole;
 use App\Http\Middleware\EnsureActiveContract;
+use App\Http\Middleware\VerifyTurnstile;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -38,6 +39,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // Master role dan kontrak aktif
             'master_role' => MasterRole::class,
             'active_contract' => EnsureActiveContract::class,
+
+            // Captcha klik (Cloudflare Turnstile) di login dan lupa password
+            'turnstile' => VerifyTurnstile::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
