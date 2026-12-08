@@ -83,6 +83,11 @@ describe("lib/password-reset resetPassword", () => {
     expect(await resetPassword(input)).toEqual({ status: "invalid_link", message: "Tautan ini sudah tidak berlaku. Minta tautan baru." });
   });
 
+  it("maps an email error (link cut short) to invalid_link", async () => {
+    mockFetch({ message: "The email field must be a valid email address.", errors: { email: ["The email field must be a valid email address."] } }, false, 422);
+    expect(await resetPassword(input)).toEqual({ status: "invalid_link", message: "Tautan ini sudah tidak berlaku. Minta tautan baru." });
+  });
+
   it("maps a password error to weak_password", async () => {
     mockFetch({ message: "The password field must contain at least one symbol.", errors: { password: ["..."] } }, false, 422);
     expect(await resetPassword(input)).toEqual({ status: "weak_password", message: "Password belum memenuhi syarat." });

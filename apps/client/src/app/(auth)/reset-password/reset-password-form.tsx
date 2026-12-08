@@ -3,12 +3,42 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 
 import { allPasswordChecksPass, passwordChecks } from "@/lib/password-rules";
 import { resetPassword } from "@/lib/password-reset";
 import { AuthAlert, AuthCard, buttonClass, inputClass } from "../auth-card";
 
 const INVALID_LINK = "Tautan ini sudah tidak berlaku. Minta tautan baru.";
+
+/** Kolom password dengan tombol mata untuk menampilkan / menyembunyikan isinya. */
+function PasswordField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
+  const [shown, setShown] = useState(false);
+  const name = label.toLowerCase();
+  return (
+    <div className="space-y-2">
+      <label htmlFor={id} className="text-sm font-semibold text-slate-700">{label}</label>
+      <div className="relative">
+        <input
+          id={id}
+          type={shown ? "text" : "password"}
+          autoComplete="new-password"
+          className={`${inputClass} pr-11`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          onClick={() => setShown((v) => !v)}
+          aria-label={`${shown ? "Sembunyikan" : "Tampilkan"} ${name}`}
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-500 hover:text-slate-700"
+        >
+          {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function ResetPasswordForm() {
   const search = useSearchParams();
@@ -19,7 +49,8 @@ export default function ResetPasswordForm() {
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
-  const [invalid, setInvalid] = useState(!token || !email ? INVALID_LINK : "");
+  // Email tanpa "@" = tautan terpotong saat disalin.
+  const [invalid, setInvalid] = useState(!token || !email.includes("@") ? INVALID_LINK : "");
   const [busy, setBusy] = useState(false);
 
   const checks = passwordChecks(password, confirmation);
@@ -66,17 +97,7 @@ export default function ResetPasswordForm() {
       {error && <AuthAlert tone="error">{error}</AuthAlert>}
 
       <form className="space-y-5" onSubmit={onSubmit}>
-        <div className="space-y-2">
-          <label htmlFor="rp-password" className="text-sm font-semibold text-slate-700">Password baru</label>
-          <input
-            id="rp-password"
-            type="password"
-            autoComplete="new-password"
-            className={inputClass}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
+        <PasswordField id="rp-password" label="Password baru" value={password} onChange={setPassword} />
 
         <ul className="space-y-1 text-sm" aria-label="Syarat password">
           {checks.map((c) => (
@@ -86,17 +107,7 @@ export default function ResetPasswordForm() {
           ))}
         </ul>
 
-        <div className="space-y-2">
-          <label htmlFor="rp-confirmation" className="text-sm font-semibold text-slate-700">Ulangi password</label>
-          <input
-            id="rp-confirmation"
-            type="password"
-            autoComplete="new-password"
-            className={inputClass}
-            value={confirmation}
-            onChange={(e) => setConfirmation(e.target.value)}
-          />
-        </div>
+        <PasswordField id="rp-confirmation" label="Ulangi password" value={confirmation} onChange={setConfirmation} />
 
         <button type="submit" className={buttonClass} disabled={!ready || busy}>
           {busy ? "Menyimpan..." : "Simpan password"}
