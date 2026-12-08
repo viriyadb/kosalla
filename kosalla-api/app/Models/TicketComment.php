@@ -28,4 +28,10 @@ class TicketComment extends Model
     {
         return $this->hasMany(TicketAttachment::class, 'ticket_comment_id');
     }
+
+    /** Rekan yang disebut di catatan ini (fitur 14 fase 2). */
+    public function mentions(): HasMany
+    {
+        return $this->hasMany(TicketMention::class, 'ticket_comment_id')->orderBy('id');
+    }
 }

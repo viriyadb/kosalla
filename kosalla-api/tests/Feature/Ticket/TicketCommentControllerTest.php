@@ -68,7 +68,8 @@ class TicketCommentControllerTest extends ApiTestCase
     public function test_staff_can_post_internal_note(): void
     {
         Notification::fake();
-        $this->actingAsRole('viriyastaff');
+        // Superadmin: viriyastaff tanpa tim tidak melihat tiket (paket penugasan).
+        $this->actingAsRole('superadmin');
         $ticket = $this->makeTicket();
 
         $this->post("/api/tickets/{$ticket->id}/comments", ['body' => 'Cek firewall dulu', 'is_internal' => '1'], ['Accept' => 'application/json'])
@@ -114,7 +115,7 @@ class TicketCommentControllerTest extends ApiTestCase
         $org = Organization::factory()->create();
         $reporter = $this->userWithRole('custstaff', ['organization_id' => $org->id]);
         $ticket = Ticket::factory()->create(['organization_id' => $org->id, 'created_by' => $reporter->id]);
-        $this->actingAsRole('viriyastaff');
+        $this->actingAsRole('superadmin');
 
         $this->post("/api/tickets/{$ticket->id}/comments", ['body' => 'Catatan staf', 'is_internal' => '1'], ['Accept' => 'application/json'])
             ->assertStatus(201);

@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
 use App\Models\TicketComment;
+use App\Models\TicketMention;
 use App\Models\User;
 use App\Notifications\TicketChatNotification;
+use App\Notifications\TicketMentionNotification;
 use App\Services\NotificationRecipientService;
+use App\Services\Mention\MentionService;
 use App\Services\TicketAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -128,6 +131,7 @@ class TicketCommentController extends Controller
             'user.masterRole:id,name',
             'user.organization:id,name',
             'attachments.uploader:id,name,email',
+            'mentions.user:id,name',
         ]);
 
         return [
@@ -151,6 +155,12 @@ class TicketCommentController extends Controller
                 ->values()
                 ->map(fn ($a) => $this->formatAttachment($ticket, $a))
                 ->all(),
+            // Mention rekan (fitur 14): hanya ada di catatan internal.
+            'mentions' => ($c->mentions ?? collect())
+                ->filter(fn ($m) => $m->user)
+                ->map(fn ($m) => ['id' => (int) $m->user->id, 'name' => $m->user->name])
+                ->values()
+                ->all(),
         ];
     }
 
@@ -172,6 +182,7 @@ class TicketCommentController extends Controller
                 'user.organization:id,name',
                 'attachments' => fn ($qq) => $qq->orderBy('created_at', 'asc'),
                 'attachments.uploader:id,name,email',
+                'mentions.user:id,name',
             ])
             ->orderByDesc('created_at');
 
@@ -209,6 +220,8 @@ class TicketCommentController extends Controller
             'is_internal' => ['nullable', 'boolean'],
             'files' => ['nullable', 'array', 'max:' . self::MAX_FILES_PER_MESSAGE],
             'files.*' => ['file', 'max:' . self::MAX_FILE_SIZE_KB],
+            'mention_ids' => ['nullable', 'array', 'max:' . TicketMention::MAX_PER_NOTE],
+            'mention_ids.*' => ['integer'],
         ]);
 
         // is_internal hanya internal staff
@@ -223,8 +236,12 @@ class TicketCommentController extends Controller
         // ✅ sanitize body before save
         $cleanBody = $this->sanitizeRichText($validated['body']);
 
+        // Mention rekan (fitur 14): hanya catatan internal dari staf.
+        $mentionIds = $isInternal ? ($validated['mention_ids'] ?? []) : [];
+        $mentioned = collect();
+
         // ✅ create comment + attachments in transaction
-        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files) {
+        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files, $mentionIds, &$mentioned) {
             $comment = TicketComment::create([
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
@@ -251,10 +268,14 @@ class TicketCommentController extends Controller
                 $ticket->update(['last_activity_at' => now()]);
             }
 
+            if (!empty($mentionIds)) {
+                $mentioned = app(MentionService::class)->record($ticket, $comment, $user, $mentionIds);
+            }
+
             return $comment;
         });
 
-        $comment->load(['user:id,name,email', 'attachments.uploader:id,name,email']);
+        $comment->load(['user:id,name,email', 'attachments.uploader:id,name,email', 'mentions.user:id,name']);
 
         // ===========================
         // EMAIL NOTIFICATION (CHAT)
@@ -315,6 +336,14 @@ class TicketCommentController extends Controller
                     ->values();
             }
 
+            // Yang disebut mendapat email mention, bukan email catatan biasa.
+            $mentionedIds = $mentioned->pluck('id')->map(fn ($id) => (int) $id)->all();
+            if (!empty($mentionedIds)) {
+                $recipients = $recipients
+                    ->reject(fn ($u) => in_array((int) $u->id, $mentionedIds, true))
+                    ->values();
+            }
+
             if ($recipients->isNotEmpty()) {
                 $service->logDispatch(
                     TicketChatNotification::class,
@@ -325,6 +354,15 @@ class TicketCommentController extends Controller
                 Notification::send(
                     $recipients,
                     new TicketChatNotification($ticket, $comment, (string) $user->name)
+                );
+            }
+
+            $mentionRecipients = $mentioned->filter(fn ($u) => !empty($u->email))->values();
+            if ($mentionRecipients->isNotEmpty()) {
+                $service->logDispatch(TicketMentionNotification::class, $ticket, $mentionRecipients, 'ticket.comment.mention');
+                Notification::send(
+                    $mentionRecipients,
+                    new TicketMentionNotification($ticket, $comment, (string) $user->name)
                 );
             }
         } catch (\Throwable $e) {
