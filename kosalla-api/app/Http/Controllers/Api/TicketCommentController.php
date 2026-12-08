@@ -277,6 +277,9 @@ class TicketCommentController extends Controller
 
         $comment->load(['user:id,name,email', 'attachments.uploader:id,name,email', 'mentions.user:id,name']);
 
+        // Lonceng (fitur 16): pihak seberang untuk balasan publik, yang disebut untuk catatan internal.
+        app(\App\Services\Bell\BellService::class)->fromComment($ticket->fresh(), $comment, $user, $mentioned);
+
         // ===========================
         // EMAIL NOTIFICATION (CHAT)
         // Rules:

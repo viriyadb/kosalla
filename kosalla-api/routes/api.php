@@ -107,6 +107,12 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
             // Paket penugasan: Tiket Saya (fitur 13, staf Viriya)
             Route::get('my-tickets', [\App\Http\Controllers\Api\PortalMyTicketsController::class, 'index']);
 
+            // Lonceng notifikasi (fitur 16): hanya milik sendiri
+            Route::get('inbox', [\App\Http\Controllers\Api\PortalInboxController::class, 'index']);
+            Route::get('inbox/count', [\App\Http\Controllers\Api\PortalInboxController::class, 'count']);
+            Route::post('inbox/read-all', [\App\Http\Controllers\Api\PortalInboxController::class, 'readAll']);
+            Route::post('inbox/{id}/read', [\App\Http\Controllers\Api\PortalInboxController::class, 'read']);
+
             // Paket penugasan: kandidat mention rekan di catatan internal (fitur 14)
             Route::get('tickets/{ticket}/mention-candidates', [\App\Http\Controllers\Api\PortalMentionController::class, 'candidates']);
 

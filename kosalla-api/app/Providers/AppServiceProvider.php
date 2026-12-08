@@ -23,6 +23,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Lonceng notifikasi (fitur 16): tiap kejadian riwayat tiket bisa
+        // membunyikan lonceng penerima yang terarah.
+        \App\Models\TicketEvent::created(
+            fn (\App\Models\TicketEvent $event) => app(\App\Services\Bell\BellService::class)->fromEvent($event)
+        );
+
         // Nonaktifkan akun (fitur 17): token milik akun nonaktif tidak sah.
         \Laravel\Sanctum\Sanctum::authenticateAccessTokensUsing(
             fn ($token, bool $isValid) => $isValid && (!method_exists($token->tokenable, 'isActive') || $token->tokenable->isActive())
