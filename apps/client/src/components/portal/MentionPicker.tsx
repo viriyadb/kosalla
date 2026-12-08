@@ -87,8 +87,9 @@ export default function MentionPicker({
           ) : (
             <ul role="listbox" aria-label="Rekan" className="max-h-56 overflow-y-auto">
               {options.map((u) => (
-                <li key={u.id} role="option" aria-selected={false} tabIndex={0} onClick={() => pick(u)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick(u))} className="cursor-pointer rounded-md px-2 py-1.5 text-sm text-slate-800 hover:bg-amber-50 focus:bg-amber-50 focus:outline-none">
-                  {u.name}
+                <li key={u.id} role="option" aria-label={u.name} aria-selected={false} tabIndex={0} onClick={() => pick(u)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick(u))} className="cursor-pointer rounded-md px-2 py-1.5 text-sm text-slate-800 hover:bg-amber-50 focus:bg-amber-50 focus:outline-none">
+                  <span className="block">{u.name}</span>
+                  {u.team && <span className="block text-xs text-slate-500">{u.team}</span>}
                 </li>
               ))}
             </ul>

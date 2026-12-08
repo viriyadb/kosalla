@@ -1,7 +1,8 @@
 // Paket penugasan (fase 2): mention rekan di catatan internal (fitur 14).
 import { apiFetch } from "@/lib/api";
 
-export type MentionUser = { id: number; name: string };
+/** `team`: label tim / peran dari server (mis. "Divisi Database", "PM proyek", "CEO"). */
+export type MentionUser = { id: number; name: string; team?: string };
 
 /** Sama dengan TicketMention::MAX_PER_NOTE di API. */
 export const MAX_MENTIONS = 10;

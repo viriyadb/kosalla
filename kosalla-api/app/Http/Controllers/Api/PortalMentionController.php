@@ -21,6 +21,6 @@ class PortalMentionController extends Controller
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
-        return response()->json(['data' => $mentions->candidates($user)]);
+        return response()->json(['data' => $mentions->candidates($ticket, $user)]);
     }
 }

@@ -29,6 +29,9 @@ class MentionTest extends ApiTestCase
         $db = $this->division($org);
         $sari = $this->member($db, 'engineer-staff', ['name' => 'Sari Wulandari']);
         $budi = $this->member($db, 'engineer-staff', ['name' => 'Budi Santoso']);
+        // Tim kedua yang juga memegang organisasi ini.
+        $appTeam = $this->division($org, 'Divisi Aplikasi');
+        $rani = $this->member($appTeam, 'engineer-staff', ['name' => 'Rani Aplikasi']);
         // Staf tim lain yang TIDAK di-attach ke org tiket.
         [$otherOrg] = $this->orgWithContract();
         $net = $this->division($otherOrg, 'Divisi Jaringan');
@@ -43,7 +46,7 @@ class MentionTest extends ApiTestCase
             'created_by'      => $cust->id,
         ]);
 
-        $this->s = compact('org', 'db', 'sari', 'budi', 'dian', 'cust', 'ticket');
+        $this->s = compact('org', 'db', 'sari', 'budi', 'rani', 'dian', 'cust', 'ticket');
     }
 
     private function note(array $mentionIds, bool $internal = true, string $body = '<p>Tolong cek index.</p>')
@@ -59,16 +62,17 @@ class MentionTest extends ApiTestCase
     {
         Sanctum::actingAs($this->s['sari']);
 
-        $res = $this->note([$this->s['budi']->id, $this->s['dian']->id])->assertCreated();
+        // Budi (divisi tiket) dan Rani (tim kedua yang juga memegang organisasi ini).
+        $res = $this->note([$this->s['budi']->id, $this->s['rani']->id])->assertCreated();
 
-        $this->assertSame(['Budi Santoso', 'Dian Pratama'], array_column($res->json('mentions'), 'name'));
+        $this->assertSame(['Budi Santoso', 'Rani Aplikasi'], array_column($res->json('mentions'), 'name'));
         $this->assertSame(2, DB::table('ticket_mentions')->where('ticket_id', $this->s['ticket']->id)->count());
-        $row = DB::table('ticket_mentions')->where('user_id', $this->s['dian']->id)->first();
+        $row = DB::table('ticket_mentions')->where('user_id', $this->s['rani']->id)->first();
         $this->assertSame($this->s['sari']->id, (int) $row->mentioned_by);
         $this->assertSame((int) $res->json('id'), (int) $row->ticket_comment_id);
 
         Notification::assertSentTo($this->s['budi'], TicketMentionNotification::class);
-        Notification::assertSentTo($this->s['dian'], TicketMentionNotification::class);
+        Notification::assertSentTo($this->s['rani'], TicketMentionNotification::class);
         // Tidak dobel: yang disebut tidak ikut email catatan internal biasa.
         Notification::assertNotSentTo($this->s['budi'], TicketChatNotification::class);
         Notification::assertNotSentTo($this->s['cust'], TicketMentionNotification::class);
@@ -110,29 +114,44 @@ class MentionTest extends ApiTestCase
         $this->note(range(1, 11))->assertStatus(422)->assertJsonValidationErrors('mention_ids');
     }
 
-    public function test_mentioned_staff_from_other_team_can_open_the_ticket(): void
+    public function test_staff_of_a_team_not_holding_the_organisation_cannot_be_mentioned_nor_gain_access(): void
     {
+        Sanctum::actingAs($this->s['sari']);
+        $this->note([$this->s['dian']->id])->assertCreated()->assertJsonPath('mentions', []);
+
+        $this->assertSame(0, DB::table('ticket_mentions')->count());
+        Notification::assertNotSentTo($this->s['dian'], TicketMentionNotification::class);
         Sanctum::actingAs($this->s['dian']);
         $this->getJson("/api/portal/tickets/{$this->s['ticket']->id}")->assertForbidden();
-
-        Sanctum::actingAs($this->s['sari']);
-        $this->note([$this->s['dian']->id])->assertCreated();
-
-        Sanctum::actingAs($this->s['dian']);
-        $this->getJson("/api/portal/tickets/{$this->s['ticket']->id}")->assertOk();
-        $this->getJson("/api/tickets/{$this->s['ticket']->id}/comments")->assertOk()
-            ->assertJsonPath('comments.0.mentions.0.name', 'Dian Pratama');
     }
 
-    public function test_candidates_are_viriya_staff_sorted_without_self(): void
+    public function test_project_pm_ceo_and_superadmin_can_be_mentioned(): void
+    {
+        $pm = $this->userWithRole('viriyastaff', ['name' => 'Rina PM']);
+        $project = \App\Models\Project::create(['organization_id' => $this->s['org']->id, 'name' => 'Migrasi', 'pm_user_id' => $pm->id, 'is_active' => true]);
+        $this->s['ticket']->forceFill(['project_id' => $project->id])->save();
+        $ceo = $this->userWithRole('viriyastaff', ['name' => 'Bambang CEO', 'is_ceo' => true]);
+        $admin = $this->userWithRole('superadmin', ['name' => 'Admin Viriya']);
+        Sanctum::actingAs($this->s['sari']);
+
+        $res = $this->note([$pm->id, $ceo->id, $admin->id])->assertCreated();
+
+        $this->assertSame(['Rina PM', 'Bambang CEO', 'Admin Viriya'], array_column($res->json('mentions'), 'name'));
+    }
+
+    public function test_candidates_are_only_people_who_can_see_the_ticket_ticket_division_first(): void
     {
         $this->userWithRole('superadmin', ['name' => 'Admin Viriya']);
+        $this->userWithRole('viriyastaff', ['name' => 'Bambang CEO', 'is_ceo' => true]);
         Sanctum::actingAs($this->s['sari']);
 
         $res = $this->getJson("/api/portal/tickets/{$this->s['ticket']->id}/mention-candidates")->assertOk();
 
-        $names = array_column($res->json('data'), 'name');
-        $this->assertSame(['Admin Viriya', 'Budi Santoso', 'Dian Pratama'], $names);
+        // Divisi tiket dulu (Budi), lalu yang lain urut nama. Dian (tim yang tidak memegang org) tidak ada.
+        $this->assertSame(
+            [['Budi Santoso', 'Divisi Database'], ['Admin Viriya', 'Admin'], ['Bambang CEO', 'CEO'], ['Rani Aplikasi', 'Divisi Aplikasi']],
+            array_map(fn ($r) => [$r['name'], $r['team']], $res->json('data'))
+        );
     }
 
     public function test_candidates_forbidden_for_customer_and_staff_without_access(): void
