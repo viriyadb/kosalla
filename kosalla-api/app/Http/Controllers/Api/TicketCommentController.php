@@ -132,6 +132,7 @@ class TicketCommentController extends Controller
             'user.organization:id,name',
             'attachments.uploader:id,name,email',
             'mentions.user:id,name',
+            'articles.product:id,name',
         ]);
 
         return [
@@ -162,6 +163,11 @@ class TicketCommentController extends Controller
                 ->map(fn ($m) => ['id' => (int) $m->user->id, 'name' => $m->user->name])
                 ->values()
                 ->all(),
+            // Kartu artikel KB (fitur 21): hanya di balasan publik staf.
+            'articles' => ($c->articles ?? collect())
+                ->map(fn ($a) => ['id' => (int) $a->id, 'title' => $a->title, 'slug' => $a->slug, 'product_name' => $a->product?->name])
+                ->values()
+                ->all(),
         ];
     }
 
@@ -184,6 +190,7 @@ class TicketCommentController extends Controller
                 'attachments' => fn ($qq) => $qq->orderBy('created_at', 'asc'),
                 'attachments.uploader:id,name,email',
                 'mentions.user:id,name',
+                'articles.product:id,name',
             ])
             ->orderByDesc('created_at');
 
@@ -224,6 +231,8 @@ class TicketCommentController extends Controller
             'mention_ids' => ['nullable', 'array', 'max:' . TicketMention::MAX_PER_NOTE],
             'mention_ids.*' => ['integer'],
             'sla_hold' => ['nullable', 'boolean'],
+            'kb_article_ids' => ['nullable', 'array', 'max:' . \App\Services\Kb\KbInsertService::MAX_PER_REPLY],
+            'kb_article_ids.*' => ['integer'],
         ]);
 
         // is_internal hanya internal staff
@@ -244,10 +253,14 @@ class TicketCommentController extends Controller
         // SLA dua arah (fitur 18): "masih kami kerjakan" hanya untuk balasan publik staf.
         $isStaffSender = $this->isInternalStaffById($user) || $this->isInternalStaffByName($role);
         $slaHold = $isStaffSender && !$isInternal && (bool) ($validated['sla_hold'] ?? false);
+
+        // Sisipkan artikel KB (fitur 21): hanya balasan publik staf, artikel sah untuk org tiket.
+        $kb = app(\App\Services\Kb\KbInsertService::class);
+        $articleIds = $isStaffSender && !$isInternal ? $kb->validIds($ticket, $validated['kb_article_ids'] ?? []) : [];
         $mentioned = collect();
 
         // ✅ create comment + attachments in transaction
-        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files, $mentionIds, $slaHold, &$mentioned) {
+        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files, $mentionIds, $slaHold, $kb, $articleIds, &$mentioned) {
             $comment = TicketComment::create([
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
@@ -279,10 +292,14 @@ class TicketCommentController extends Controller
                 $mentioned = app(MentionService::class)->record($ticket, $comment, $user, $mentionIds);
             }
 
+            if (!empty($articleIds)) {
+                $kb->attach($ticket, $comment, $articleIds);
+            }
+
             return $comment;
         });
 
-        $comment->load(['user:id,name,email', 'attachments.uploader:id,name,email', 'mentions.user:id,name']);
+        $comment->load(['user:id,name,email', 'attachments.uploader:id,name,email', 'mentions.user:id,name', 'articles.product:id,name']);
 
         // Lonceng (fitur 16): pihak seberang untuk balasan publik, yang disebut untuk catatan internal.
         app(\App\Services\Bell\BellService::class)->fromComment($ticket->fresh(), $comment, $user, $mentioned);

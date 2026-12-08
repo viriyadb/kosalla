@@ -114,6 +114,9 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
             Route::get('sla/overdue', [\App\Http\Controllers\Api\PortalSlaController::class, 'overdue']);
             Route::get('tickets/{ticket}/sla', [\App\Http\Controllers\Api\PortalSlaController::class, 'ticket']);
 
+            // Sisipkan artikel KB di balasan (fitur 21): kandidat untuk staf
+            Route::get('tickets/{ticket}/kb-candidates', [\App\Http\Controllers\Api\TicketArticleController::class, 'candidates']);
+
             // Lonceng notifikasi (fitur 16): hanya milik sendiri
             Route::get('inbox', [\App\Http\Controllers\Api\PortalInboxController::class, 'index']);
             Route::get('inbox/count', [\App\Http\Controllers\Api\PortalInboxController::class, 'count']);
@@ -320,6 +323,8 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
 
         Route::get('tickets/{ticket}/comments', [TicketCommentController::class, 'index']);
         Route::post('tickets/{ticket}/comments', [TicketCommentController::class, 'store']);
+        // Sisipkan artikel KB (fitur 21): baca artikel yang disisipkan di tiket ini
+        Route::get('tickets/{ticket}/articles/{article}', [\App\Http\Controllers\Api\TicketArticleController::class, 'show'])->whereNumber('article');
     });
 });
 

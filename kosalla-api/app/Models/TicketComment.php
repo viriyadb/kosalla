@@ -30,6 +30,13 @@ class TicketComment extends Model
         return $this->hasMany(TicketAttachment::class, 'ticket_comment_id');
     }
 
+    /** Artikel KB yang disisipkan di balasan ini (fitur 21 fase 2). */
+    public function articles(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(KbArticle::class, 'ticket_comment_articles', 'ticket_comment_id', 'kb_article_id')
+            ->orderBy('ticket_comment_articles.id');
+    }
+
     /** Rekan yang disebut di catatan ini (fitur 14 fase 2). */
     public function mentions(): HasMany
     {
