@@ -22,6 +22,10 @@ class TicketSummaryDataTest extends ApiTestCase
     {
         $customer = $this->userWithRole('custstaff', ['organization_id' => $org->id, 'name' => 'Hendra Gunawan']);
         $staff = $this->userWithRole('viriyastaff', ['name' => 'Andi Pratama']);
+        // Paket penugasan G2: staf melihat tiket org yang timnya di-attach.
+        $team = \App\Models\TeamGroup::factory()->create(['is_active' => true]);
+        $org->teamGroups()->attach($team->id);
+        $team->users()->attach($staff->id, ['role' => 'engineer-staff', 'is_active' => true]);
 
         $ticket = Ticket::factory()->create([
             'organization_id' => $org->id,

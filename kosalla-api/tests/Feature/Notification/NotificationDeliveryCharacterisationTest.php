@@ -73,6 +73,19 @@ class NotificationDeliveryCharacterisationTest extends ApiTestCase
         return compact('org', 'location', 'team', 'teamStaff', 'inactiveStaff', 'reporter', 'orgUser', 'pic', 'otherStaff', 'outsider', 'ticket');
     }
 
+    /**
+     * Staf pengirim balasan: anggota aktif tim yang di-attach ke org (paket
+     * penugasan G2: viriyastaff tanpa tim tidak melihat tiket). Sebagai anggota
+     * tim ia memang penerima tim, jadi tetap muncul sekali seperti sebelumnya.
+     */
+    private function staffSender(array $s): User
+    {
+        $sender = $this->actingAsRole('viriyastaff');
+        $s['team']->users()->attach($sender->id, ['role' => 'engineer-staff', 'is_active' => true]);
+
+        return $sender;
+    }
+
     /** Penerima persis: tiap user di $expected tepat sekali, total kiriman = jumlahnya. */
     private function assertDeliveredExactly(string $class, array $expected, array $notExpected): void
     {
@@ -149,7 +162,7 @@ class NotificationDeliveryCharacterisationTest extends ApiTestCase
     public function test_public_reply_from_staff_recipients(): void
     {
         $s = $this->scenario();
-        $sender = $this->actingAsRole('viriyastaff');
+        $sender = $this->staffSender($s);
 
         $this->postJson("/api/tickets/{$s['ticket']->id}/comments", ['body' => 'Sudah kami cek'])
             ->assertStatus(201);
@@ -167,7 +180,7 @@ class NotificationDeliveryCharacterisationTest extends ApiTestCase
         $s = $this->scenario();
         // PIC custstaff: tetap TIDAK boleh menerima catatan internal.
         $s['ticket']->update(['assigned_to' => $s['orgUser']->id]);
-        $sender = $this->actingAsRole('viriyastaff');
+        $sender = $this->staffSender($s);
 
         $this->postJson("/api/tickets/{$s['ticket']->id}/comments", [
             'body' => 'Cek firewall dulu',
@@ -184,7 +197,7 @@ class NotificationDeliveryCharacterisationTest extends ApiTestCase
     public function test_internal_note_recipients_include_staff_pic(): void
     {
         $s = $this->scenario();
-        $sender = $this->actingAsRole('viriyastaff');
+        $sender = $this->staffSender($s);
 
         $this->postJson("/api/tickets/{$s['ticket']->id}/comments", [
             'body' => 'Cek firewall dulu',
@@ -201,7 +214,8 @@ class NotificationDeliveryCharacterisationTest extends ApiTestCase
     public function test_close_recipients(): void
     {
         $s = $this->scenario();
-        $closer = $this->actingAsRole('viriyastaff');
+        // Paket penugasan G2: yang boleh menutup hanya PIC / Team Lead divisi / superadmin.
+        $closer = $this->actingAsRole('superadmin');
 
         $this->patchJson("/api/tickets/{$s['ticket']->id}/close")->assertOk();
 
@@ -236,8 +250,10 @@ class NotificationDeliveryCharacterisationTest extends ApiTestCase
 
         $this->assertDeliveredExactly(
             TicketTransferredNotification::class,
-            [$lead, $s['orgUser']],
-            [$inactive, $s['outsider'], $s['teamStaff'], $s['reporter'], $s['pic']],
+            // Paket penugasan G2: lempar divisi → PIC dipilih otomatis di divisi
+            // tujuan dan email hanya ke PIC baru itu (dulu: semua anggota tim tujuan).
+            [$lead],
+            [$s['orgUser'], $inactive, $s['outsider'], $s['teamStaff'], $s['reporter'], $s['pic']],
         );
     }
 
