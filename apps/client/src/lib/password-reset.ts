@@ -3,6 +3,7 @@ import { API_BASE } from "@/lib/auth";
 /** Lupa password (fitur 14 fase 2): panggilan ke dua rute publik Laravel. */
 
 const GENERIC_ERROR = "Permintaan gagal. Coba lagi sebentar lagi.";
+const INVALID_LINK = "Tautan ini sudah tidak berlaku. Minta tautan baru.";
 
 type ApiBody = { message?: string; errors?: Record<string, string[]> } | null;
 
@@ -50,6 +51,8 @@ export async function resetPassword(input: {
   const message = res.data?.message;
   if (res.status === 200 && message) return { status: "ok", message };
   if (res.status === 422 && res.data?.errors?.token) return { status: "invalid_link", message: res.data.errors.token[0] ?? message ?? "" };
+  // Email di tautan rusak (mis. terpotong saat disalin): perlakukan sebagai tautan tidak berlaku.
+  if (res.status === 422 && res.data?.errors?.email) return { status: "invalid_link", message: INVALID_LINK };
   if (res.status === 422 && res.data?.errors?.password) return { status: "weak_password", message: "Password belum memenuhi syarat." };
   if (res.status === 429 && message) return { status: "error", message };
   return { status: "error", message: GENERIC_ERROR };

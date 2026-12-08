@@ -33,6 +33,31 @@ describe("ResetPasswordForm", () => {
     expect(screen.queryByLabelText("Password baru")).toBeNull();
   });
 
+  it("treats a link whose email was cut short as invalid", () => {
+    params = new URLSearchParams("token=tok123&email=cust");
+    render(<ResetPasswordForm />);
+
+    expect(screen.getByText(/Tautan ini sudah tidak berlaku/)).toBeTruthy();
+    expect(screen.queryByLabelText("Password baru")).toBeNull();
+  });
+
+  it("shows and hides each password with the eye button", () => {
+    render(<ResetPasswordForm />);
+    const input = screen.getByLabelText("Password baru") as HTMLInputElement;
+    const repeat = screen.getByLabelText("Ulangi password") as HTMLInputElement;
+    expect([input.type, repeat.type]).toEqual(["password", "password"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Tampilkan password baru" }));
+    expect(input.type).toBe("text");
+    expect(repeat.type).toBe("password");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sembunyikan password baru" }));
+    expect(input.type).toBe("password");
+
+    fireEvent.click(screen.getByRole("button", { name: "Tampilkan ulangi password" }));
+    expect(repeat.type).toBe("text");
+  });
+
   it("keeps the save button disabled until every rule passes", () => {
     render(<ResetPasswordForm />);
 
