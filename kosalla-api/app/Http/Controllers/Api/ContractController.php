@@ -17,17 +17,43 @@ class ContractController extends Controller
         ]);
     }
 
+    /** Pesan form kontrak yang mudah dimengerti Admin (bukan error database). */
+    private const MESSAGES = [
+        'organization_id.required' => 'Organisasi wajib dipilih.',
+        'organization_id.exists' => 'Organisasi tidak ditemukan.',
+        'contract_number.required' => 'Nomor kontrak wajib diisi.',
+        'contract_number.max' => 'Nomor kontrak maksimal 120 karakter.',
+        'contract_number.unique' => 'Nomor kontrak :input sudah dipakai di organisasi ini. Pakai nomor lain.',
+        'start_date.required' => 'Tanggal mulai wajib diisi.',
+        'start_date.date' => 'Tanggal mulai tidak valid.',
+        'end_date.required' => 'Tanggal akhir wajib diisi.',
+        'end_date.date' => 'Tanggal akhir tidak valid.',
+        'end_date.after_or_equal' => 'Tanggal akhir tidak boleh sebelum tanggal mulai.',
+        'status.in' => 'Status kontrak tidak dikenal.',
+        'reminder_days_before_end.integer' => 'Hari pengingat harus berupa angka.',
+        'reminder_days_before_end.min' => 'Hari pengingat tidak boleh negatif.',
+        'reminder_days_before_end.max' => 'Hari pengingat maksimal 3650 hari.',
+    ];
+
+    /** Nomor kontrak unik per organisasi (sesuai indeks unik di database). */
+    private function uniqueNumber(int|string|null $orgId, ?Contract $ignore = null)
+    {
+        $rule = \Illuminate\Validation\Rule::unique('contracts', 'contract_number')->where('organization_id', $orgId);
+
+        return $ignore ? $rule->ignore($ignore->id) : $rule;
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([
             'organization_id' => ['required', 'exists:organizations,id'],
-            'contract_number' => ['required', 'string', 'max:120'],
+            'contract_number' => ['required', 'string', 'max:120', $this->uniqueNumber($request->input('organization_id'))],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'status' => ['nullable', 'in:active,expired,terminated'],
             'reminder_days_before_end' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'notes' => ['nullable', 'string'],
-        ]);
+        ], self::MESSAGES);
 
         // default
         $data['status'] = $data['status'] ?? 'active';
@@ -51,13 +77,13 @@ class ContractController extends Controller
     {
         $data = $request->validate([
             'organization_id' => ['sometimes', 'exists:organizations,id'],
-            'contract_number' => ['sometimes', 'string', 'max:120'],
+            'contract_number' => ['sometimes', 'string', 'max:120', $this->uniqueNumber($request->input('organization_id', $contract->organization_id), $contract)],
             'start_date' => ['sometimes', 'date'],
             'end_date' => ['sometimes', 'date'],
             'status' => ['sometimes', 'in:active,expired,terminated'],
             'reminder_days_before_end' => ['sometimes', 'integer', 'min:0', 'max:3650'],
             'notes' => ['sometimes', 'nullable', 'string'],
-        ]);
+        ], self::MESSAGES);
 
         $contract->update($data);
 
