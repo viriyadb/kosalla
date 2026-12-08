@@ -9,6 +9,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
@@ -63,8 +64,26 @@ final class FriendlyApiErrors
         'Method Not Allowed',
     ];
 
+    /** Atribut request tempat kode error disimpan antara report dan render. */
+    private const REF_ATTR = 'friendly_error_ref';
+    private const REF_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
     public static function register(Exceptions $exceptions): void
     {
+        // Satu entri log per error, diawali ringkasan: kode, lokasi di kode kita,
+        // halaman, dan user. Jejak lengkap tetap ada di konteks 'exception'.
+        $exceptions->report(function (Throwable $e) {
+            $ref = self::newRef();
+            if (!app()->runningInConsole() || app()->runningUnitTests()) {
+                request()->attributes->set(self::REF_ATTR, $ref);
+            }
+            $context = self::logContext($e, $ref);
+            $message = sprintf('[%s] %s di %s — %s — %s', $ref, class_basename($e), $context['lokasi'], $context['halaman'], $e->getMessage());
+            Log::error($message, $context);
+
+            return false; // sudah dicatat; jangan dicatat dua kali oleh logger bawaan
+        });
+
         $exceptions->render(function (Throwable $e, Request $request) {
             if (!$request->expectsJson() && !$request->is('api/*')) {
                 return null;
@@ -97,11 +116,79 @@ final class FriendlyApiErrors
             $status = $e->getStatusCode();
             $message = self::httpMessage($e, $status);
 
+            if ($message === self::SERVER) {
+                return self::serverError($status);
+            }
+
             return $message === null ? null : response()->json(['message' => $message], $status, $e->getHeaders());
         }
 
         // Error tak terduga: detail hanya untuk pengembang (APP_DEBUG=true).
-        return config('app.debug') ? null : response()->json(['message' => self::SERVER], 500);
+        return config('app.debug') ? null : self::serverError(500);
+    }
+
+    /** Pesan server + kode error yang sama dengan di log, supaya laporan pengguna mudah dicari. */
+    private static function serverError(int $status): JsonResponse
+    {
+        $ref = request()->attributes->get(self::REF_ATTR);
+        if (!$ref) {
+            return response()->json(['message' => self::SERVER], $status);
+        }
+
+        return response()->json(['message' => self::SERVER . " (kode: {$ref})", 'ref' => $ref], $status);
+    }
+
+    private static function newRef(): string
+    {
+        $ref = '';
+        for ($i = 0; $i < 6; $i++) {
+            $ref .= self::REF_CHARS[random_int(0, strlen(self::REF_CHARS) - 1)];
+        }
+
+        return $ref;
+    }
+
+    /**
+     * Konteks log: lokasi = baris pertama di kode kita (bukan vendor), halaman,
+     * user, dan nama isian saja (nilainya tidak dicatat: bisa berisi password/isi tiket).
+     */
+    private static function logContext(Throwable $e, string $ref): array
+    {
+        $context = ['ref' => $ref, 'lokasi' => self::location($e)];
+
+        if (app()->runningInConsole() && !app()->runningUnitTests()) {
+            $context['halaman'] = 'artisan ' . implode(' ', array_slice($_SERVER['argv'] ?? [], 1));
+            $context['user'] = '-';
+            $context['isian'] = [];
+        } else {
+            $request = request();
+            $user = $request->user();
+            $context['halaman'] = $request->method() . ' /' . ltrim($request->path(), '/');
+            $context['user'] = $user ? "#{$user->id} {$user->email}" : 'tamu';
+            $context['isian'] = array_keys($request->except(['_token']));
+        }
+
+        $context['exception'] = $e;
+
+        return $context;
+    }
+
+    /** "app/Http/Controllers/Api/ContractController.php:36" — baris pertama di luar vendor. */
+    private static function location(Throwable $e): string
+    {
+        $base = str_replace('\\', '/', base_path()) . '/';
+        $frames = array_merge([['file' => $e->getFile(), 'line' => $e->getLine()]], $e->getTrace());
+
+        foreach ($frames as $f) {
+            $file = str_replace('\\', '/', $f['file'] ?? '');
+            if ($file !== '' && str_starts_with($file, $base) && !str_starts_with($file, $base . 'vendor/')) {
+                return substr($file, strlen($base)) . ':' . ($f['line'] ?? '?');
+            }
+        }
+
+        $file = str_replace('\\', '/', $e->getFile());
+
+        return (str_starts_with($file, $base) ? substr($file, strlen($base)) : $file) . ':' . $e->getLine();
     }
 
     private static function httpMessage(HttpExceptionInterface $e, int $status): ?string
