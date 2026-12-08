@@ -14,11 +14,22 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/lib/auth", () => ({ logout: vi.fn() }));
 vi.mock("@/components/ViriyaLogo", () => ({ ViriyaLogo: () => null }));
+vi.mock("@/components/portal/NotificationBell", () => ({ default: () => <button type="button">Notifikasi</button> }));
 vi.mock("@/hooks/useClientSession", () => ({
   useClientSession: () => ({ perms: { canCreate: false, canReview: false, canPublish: false }, user: session.user }),
 }));
 
 afterEach(() => cleanup());
+
+it("shows the notification bell in the topbar", () => {
+  session.user = {};
+  render(
+    <PortalShell userName="U" userEmail="u@x" isStaff={false}>
+      <div />
+    </PortalShell>
+  );
+  expect(screen.getByRole("button", { name: "Notifikasi" })).toBeTruthy();
+});
 
 function menu(isStaff: boolean, user: Record<string, unknown>) {
   session.user = user;

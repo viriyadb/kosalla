@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { logout } from "@/lib/auth";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 import { useClientSession } from "@/hooks/useClientSession";
+import NotificationBell from "@/components/portal/NotificationBell";
 
 const COLLAPSE_KEY = "kosalla_portal_sidebar_collapsed";
 
@@ -375,6 +376,9 @@ export function PortalShell({
               {title}
             </h1>
           </div>
+
+          {/* Lonceng notifikasi (fitur 16) */}
+          <NotificationBell />
 
           {showCreateTicket && (
             <button
