@@ -65,6 +65,8 @@ class PicPicker
             ->where('team_group_user.is_active', true)
             ->where('team_groups.is_active', true)
             ->whereIn('users.master_role_id', [1, 2])
+            // CEO (fitur 15) membaca dan membalas, tidak dipilih jadi PIC.
+            ->where('users.is_ceo', false)
             ->orderBy('team_group_user.team_group_id')
             ->get(['users.id', 'users.name', 'team_group_user.role'])
             ->unique('id')

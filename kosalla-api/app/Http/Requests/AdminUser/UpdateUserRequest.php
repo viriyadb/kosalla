@@ -40,6 +40,7 @@ class UpdateUserRequest extends FormRequest
             'organization_id' => ['sometimes', 'integer', 'exists:organizations,id'],
             'location_id' => ['nullable', 'integer', 'exists:locations,id'],
             'master_role_id' => ['sometimes', 'integer', 'exists:master_roles,id'],
+            'is_ceo' => ['sometimes', 'boolean'],
         ];
     }
 

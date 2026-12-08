@@ -155,6 +155,8 @@ class AuthController extends Controller
             'is_team_lead' => !empty(app(\App\Services\Assignment\TeamLeadScope::class)->ledTeamIds($user)),
             // Routing via PM (fitur 12): menu Distribusi Tiket
             'is_pm' => \App\Models\Project::where('pm_user_id', $user->id)->where('is_active', true)->exists(),
+            // Role CEO (fitur 15)
+            'is_ceo' => $user->isCeo(),
 
             // optional (kalau nanti pakai spatie lagi)
             'roles' => $user->getRoleNames(),

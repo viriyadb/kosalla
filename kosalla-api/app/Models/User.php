@@ -23,6 +23,9 @@ class User extends Authenticatable
         'location_id',
         'master_role_id',
 
+        // Role CEO (fitur 15 fase 2): hanya berlaku untuk viriyastaff
+        'is_ceo',
+
         // ✅ User Article access flags
         'can_create',
         'can_review',
@@ -44,7 +47,14 @@ class User extends Authenticatable
         'can_create' => 'boolean',
         'can_review' => 'boolean',
         'can_publish' => 'boolean',
+        'is_ceo' => 'boolean',
     ];
+
+    /** CEO (fitur 15): viriyastaff yang melihat dan membalas semua tiket. */
+    public function isCeo(): bool
+    {
+        return (int) $this->master_role_id === 2 && (bool) $this->is_ceo;
+    }
 
     public function masterRole()
     {

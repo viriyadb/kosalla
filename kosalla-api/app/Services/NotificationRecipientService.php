@@ -46,10 +46,10 @@ class NotificationRecipientService
      */
     public function getRecipientsForTicket(Ticket $ticket, bool $includeOrganizationUsers = true): Collection
     {
-        $team = $this->getTeamRecipientsForTicket($ticket);
+        $team = $this->getTeamRecipientsForTicket($ticket)->merge($this->ceos());
 
         if (!$includeOrganizationUsers) {
-            return $team->values();
+            return $team->unique('id')->values();
         }
 
         // Broadcast org: semua user satu organisasi + internal handler/vendor tim.
@@ -94,11 +94,22 @@ class NotificationRecipientService
         }
 
         return $staff
+            ->merge($this->ceos())
             ->merge($this->getOrganizationUsers($ticket))
             ->push($creator)
             ->filter(fn ($u) => $u && !empty($u->email))
             ->unique('id')
             ->values();
+    }
+
+    /**
+     * CEO (fitur 15): menerima email tiket semua organisasi seperti engineer.
+     *
+     * @return Collection<int, User>
+     */
+    public function ceos(): Collection
+    {
+        return User::where('master_role_id', 2)->where('is_ceo', true)->get();
     }
 
     /**

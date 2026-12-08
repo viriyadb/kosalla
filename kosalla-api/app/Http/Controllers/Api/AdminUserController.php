@@ -49,6 +49,7 @@ class AdminUserController extends Controller
             'organization_id' => $data['organization_id'],
             'location_id' => $data['location_id'] ?? null,
             'master_role_id' => $data['master_role_id'],
+            'is_ceo' => (int) $data['master_role_id'] === 2 && (bool) ($data['is_ceo'] ?? false),
         ]);
 
         return response()->json(
@@ -73,6 +74,9 @@ class AdminUserController extends Controller
             'location_id' => array_key_exists('location_id', $data) ? $data['location_id'] : $user->location_id,
             'master_role_id' => $data['master_role_id'] ?? $user->master_role_id,
         ];
+        // Role CEO (fitur 15): hanya untuk viriyastaff; ganti role lain → lepas.
+        $payload['is_ceo'] = (int) $payload['master_role_id'] === 2
+            && (bool) ($data['is_ceo'] ?? $user->is_ceo);
 
         if (!empty($data['password'])) {
             $payload['password'] = Hash::make($data['password']);

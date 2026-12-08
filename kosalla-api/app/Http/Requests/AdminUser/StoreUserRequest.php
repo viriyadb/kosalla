@@ -31,6 +31,7 @@ class StoreUserRequest extends FormRequest
             'organization_id' => ['required', 'integer', 'exists:organizations,id'],
             'location_id' => ['nullable', 'integer', 'exists:locations,id'],
             'master_role_id' => ['required', 'integer', 'exists:master_roles,id'],
+            'is_ceo' => ['sometimes', 'boolean'],
         ];
     }
 

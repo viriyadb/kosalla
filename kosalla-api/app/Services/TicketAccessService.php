@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
  * - viriyastaff (2): hanya tiket organisasi yang timnya (keanggotaan aktif)
  *   di-attach; tanpa tim aktif → tidak ada tiket. Pengecualian per tiket:
  *   PM proyek tiket (fitur 12) dan rekan yang disebut di tiket (fitur 14).
+ *   CEO (users.is_ceo, fitur 15): semua tiket.
  * - selain itu (custstaff): hanya tiket organisasinya sendiri.
  */
 class TicketAccessService
@@ -26,7 +27,8 @@ class TicketAccessService
      */
     public function staffOrgIds(User $user): ?array
     {
-        if ((int) $user->master_role_id !== 2) {
+        if ((int) $user->master_role_id !== 2 || $user->isCeo()) {
+            // CEO (fitur 15): semua organisasi, tidak dibatasi tim.
             return null;
         }
 
