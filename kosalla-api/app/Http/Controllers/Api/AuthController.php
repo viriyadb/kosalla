@@ -163,6 +163,8 @@ class AuthController extends Controller
             'is_pm' => \App\Models\Project::where('pm_user_id', $user->id)->where('is_active', true)->exists(),
             // Role CEO (fitur 15)
             'is_ceo' => $user->isCeo(),
+            // SLA dua arah (fitur 18): menu Penilaian SLA
+            'can_see_sla' => app(\App\Services\Sla\SlaReportService::class)->canSee($user),
 
             // optional (kalau nanti pakai spatie lagi)
             'roles' => $user->getRoleNames(),

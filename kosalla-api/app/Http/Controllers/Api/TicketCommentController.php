@@ -139,6 +139,7 @@ class TicketCommentController extends Controller
             'ticket_id' => $c->ticket_id,
             'user_id' => $c->user_id,
             'is_internal' => (bool) $c->is_internal,
+            'sla_hold' => (bool) $c->sla_hold,
             'body' => $c->body,
             'created_at' => $c->created_at?->toISOString(),
             'user' => $c->user ? [
@@ -222,6 +223,7 @@ class TicketCommentController extends Controller
             'files.*' => ['file', 'max:' . self::MAX_FILE_SIZE_KB],
             'mention_ids' => ['nullable', 'array', 'max:' . TicketMention::MAX_PER_NOTE],
             'mention_ids.*' => ['integer'],
+            'sla_hold' => ['nullable', 'boolean'],
         ]);
 
         // is_internal hanya internal staff
@@ -238,15 +240,20 @@ class TicketCommentController extends Controller
 
         // Mention rekan (fitur 14): hanya catatan internal dari staf.
         $mentionIds = $isInternal ? ($validated['mention_ids'] ?? []) : [];
+
+        // SLA dua arah (fitur 18): "masih kami kerjakan" hanya untuk balasan publik staf.
+        $isStaffSender = $this->isInternalStaffById($user) || $this->isInternalStaffByName($role);
+        $slaHold = $isStaffSender && !$isInternal && (bool) ($validated['sla_hold'] ?? false);
         $mentioned = collect();
 
         // ✅ create comment + attachments in transaction
-        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files, $mentionIds, &$mentioned) {
+        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files, $mentionIds, $slaHold, &$mentioned) {
             $comment = TicketComment::create([
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
                 'is_internal' => $isInternal,
                 'body' => $cleanBody,
+                'sla_hold' => $slaHold,
             ]);
 
             // chat attachments (files[])

@@ -107,6 +107,13 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
             // Paket penugasan: Tiket Saya (fitur 13, staf Viriya)
             Route::get('my-tickets', [\App\Http\Controllers\Api\PortalMyTicketsController::class, 'index']);
 
+            // SLA dua arah (fitur 18): otorisasi di controller (superadmin + CEO)
+            Route::get('sla/settings', [\App\Http\Controllers\Api\PortalSlaController::class, 'settings']);
+            Route::put('sla/settings', [\App\Http\Controllers\Api\PortalSlaController::class, 'updateSettings']);
+            Route::get('sla/assessment', [\App\Http\Controllers\Api\PortalSlaController::class, 'assessment']);
+            Route::get('sla/overdue', [\App\Http\Controllers\Api\PortalSlaController::class, 'overdue']);
+            Route::get('tickets/{ticket}/sla', [\App\Http\Controllers\Api\PortalSlaController::class, 'ticket']);
+
             // Lonceng notifikasi (fitur 16): hanya milik sendiri
             Route::get('inbox', [\App\Http\Controllers\Api\PortalInboxController::class, 'index']);
             Route::get('inbox/count', [\App\Http\Controllers\Api\PortalInboxController::class, 'count']);
