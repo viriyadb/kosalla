@@ -26,9 +26,19 @@ Dari `C:\dev\kosalla_source_windows_20260609_103111\kosalla_app\.worktrees\uji-g
 
 API (`cd kosalla-api`), tiga terminal:
 
+API di http://localhost:8000, dijalankan dari `kosalla-api/public`. Opsinya: OPcache aktif (±10x lebih cepat), batas upload 12 MB (bawaan PHP 2 MB), dan CA bundle supaya captcha bisa dicek ke Cloudflare. `php.ini` tidak perlu diubah.
+
 ```bash
-# http://localhost:8000 — dari folder kosalla-api/public, OPcache aktif (±10x lebih cepat) + CA bundle untuk captcha:
-#   php -d zend_extension=opcache -d opcache.enable=1 -d opcache.enable_cli=1 -d opcache.revalidate_freq=2 #       -d curl.cainfo="C:/Program Files/Git/usr/ssl/certs/ca-bundle.crt" -d openssl.cafile="C:/Program Files/Git/usr/ssl/certs/ca-bundle.crt" #       -S 127.0.0.1:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+cd kosalla-api/public
+php -d zend_extension=opcache -d opcache.enable=1 -d opcache.enable_cli=1 -d opcache.revalidate_freq=2 \
+    -d upload_max_filesize=12M -d post_max_size=64M \
+    -d curl.cainfo="C:/Program Files/Git/usr/ssl/certs/ca-bundle.crt" -d openssl.cafile="C:/Program Files/Git/usr/ssl/certs/ca-bundle.crt" \
+    -S 127.0.0.1:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+```
+
+Terminal lain (dari `kosalla-api`):
+
+```bash
 php artisan queue:work         # WAJIB: email lewat antrean database
 php artisan schedule:work      # sweep PIC menunggu, pembersihan lampiran & lonceng, email kontrak Senin
 ```
