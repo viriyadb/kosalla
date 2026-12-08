@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ticketFacts, formatDuration, formatAgo, formatSize, type CommentFactInput, type TicketFactInput } from "./ticket-facts";
+import { ticketFacts, formatDuration, formatAgo, formatSize, shortDateTime, type CommentFactInput, type TicketFactInput } from "./ticket-facts";
 
 const fmt = (iso: string) => `F(${iso})`;
 const now = new Date("2026-12-01T10:40:00Z");
@@ -36,11 +36,11 @@ const cell = (facts: ReturnType<typeof ticketFacts>, label: string) => facts.fin
 describe("lib/ticket-facts ticketFacts", () => {
   it("open ticket seen by staff: all eight cells", () => {
     expect(ticketFacts(openTicket, conversation, true, now, fmt)).toEqual([
-      { label: "Status", value: "Open", detail: "· terbuka 10 hari 1 jam" },
+      { label: "Terbuka", value: "10 hari 1 jam" },
       { label: "Menunggu", value: "Balasan Viriya", detail: "· sejak F(2026-11-28T16:40:00Z)" },
       { label: "Respons pertama", value: "48 menit", detail: "setelah dibuat" },
       { label: "Dibuat", value: "F(2026-11-21T09:14:00Z)", detail: "· Hendra Gunawan" },
-      { label: "Ditutup", value: "–" },
+      { label: "Ditutup", value: "belum", empty: true },
       { label: "Percakapan", value: "3 pesan", detail: "· 1 catatan internal" },
       { label: "Lampiran", value: "2 file", detail: "· 9,0 MB" },
       { label: "Pesan terakhir", value: "Andi Pratama (catatan internal)", detail: "· 1 jam lalu" },
@@ -58,8 +58,8 @@ describe("lib/ticket-facts ticketFacts", () => {
 
   it("staff does not count attachments of internal notes either", () => {
     const facts = ticketFacts({ ...openTicket, attachments: [] }, [reply("2026-12-01T08:55:00Z", staff, true, [5_000_000])], true, now, fmt);
-    expect(cell(facts, "Lampiran")).toEqual({ label: "Lampiran", value: "Tidak ada" });
-    expect(cell(facts, "Percakapan")).toEqual({ label: "Percakapan", value: "0 pesan", detail: "· 1 catatan internal" });
+    expect(cell(facts, "Lampiran")).toEqual({ label: "Lampiran", value: "tidak ada", empty: true });
+    expect(cell(facts, "Percakapan")).toEqual({ label: "Percakapan", value: "belum ada pesan", detail: "· 1 catatan internal", empty: true });
   });
 
   it("waiting on the customer after a public Viriya reply", () => {
@@ -81,17 +81,17 @@ describe("lib/ticket-facts ticketFacts", () => {
     const comments = [reply("2026-11-28T16:40:00Z", customer), reply("2026-12-01T09:00:00Z", staff, true)];
     const facts = ticketFacts(openTicket, comments, true, now, fmt);
     expect(cell(facts, "Menunggu")?.value).toBe("Balasan Viriya");
-    expect(cell(facts, "Respons pertama")).toEqual({ label: "Respons pertama", value: "Belum ada" });
+    expect(cell(facts, "Respons pertama")).toEqual({ label: "Respons pertama", value: "belum ada", empty: true });
   });
 
   it("no replies yet: waiting on Viriya since creation", () => {
     const facts = ticketFacts({ ...openTicket, attachments: null }, [], false, now, fmt);
 
     expect(cell(facts, "Menunggu")).toEqual({ label: "Menunggu", value: "Balasan Viriya", detail: "· sejak F(2026-11-21T09:14:00Z)" });
-    expect(cell(facts, "Respons pertama")).toEqual({ label: "Respons pertama", value: "Belum ada" });
-    expect(cell(facts, "Percakapan")).toEqual({ label: "Percakapan", value: "0 pesan" });
-    expect(cell(facts, "Lampiran")).toEqual({ label: "Lampiran", value: "Tidak ada" });
-    expect(cell(facts, "Pesan terakhir")).toEqual({ label: "Pesan terakhir", value: "–" });
+    expect(cell(facts, "Respons pertama")).toEqual({ label: "Respons pertama", value: "belum ada", empty: true });
+    expect(cell(facts, "Percakapan")).toEqual({ label: "Percakapan", value: "belum ada pesan", empty: true });
+    expect(cell(facts, "Lampiran")).toEqual({ label: "Lampiran", value: "tidak ada", empty: true });
+    expect(cell(facts, "Pesan terakhir")).toEqual({ label: "Pesan terakhir", value: "belum ada", empty: true });
   });
 
   it("closed ticket: handling time, closer, nothing waiting", () => {
@@ -103,17 +103,17 @@ describe("lib/ticket-facts ticketFacts", () => {
       fmt,
     );
 
-    expect(cell(facts, "Status")).toEqual({ label: "Status", value: "Closed", detail: "· ditangani 2 hari 7 jam" });
-    expect(cell(facts, "Menunggu")).toEqual({ label: "Menunggu", value: "–" });
+    expect(facts[0]).toEqual({ label: "Ditangani", value: "2 hari 7 jam" });
+    expect(cell(facts, "Menunggu")).toEqual({ label: "Menunggu", value: "tidak ada", empty: true });
     expect(cell(facts, "Ditutup")).toEqual({ label: "Ditutup", value: "F(2026-11-20T16:02:00Z)", detail: "· Sari Wulandari" });
   });
 
   it("legacy 'close' status without closed_at is closed, without a length", () => {
     const facts = ticketFacts({ status: "close", created_at: "2026-01-01T00:00:00Z", closed_by_name: "Andi Pratama" }, [], true, now, fmt);
 
-    expect(cell(facts, "Status")).toEqual({ label: "Status", value: "Closed" });
-    expect(cell(facts, "Ditutup")).toEqual({ label: "Ditutup", value: "–", detail: "· Andi Pratama" });
-    expect(cell(facts, "Menunggu")).toEqual({ label: "Menunggu", value: "–" });
+    expect(facts[0]).toEqual({ label: "Ditangani", value: "tidak tercatat", empty: true });
+    expect(cell(facts, "Ditutup")).toEqual({ label: "Ditutup", value: "tidak tercatat", detail: "· Andi Pratama", empty: true });
+    expect(cell(facts, "Menunggu")).toEqual({ label: "Menunggu", value: "tidak ada", empty: true });
   });
 
   it("closed ticket with unknown closer has no detail", () => {
@@ -125,18 +125,18 @@ describe("lib/ticket-facts ticketFacts", () => {
       fmt,
     );
     expect(cell(facts, "Ditutup")).toEqual({ label: "Ditutup", value: "F(2026-11-09T09:00:00Z)" });
-    expect(cell(facts, "Status")).toEqual({ label: "Status", value: "Closed", detail: "· ditangani 30 menit" });
+    expect(facts[0]).toEqual({ label: "Ditangani", value: "30 menit" });
   });
 
   it("reopened ticket is open again", () => {
     const facts = ticketFacts({ ...openTicket, closed_at: null, closed_by_name: null }, [], true, now, fmt);
-    expect(cell(facts, "Status")?.value).toBe("Open");
-    expect(cell(facts, "Ditutup")).toEqual({ label: "Ditutup", value: "–" });
+    expect(facts[0]).toEqual({ label: "Terbuka", value: "10 hari 1 jam" });
+    expect(cell(facts, "Ditutup")).toEqual({ label: "Ditutup", value: "belum", empty: true });
   });
 
-  it("other statuses keep their own text but count as open", () => {
+  it("other statuses count as open (the status itself is in the badge next to the title)", () => {
     const facts = ticketFacts({ ...openTicket, status: "in_progress" }, [], true, now, fmt);
-    expect(cell(facts, "Status")).toEqual({ label: "Status", value: "in_progress", detail: "· terbuka 10 hari 1 jam" });
+    expect(facts[0]).toEqual({ label: "Terbuka", value: "10 hari 1 jam" });
   });
 
   it("labels the origin of the last message for staff and customers", () => {
@@ -191,5 +191,22 @@ describe("lib/ticket-facts formatAgo", () => {
     expect(formatAgo(new Date(now.getTime() - 2 * HOUR).toISOString(), now, fmt)).toBe("2 jam lalu");
     const old = new Date(now.getTime() - 25 * HOUR).toISOString();
     expect(formatAgo(old, now, fmt)).toBe(`F(${old})`);
+  });
+});
+
+describe("lib/ticket-facts shortDateTime", () => {
+  const ref = new Date(2026, 11, 8, 15, 0);
+
+  it("drops the year inside the current year", () => {
+    expect(shortDateTime(new Date(2026, 11, 8, 13, 32).toISOString(), ref)).toBe("8 Des, 13.32");
+    expect(shortDateTime(new Date(2026, 0, 5, 9, 5).toISOString(), ref)).toBe("5 Jan, 09.05");
+  });
+
+  it("keeps the year for other years", () => {
+    expect(shortDateTime(new Date(2025, 10, 21, 8, 30).toISOString(), ref)).toBe("21 Nov 2025, 08.30");
+  });
+
+  it("returns a dash for an empty value", () => {
+    expect(shortDateTime("", ref)).toBe("–");
   });
 });

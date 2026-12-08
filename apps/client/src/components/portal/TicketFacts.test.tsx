@@ -45,6 +45,14 @@ describe("TicketFacts", () => {
     expect(dl?.className).toContain("md:grid-cols-4");
   });
 
+  it("writes empty values in a muted, normal weight", () => {
+    render(<TicketFacts facts={[{ label: "Respons pertama", value: "belum ada", empty: true }, { label: "Lampiran", value: "1 file" }]} />);
+
+    expect(screen.getByText("belum ada").className).toContain("text-slate-400");
+    expect(screen.getByText("belum ada").className).toContain("font-normal");
+    expect(screen.getByText("1 file").className).toContain("font-semibold");
+  });
+
   it("renders nothing when there are no facts", () => {
     const { container } = render(<TicketFacts facts={[]} />);
     expect(container.innerHTML).toBe("");
