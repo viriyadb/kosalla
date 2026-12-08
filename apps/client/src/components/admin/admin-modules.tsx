@@ -13,6 +13,7 @@ import {
   IdCard,
   GitBranch,
   FolderKanban,
+  Timer,
   type LucideIcon,
 } from "lucide-react";
 
@@ -50,6 +51,7 @@ export const internalModules: AdminModule[] = [
   { title: "Team Members", description: "Kelola anggota & role tim", href: "/admin/team-members", icon: IdCard },
   { title: "Organization Teams", description: "Atur tim per organisasi", href: "/admin/organization-teams", icon: Building2 },
   { title: "Projects", description: "Proyek customer, PM, dan divisi yang terlibat", href: "/admin/projects", icon: FolderKanban },
+  { title: "Penilaian SLA", description: "SLA Viriya dan customer per organisasi, serta target SLA", href: "/admin/sla", icon: Timer },
 ];
 
 export type NavItem = { label: string; href: string; icon: LucideIcon };
@@ -90,6 +92,7 @@ export const adminTitles: Record<string, string> = {
   "/admin/team-members": "Team Members",
   "/admin/organization-teams": "Organization Teams",
   "/admin/projects": "Projects",
+  "/admin/sla": "Penilaian SLA",
 };
 
 /** Cari judul terbaik berdasarkan prefix terpanjang yang cocok */
