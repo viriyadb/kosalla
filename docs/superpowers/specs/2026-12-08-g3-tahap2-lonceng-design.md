@@ -13,6 +13,7 @@ Status: mockup G3 ACC (ACC 25 Nov membalik "inbox in-app belum butuh"). Inline d
 | Disebut di catatan internal (fitur 14) | yang disebut | Anda disebut oleh {nama} |
 | PIC dipilih otomatis / dari Distribusi PM / setelah lempar divisi | PIC baru | Tiket ditugaskan ke Anda |
 | Ganti PIC / alihkan tiket | PIC baru · PIC lama | PIC diganti ke Anda · Tiket dialihkan dari Anda |
+| Dilempar ke divisi lain (ditambahkan 2026-12-08 saat uji) | PIC lama (PIC baru lewat "Tiket ditugaskan ke Anda") | Tiket dialihkan dari Anda · dilempar ke {divisi} oleh {nama} · alasan |
 | Tiket masuk antrean PM (fitur 12) | PM | Tiket baru menunggu distribusi |
 | Tiket menunggu PIC (tak ada yang tersedia) | Team Lead aktif divisi | Tiket menunggu PIC |
 | Customer membalas (publik) | PIC tiket (tanpa PIC → Team Lead divisi) | Customer membalas |
