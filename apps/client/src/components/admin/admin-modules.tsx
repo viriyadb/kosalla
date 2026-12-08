@@ -14,6 +14,7 @@ import {
   GitBranch,
   FolderKanban,
   Timer,
+  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 
@@ -66,6 +67,7 @@ export const adminNav: NavSection[] = [
     items: [
       { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
       { label: "Penilaian SLA", href: "/admin/sla", icon: Timer },
+      { label: "Log Error", href: "/admin/error-logs", icon: ScrollText },
     ],
   },
   {
@@ -93,6 +95,7 @@ export const adminTitles: Record<string, string> = {
   "/admin/user-articles": "User Articles",
   "/admin/engineers": "Engineers",
   "/admin/team-groups": "Team Groups",
+  "/admin/error-logs": "Log Error",
   "/admin/team-members": "Team Members",
   "/admin/organization-teams": "Organization Teams",
   "/admin/projects": "Projects",
