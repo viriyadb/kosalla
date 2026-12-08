@@ -120,6 +120,18 @@ describe("AvailabilityBoard", () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 
+  it("keeps the save button outside the scrolling list so it stays visible with many tickets", async () => {
+    render(<AvailabilityBoard teams={[team]} onChanged={() => {}} />);
+
+    fireEvent.click(within(rowOf("Dimas Akbar")).getByRole("button", { name: "Alihkan tiket aktif" }));
+    await screen.findByLabelText(/TCK-11/);
+
+    const scroll = screen.getByTestId("reassign-scroll");
+    expect(scroll.className).toContain("overflow-y-auto");
+    expect(scroll.contains(screen.getByLabelText(/TCK-11/))).toBe(true);
+    expect(scroll.contains(screen.getByRole("button", { name: "Simpan pengalihan" }))).toBe(false);
+  });
+
   it("explains when there is no division to manage", () => {
     render(<AvailabilityBoard teams={[]} onChanged={vi.fn()} />);
     expect(screen.getByText("Anda bukan Team Lead divisi mana pun.")).toBeTruthy();
