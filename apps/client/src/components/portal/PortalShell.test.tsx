@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
-import { PortalShell } from "./PortalShell";
+import { PortalShell, getPageInfo } from "./PortalShell";
 
 const session = vi.hoisted(() => ({ user: {} as Record<string, unknown> }));
 
@@ -90,5 +90,11 @@ describe("PortalShell menu Penilaian SLA", () => {
       expect(screen.queryAllByRole("link", { name: /Penilaian SLA/ }).length > 0).toBe(expected);
       cleanup();
     }
+  });
+});
+
+describe("PortalShell judul halaman", () => {
+  it("names the Penilaian SLA page", () => {
+    expect(getPageInfo("/portal/sla")).toEqual({ breadcrumb: "Portal", title: "Penilaian SLA" });
   });
 });

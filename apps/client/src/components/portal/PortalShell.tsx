@@ -93,7 +93,7 @@ function initials(name: string): string {
   );
 }
 
-function getPageInfo(pathname: string): { breadcrumb: string; title: string } {
+export function getPageInfo(pathname: string): { breadcrumb: string; title: string } {
   if (pathname === "/portal") return { breadcrumb: "Portal", title: "Dashboard" };
   if (pathname === "/portal/tickets") return { breadcrumb: "Portal", title: "Ticket History" };
   if (pathname.startsWith("/portal/tickets/new")) return { breadcrumb: "Portal / Tickets", title: "Create a New Ticket" };
@@ -101,6 +101,7 @@ function getPageInfo(pathname: string): { breadcrumb: string; title: string } {
   if (pathname === "/portal/my-tickets") return { breadcrumb: "Portal", title: "Tiket Saya" };
   if (pathname === "/portal/availability") return { breadcrumb: "Portal", title: "Ketersediaan PIC" };
   if (pathname === "/portal/distribution") return { breadcrumb: "Portal", title: "Distribusi Tiket" };
+  if (pathname === "/portal/sla") return { breadcrumb: "Portal", title: "Penilaian SLA" };
   if (pathname === "/portal/profile") return { breadcrumb: "Portal", title: "Profile" };
   if (pathname.startsWith("/portal/manage/tutorial")) return { breadcrumb: "Portal", title: "Knowledge Base" };
   if (pathname.startsWith("/portal/tutorial")) return { breadcrumb: "Portal", title: "Knowledge Base" };
