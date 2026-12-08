@@ -125,6 +125,9 @@ class SlaTwoWayTest extends ApiTestCase
         // Di luar 30 hari: tidak dihitung.
         $this->ticket($arta, '2026-10-01 08:00', [['2026-10-01 09:00', 's']], '2026-10-02 09:00');
 
+        Organization::factory()->create(['name' => 'PT Tanpa Tiket', 'is_active' => true]);
+        Organization::factory()->create(['name' => 'PT Sudah Tutup', 'is_active' => false]);
+
         Sanctum::actingAs($this->ceo);
         $rows = collect($this->getJson('/api/portal/sla/assessment')->assertOk()->json('data'))->keyBy('organization');
 
@@ -136,6 +139,10 @@ class SlaTwoWayTest extends ApiTestCase
         $this->assertSame(['turns' => 1, 'on_time' => 0, 'pct' => 0, 'avg_minutes' => 700], $pick($rows['PT Arta Finance']['viriya']));
         $this->assertSame(0, $rows['PT Arta Finance']['customer']['turns']);
         $this->assertNull($rows['PT Arta Finance']['customer']['pct']);
+        $this->assertSame($arta->id, $rows['PT Arta Finance']['organization_id']);
+        // Organisasi aktif tanpa tiket tetap tampil (bisa dipilih di filter); yang nonaktif tidak.
+        $this->assertSame(0, $rows['PT Tanpa Tiket']['viriya']['turns']);
+        $this->assertArrayNotHasKey('PT Sudah Tutup', $rows->all());
 
         Sanctum::actingAs($this->staff);
         $this->getJson('/api/portal/sla/assessment')->assertForbidden();
@@ -155,6 +162,7 @@ class SlaTwoWayTest extends ApiTestCase
         $this->assertEqualsCanonicalizing([[$late->id, 'viriya'], [$waitCust->id, 'customer']], array_map(fn ($r) => [$r['ticket_id'], $r['side']], $rows));
         $first = collect($rows)->firstWhere('ticket_id', $late->id);
         $this->assertSame('PT Arta Finance', $first['organization']);
+        $this->assertSame($org->id, $first['organization_id']);
         $this->assertSame(700, $first['minutes']);
         $this->assertSame(240, $first['target_minutes']);
     }

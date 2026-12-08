@@ -63,7 +63,10 @@ const toNavItem = (m: AdminModule): NavItem => ({ label: m.title, href: m.href, 
 export const adminNav: NavSection[] = [
   {
     label: "Overview",
-    items: [{ label: "Dashboard", href: "/admin", icon: LayoutDashboard }],
+    items: [
+      { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
+      { label: "Penilaian SLA", href: "/admin/sla", icon: Timer },
+    ],
   },
   {
     label: "External Setup",
@@ -71,7 +74,8 @@ export const adminNav: NavSection[] = [
   },
   {
     label: "Internal",
-    items: internalModules.map(toNavItem),
+    // Penilaian SLA sudah di Overview (bawah Dashboard).
+    items: internalModules.filter((m) => m.href !== "/admin/sla").map(toNavItem),
   },
 ];
 

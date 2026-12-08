@@ -1,12 +1,31 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { SlaAssessmentTable, SlaOverdueList } from "@/components/portal/SlaBoard";
+import React, { useEffect, useMemo, useState } from "react";
+import { AlarmClock, Building2, CircleCheck, Loader2, Settings2, Timer, UserRound } from "lucide-react";
+import { PageHead, SectionCard, StatCard, adminInput } from "@/components/admin/ui";
+import { SlaAssessmentTable, SlaOverdueList, pctCls } from "@/components/portal/SlaBoard";
 import SlaSettingsForm from "@/components/portal/SlaSettingsForm";
-import { getSlaAssessment, getSlaOverdue, getSlaSettings, type SlaOrgRow, type SlaOverdueRow, type SlaSettings } from "@/lib/sla";
+import {
+  getSlaAssessment,
+  getSlaOverdue,
+  getSlaSettings,
+  slaTotals,
+  type SlaOrgRow,
+  type SlaOverdueRow,
+  type SlaSettings,
+  type SlaSideSummary,
+} from "@/lib/sla";
+import { cn } from "@/lib/utils";
 
 const RANGES = [30, 90] as const;
+
+function pctValue(s: SlaSideSummary) {
+  return s.pct === null ? <span className="text-slate-400">–</span> : <span className={pctCls(s.pct)}>{s.pct}%</span>;
+}
+
+function pctLabel(prefix: string, s: SlaSideSummary): string {
+  return s.turns === 0 ? `${prefix} · belum ada giliran` : `${prefix} · ${s.on_time}/${s.turns} giliran tepat waktu`;
+}
 
 /**
  * Penilaian SLA dua arah (fitur 18 fase 2): superadmin (di /admin/sla, karena
@@ -17,59 +36,93 @@ export default function SlaOverview() {
   const [rows, setRows] = useState<SlaOrgRow[] | null>(null);
   const [overdue, setOverdue] = useState<SlaOverdueRow[] | null>(null);
   const [days, setDays] = useState<number>(30);
+  const [orgId, setOrgId] = useState<number | "">("");
   const [error, setError] = useState("");
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Gagal memuat SLA.");
 
+  // Dimuat ulang saat target berubah (target baru menilai ulang giliran lama).
   useEffect(() => {
     getSlaSettings().then(setSettings).catch(fail);
-    getSlaOverdue().then(setOverdue).catch(fail);
   }, []);
-
-  // Dimuat ulang saat rentang atau target berubah (target baru menilai ulang giliran lama).
+  useEffect(() => {
+    getSlaOverdue().then(setOverdue).catch(fail);
+  }, [settings]);
   useEffect(() => {
     getSlaAssessment(days).then(setRows).catch(fail);
   }, [days, settings]);
 
+  const shownRows = useMemo(() => (rows ?? []).filter((r) => orgId === "" || r.organization_id === orgId), [rows, orgId]);
+  const shownOverdue = useMemo(() => (overdue ?? []).filter((r) => orgId === "" || r.organization_id === orgId), [overdue, orgId]);
+  const viriya = slaTotals(shownRows, "viriya");
+  const customer = slaTotals(shownRows, "customer");
+  const scope = orgId === "" ? "Semua organisasi" : (rows ?? []).find((r) => r.organization_id === orgId)?.organization ?? "";
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">Penilaian SLA</h1>
-        <p className="text-sm text-slate-500">
-          Waktu tiket dibagi dua: saat menunggu balasan Viriya dan saat menunggu balasan customer. Masing-masing punya target sendiri dan dinilai terpisah.
-        </p>
-      </div>
-      {error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      <PageHead
+        icon={<Timer className="size-5" />}
+        title="Penilaian SLA"
+        subtitle="Waktu tiket dibagi dua: menunggu balasan Viriya dan menunggu balasan customer. Masing-masing punya target sendiri dan dinilai terpisah."
+      />
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-slate-800">Sedang menunggu dan sudah lewat target</h2>
-        {overdue === null ? <Loader2 className="size-4 animate-spin text-slate-400" /> : <SlaOverdueList rows={overdue} />}
-      </section>
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-slate-800">Penilaian per organisasi</h2>
-          <div className="flex gap-1 text-xs">
+      <SectionCard icon={<Building2 className="size-4" />} title="Filter">
+        <div className="flex flex-wrap items-center gap-3">
+          <select aria-label="Organisasi" className={cn(adminInput, "sm:max-w-xs")} value={orgId} onChange={(e) => setOrgId(e.target.value === "" ? "" : Number(e.target.value))}>
+            <option value="">Semua organisasi</option>
+            {(rows ?? []).map((r) => (
+              <option key={r.organization_id} value={r.organization_id}>
+                {r.organization}
+              </option>
+            ))}
+          </select>
+          <div className="flex gap-1">
             {RANGES.map((d) => (
               <button
                 key={d}
                 type="button"
                 onClick={() => setDays(d)}
-                className={d === days ? "rounded-md bg-slate-900 px-2.5 py-1 font-semibold text-white" : "rounded-md px-2.5 py-1 font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"}
+                className={cn(
+                  "rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
+                  d === days ? "bg-teal-600 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                )}
               >
-                {d} hari
+                {d} hari terakhir
               </button>
             ))}
           </div>
         </div>
-        <p className="text-xs text-slate-500">Satu giliran = satu kali menunggu balasan. Tepat waktu kalau balasan datang sebelum target.</p>
-        {rows === null ? <Loader2 className="size-4 animate-spin text-slate-400" /> : <SlaAssessmentTable rows={rows} />}
-      </section>
+      </SectionCard>
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-slate-800">Pengaturan SLA</h2>
-        {settings && <SlaSettingsForm value={settings} onSaved={setSettings} />}
-      </section>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon={<CircleCheck className="size-5" />} tone="teal" value={pctValue(viriya)} label={pctLabel("SLA Viriya", viriya)} />
+        <StatCard icon={<UserRound className="size-5" />} tone="sky" value={pctValue(customer)} label={pctLabel("SLA customer", customer)} />
+        <StatCard icon={<AlarmClock className="size-5" />} tone="rose" value={overdue === null ? "…" : shownOverdue.length} label="Lewat target saat ini" />
+        <StatCard icon={<Building2 className="size-5" />} tone="slate" value={rows === null ? "…" : shownRows.length} label={orgId === "" ? "Organisasi" : scope} />
+      </div>
+
+      <SectionCard
+        icon={<AlarmClock className="size-4" />}
+        iconTone="rose"
+        title="Sedang menunggu dan sudah lewat target"
+        subtitle={overdue === null ? undefined : `${shownOverdue.length} tiket · ${scope}`}
+      >
+        {overdue === null ? <Loader2 className="mx-auto size-4 animate-spin text-slate-400" /> : <SlaOverdueList rows={shownOverdue} />}
+      </SectionCard>
+
+      <SectionCard
+        icon={<Building2 className="size-4" />}
+        title="Penilaian per organisasi"
+        subtitle={`${days} hari terakhir · satu giliran = satu kali menunggu balasan; tepat waktu kalau balasan datang sebelum target`}
+      >
+        {rows === null ? <Loader2 className="mx-auto size-4 animate-spin text-slate-400" /> : <SlaAssessmentTable rows={shownRows} />}
+      </SectionCard>
+
+      <SectionCard icon={<Settings2 className="size-4" />} title="Pengaturan SLA" subtitle="Berlaku untuk semua organisasi">
+        {settings ? <SlaSettingsForm value={settings} onSaved={setSettings} /> : <Loader2 className="mx-auto size-4 animate-spin text-slate-400" />}
+      </SectionCard>
     </div>
   );
 }

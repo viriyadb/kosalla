@@ -12,13 +12,14 @@ export type SlaSettingsInput = {
 export type SlaSettings = SlaSettingsInput & { updated_at: string | null; can_edit: boolean };
 
 export type SlaSideSummary = { turns: number; on_time: number; pct: number | null; avg_minutes: number | null };
-export type SlaOrgRow = { organization: string; viriya: SlaSideSummary; customer: SlaSideSummary };
+export type SlaOrgRow = { organization_id: number; organization: string; viriya: SlaSideSummary; customer: SlaSideSummary };
 
 export type SlaSide = "viriya" | "customer" | "work";
 export type SlaOverdueRow = {
   ticket_id: number;
   ticket_number: string | null;
   subject: string;
+  organization_id: number;
   organization: string | null;
   side: SlaSide;
   since: string;
@@ -74,4 +75,20 @@ export function sideLabel(side: SlaSide): string {
   if (side === "viriya") return "Menunggu Viriya";
   if (side === "customer") return "Menunggu customer";
   return "Dikerjakan Viriya";
+}
+
+/** Gabungan beberapa organisasi untuk kartu ringkasan: rata-rata ditimbang jumlah giliran. */
+export function slaTotals(rows: SlaOrgRow[], side: "viriya" | "customer"): SlaSideSummary {
+  let turns = 0;
+  let onTime = 0;
+  let minutes = 0;
+  for (const r of rows) {
+    const s = r[side];
+    turns += s.turns;
+    onTime += s.on_time;
+    minutes += (s.avg_minutes ?? 0) * s.turns;
+  }
+  return turns === 0
+    ? { turns: 0, on_time: 0, pct: null, avg_minutes: null }
+    : { turns, on_time: onTime, pct: Math.round((onTime / turns) * 100), avg_minutes: Math.round(minutes / turns) };
 }
