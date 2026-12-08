@@ -18,20 +18,25 @@ export default function ContractAttentionTile() {
   if (!counts || counts.total === 0) return null;
 
   return (
+    // Gaya kartu sama dengan kartu angka dashboard Admin (putih, ikon berwarna).
     <Link
       href="/admin/contracts"
-      className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900 hover:bg-amber-100"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-amber-300 hover:bg-amber-50/40"
     >
-      <span className="flex items-center gap-3">
-        <FileWarning className="size-5 text-amber-600" />
-        <span>
-          <b className="text-base">{counts.total}</b> kontrak perlu ditindaklanjuti
-          <span className="block text-xs text-amber-700">
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+          <FileWarning className="size-5" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm font-bold text-slate-900">
+            {counts.total} kontrak perlu ditindaklanjuti
+          </span>
+          <span className="block text-xs text-slate-500">
             Sudah habis {counts.expired} · 30 hari lagi atau kurang {counts.soon} · Masa pengingat {counts.reminder}
           </span>
         </span>
       </span>
-      <span className="text-xs font-semibold">Buka Contracts →</span>
+      <span className="text-xs font-medium text-teal-600">Buka Contracts →</span>
     </Link>
   );
 }
