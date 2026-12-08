@@ -41,9 +41,12 @@ Artisan::command('contracts:remind', function () {
         $this->info('Tidak ada kontrak yang perlu ditindaklanjuti.');
         return;
     }
-    $admins = \App\Models\User::where('master_role_id', 1)->whereNotNull('email')->get();
-    \Illuminate\Support\Facades\Notification::send($admins, new \App\Notifications\ContractReminderNotification($rows, $svc->counts($rows)));
-    $this->info('Terkirim ke ' . $admins->count() . ' superadmin.');
+    // Superadmin + CEO aktif (fitur 15): akun superadmin bisa jadi tanpa kotak surat nyata.
+    $to = \App\Models\User::where('master_role_id', 1)->active()->whereNotNull('email')->get()
+        ->merge(app(\App\Services\NotificationRecipientService::class)->ceos()->whereNotNull('email'))
+        ->unique('id')->values();
+    \Illuminate\Support\Facades\Notification::send($to, new \App\Notifications\ContractReminderNotification($rows, $svc->counts($rows)));
+    $this->info('Terkirim ke ' . $to->count() . ' penerima (superadmin + CEO).');
 })->purpose('Email ringkasan kontrak yang perlu ditindaklanjuti');
 
 \Illuminate\Support\Facades\Schedule::command('contracts:remind')->weeklyOn(1, '07:00')->timezone('Asia/Jakarta');

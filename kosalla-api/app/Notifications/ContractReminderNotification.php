@@ -30,7 +30,10 @@ class ContractReminderNotification extends Notification implements ShouldQueue
                 'subjectLine' => $subject,
                 'rows'        => $this->rows,
                 'counts'      => $this->counts,
-                'url'         => rtrim(config('app.frontend_url', ''), '/') . '/admin/contracts',
+                // CEO tidak bisa membuka halaman Admin, jadi tanpa tautan.
+                'url'         => (int) $notifiable->master_role_id === 1
+                    ? rtrim(config('app.frontend_url', ''), '/') . '/admin/contracts'
+                    : null,
             ]);
     }
 }

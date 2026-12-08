@@ -33,7 +33,11 @@
       @endforeach
     </table>
 
-    <p><a href="{{ $url }}">Buka halaman Contracts</a></p>
-    <p style="color:#64748b;font-size:12px;">Email ini dikirim tiap Senin pagi ke Admin Viriya, dan tidak dikirim kalau tidak ada kontrak yang perlu ditindaklanjuti.</p>
+    @if ($url)
+      <p><a href="{{ $url }}">Buka halaman Contracts</a></p>
+    @else
+      <p>Tindak lanjut dicatat oleh Admin Viriya di halaman Contracts.</p>
+    @endif
+    <p style="color:#64748b;font-size:12px;">Email ini dikirim tiap Senin pagi ke Admin Viriya dan CEO, dan tidak dikirim kalau tidak ada kontrak yang perlu ditindaklanjuti.</p>
   </body>
 </html>
