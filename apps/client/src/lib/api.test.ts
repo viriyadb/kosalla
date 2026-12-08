@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { apiFetch, apiUpload, downloadWithAuth, API_BASE } from "./api";
+import { apiFetch, apiUpload, downloadWithAuth, filenameFromDisposition, API_BASE } from "./api";
 
 function mockFetch(
   resolved: Partial<{
@@ -168,5 +168,13 @@ describe("lib/api downloadWithAuth", () => {
     expect(clickSpy).toHaveBeenCalledTimes(1);
     // anchor should be cleaned up after click
     expect(document.querySelector("a[download]")).toBeNull();
+  });
+});
+
+describe("lib/api filenameFromDisposition", () => {
+  it("reads the server file name", () => {
+    expect(filenameFromDisposition("attachment; filename=log-error-K7F2Q9.txt")).toBe("log-error-K7F2Q9.txt");
+    expect(filenameFromDisposition('attachment; filename="laravel-2026-12-08.log"')).toBe("laravel-2026-12-08.log");
+    expect(filenameFromDisposition(null)).toBeNull();
   });
 });

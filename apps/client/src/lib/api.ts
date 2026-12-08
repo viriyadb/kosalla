@@ -114,6 +114,12 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
   return res.json() as Promise<T>;
 }
 
+/** Nama file dari header Content-Disposition ("attachment; filename=log-error-K7F2Q9.txt"). */
+export function filenameFromDisposition(header: string | null | undefined): string | null {
+  const m = header?.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
 // untuk download via fetch (kalau Bearer token)
 export async function downloadWithAuth(url: string, filename?: string) {
   const token = getToken();
@@ -131,7 +137,7 @@ export async function downloadWithAuth(url: string, filename?: string) {
 
   const a = document.createElement("a");
   a.href = blobUrl;
-  a.download = filename ?? "file";
+  a.download = filename ?? filenameFromDisposition(res.headers?.get?.("content-disposition")) ?? "file";
   document.body.appendChild(a);
   a.click();
   a.remove();

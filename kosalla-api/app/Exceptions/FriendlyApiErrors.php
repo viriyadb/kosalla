@@ -80,6 +80,8 @@ final class FriendlyApiErrors
             $context = self::logContext($e, $ref);
             $message = sprintf('[%s] %s di %s — %s — %s', $ref, class_basename($e), $context['lokasi'], $context['halaman'], $e->getMessage());
             Log::error($message, $context);
+            // Juga ke Admin → Log Error (error server + database, 30 hari).
+            app(\App\Services\ErrorLogService::class)->record($e, $context, $context['user_id']);
 
             return false; // sudah dicatat; jangan dicatat dua kali oleh logger bawaan
         });
@@ -159,12 +161,14 @@ final class FriendlyApiErrors
         if (app()->runningInConsole() && !app()->runningUnitTests()) {
             $context['halaman'] = 'artisan ' . implode(' ', array_slice($_SERVER['argv'] ?? [], 1));
             $context['user'] = '-';
+            $context['user_id'] = null;
             $context['isian'] = [];
         } else {
             $request = request();
             $user = $request->user();
             $context['halaman'] = $request->method() . ' /' . ltrim($request->path(), '/');
             $context['user'] = $user ? "#{$user->id} {$user->email}" : 'tamu';
+            $context['user_id'] = $user?->id;
             $context['isian'] = array_keys($request->except(['_token']));
         }
 

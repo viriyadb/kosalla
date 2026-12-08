@@ -221,6 +221,12 @@ Route::middleware('auth:sanctum')->group(function () {
             // Dropdown role
             Route::get('master-roles', [MasterRoleController::class, 'index']);
 
+            // Log Error (error server + database, 30 hari)
+            Route::get('error-logs', [\App\Http\Controllers\Api\AdminErrorLogController::class, 'index']);
+            Route::get('error-logs/download', [\App\Http\Controllers\Api\AdminErrorLogController::class, 'download']);
+            Route::get('error-logs/raw', [\App\Http\Controllers\Api\AdminErrorLogController::class, 'raw']);
+            Route::get('error-logs/{errorLog}', [\App\Http\Controllers\Api\AdminErrorLogController::class, 'show'])->whereNumber('errorLog');
+
             // Contracts
             Route::get('contracts/expiring-soon', [ContractController::class, 'expiringSoon']);
             Route::apiResource('contracts', ContractController::class);

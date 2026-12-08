@@ -12,6 +12,7 @@ import {
   UsersRound,
   IdCard,
   GitBranch,
+  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 
@@ -59,7 +60,10 @@ const toNavItem = (m: AdminModule): NavItem => ({ label: m.title, href: m.href, 
 export const adminNav: NavSection[] = [
   {
     label: "Overview",
-    items: [{ label: "Dashboard", href: "/admin", icon: LayoutDashboard }],
+    items: [
+      { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
+      { label: "Log Error", href: "/admin/error-logs", icon: ScrollText },
+    ],
   },
   {
     label: "External Setup",
@@ -85,6 +89,7 @@ export const adminTitles: Record<string, string> = {
   "/admin/user-articles": "User Articles",
   "/admin/engineers": "Engineers",
   "/admin/team-groups": "Team Groups",
+  "/admin/error-logs": "Log Error",
   "/admin/team-members": "Team Members",
   "/admin/organization-teams": "Organization Teams",
 };
