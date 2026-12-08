@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileWarning } from "lucide-react";
+import { ArrowRight, FileWarning } from "lucide-react";
 import { getContractAttention, type AttentionCounts } from "@/lib/contracts";
 
 /** Angka "Kontrak perlu ditindaklanjuti" di dashboard Admin (fitur 20). Tidak tampil kalau nol. */
@@ -36,7 +36,10 @@ export default function ContractAttentionTile() {
           </span>
         </span>
       </span>
-      <span className="text-xs font-medium text-teal-600">Buka Contracts →</span>
+      <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 text-xs font-semibold text-teal-700">
+        Buka Contracts
+        <ArrowRight className="size-3.5" aria-hidden />
+      </span>
     </Link>
   );
 }
