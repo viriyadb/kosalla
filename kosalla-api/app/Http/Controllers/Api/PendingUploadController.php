@@ -27,6 +27,11 @@ class PendingUploadController extends Controller
     {
         $request->validate([
             'file' => ['required', 'file', 'max:' . self::MAX_FILE_SIZE_KB, 'mimes:' . self::MIMES],
+        ], [
+            // Ditolak PHP sebelum Laravel (upload_max_filesize / post_max_size server < 10 MB).
+            'file.uploaded' => 'File gagal diunggah karena melebihi batas ukuran di server. Hubungi admin Viriya.',
+            'file.max'      => 'Ukuran file maksimal 10 MB.',
+            'file.mimes'    => 'Jenis file tidak diizinkan.',
         ]);
 
         // Lebih dari PendingUploadService::MAX_PENDING_PER_USER: yang tertua dibuang.
