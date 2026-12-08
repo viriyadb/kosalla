@@ -16,12 +16,14 @@ import {
   XCircle,
   Share2,
   Loader2,
+  Timer,
 } from "lucide-react";
 import { apiFetch, apiUpload, downloadWithAuth } from "@/lib/api";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import TicketAssignmentCard from "@/components/portal/TicketAssignmentCard";
 import TicketHistory from "@/components/portal/TicketHistory";
+import TicketSlaCard from "@/components/portal/TicketSlaCard";
 import type { TicketAssignment } from "@/lib/ticket-assignment";
 import {
   Dialog,
@@ -342,6 +344,9 @@ export default function TicketDetailPage() {
   const [chatFiles, setChatFiles] = useState<File[]>([]);
   // Mention rekan (fitur 14): hanya dikirim dari tab Catatan internal.
   const [mentions, setMentions] = useState<MentionUser[]>([]);
+  // SLA dua arah (fitur 18): balasan publik staf "masih kami kerjakan".
+  const [slaHold, setSlaHold] = useState(false);
+  const [slaKey, setSlaKey] = useState(0);
   const [chatError, setChatError] = useState("");
   const [chatFileError, setChatFileError] = useState("");
   const [sending, setSending] = useState(false);
@@ -489,6 +494,8 @@ export default function TicketDetailPage() {
       if (internalTab) {
         fd.append("is_internal", "1");
         appendMentions(fd, mentions);
+      } else if (internal && slaHold) {
+        fd.append("sla_hold", "1");
       }
       for (const f of chatFiles) fd.append("files[]", f);
       await apiUpload<Comment>(`/tickets/${ticketId}/comments`, fd);
@@ -496,6 +503,8 @@ export default function TicketDetailPage() {
       setChatBody("<p></p>");
       setChatFiles([]);
       if (internalTab) setMentions([]);
+      else setSlaHold(false);
+      setSlaKey((k) => k + 1);
     } catch (e: any) {
       setChatError(e?.message ?? "Gagal kirim message.");
     } finally {
@@ -710,6 +719,13 @@ export default function TicketDetailPage() {
               />
             )}
 
+            {/* ── SLA DUA ARAH (staf Viriya, fitur 18) ── */}
+            {internal && (
+              <SectionCard icon={<Timer className="size-4" />} iconBg="bg-indigo-100" iconColor="text-indigo-600" title="SLA tiket ini">
+                <TicketSlaCard ticketId={ticket.id} refreshKey={slaKey + historyKey} />
+              </SectionCard>
+            )}
+
             {/* ── RIWAYAT ── */}
             <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
 
@@ -820,6 +836,15 @@ export default function TicketDetailPage() {
                   >
                     <RichTextEditor value={chatBody} onChange={setChatBody} />
                   </div>
+
+                  {internal && !internalTab && (
+                    <label className="flex items-start gap-2 text-xs text-slate-600">
+                      <input type="checkbox" className="mt-0.5" checked={slaHold} onChange={(e) => setSlaHold(e.target.checked)} />
+                      <span>
+                        <span className="font-semibold text-slate-800">Masih kami kerjakan</span> — balasan seperti &quot;kami cek dulu&quot;. Giliran belum pindah ke customer, jadi jam SLA customer belum berjalan.
+                      </span>
+                    </label>
+                  )}
 
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex-1">

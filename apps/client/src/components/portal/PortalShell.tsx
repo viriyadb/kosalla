@@ -12,6 +12,7 @@ import {
   ClipboardList,
   UserCheck,
   Share2,
+  Timer,
   User,
   Menu,
   X,
@@ -41,6 +42,8 @@ interface NavItem {
   leadOnly?: boolean;
   /** Hanya PM proyek aktif (paket penugasan, fitur 12). */
   pmOnly?: boolean;
+  /** Hanya superadmin dan CEO (SLA dua arah, fitur 18). */
+  slaOnly?: boolean;
 }
 
 const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
@@ -52,6 +55,7 @@ const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
       { label: "Tiket Saya", href: "/portal/my-tickets", icon: ClipboardList, staffOnly: true },
       { label: "Ketersediaan PIC", href: "/portal/availability", icon: UserCheck, leadOnly: true },
       { label: "Distribusi Tiket", href: "/portal/distribution", icon: Share2, pmOnly: true },
+      { label: "Penilaian SLA", href: "/portal/sla", icon: Timer, slaOnly: true },
       {
         label: "Create Ticket",
         href: "/portal/tickets/new",
@@ -235,6 +239,7 @@ export function PortalShell({
                   if (item.staffOnly && !isStaff) return null;
                   if (item.leadOnly && !(isStaff && canManageAvailability)) return null;
                   if (item.pmOnly && !(isStaff && Boolean(user?.is_pm))) return null;
+                  if (item.slaOnly && !(isStaff && Boolean(user?.can_see_sla))) return null;
                   const href =
                     item.staffHref && isStaff ? item.staffHref : item.href;
                   const active =

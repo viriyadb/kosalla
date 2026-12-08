@@ -77,3 +77,18 @@ describe("PortalShell menu paket penugasan", () => {
     expect(menu(true, { master_role_id: 1 })).toEqual({ mine: true, avail: true });
   });
 });
+
+describe("PortalShell menu Penilaian SLA", () => {
+  it("shows only for users who may see SLA", () => {
+    for (const [user, expected] of [[{ can_see_sla: true }, true], [{ can_see_sla: false }, false]] as const) {
+      session.user = user;
+      render(
+        <PortalShell userName="U" userEmail="u@x" isStaff>
+          <div />
+        </PortalShell>
+      );
+      expect(screen.queryAllByRole("link", { name: /Penilaian SLA/ }).length > 0).toBe(expected);
+      cleanup();
+    }
+  });
+});

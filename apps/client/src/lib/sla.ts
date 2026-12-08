@@ -1,0 +1,77 @@
+// SLA dua arah (fitur 18 fase 2).
+import { apiFetch } from "@/lib/api";
+
+export type SlaUnit = "jam" | "hari";
+export type SlaSettingsInput = {
+  viriya_value: number;
+  viriya_unit: SlaUnit;
+  customer_value: number;
+  customer_unit: SlaUnit;
+  business_hours: boolean;
+};
+export type SlaSettings = SlaSettingsInput & { updated_at: string | null; can_edit: boolean };
+
+export type SlaSideSummary = { turns: number; on_time: number; pct: number | null; avg_minutes: number | null };
+export type SlaOrgRow = { organization: string; viriya: SlaSideSummary; customer: SlaSideSummary };
+
+export type SlaSide = "viriya" | "customer" | "work";
+export type SlaOverdueRow = {
+  ticket_id: number;
+  ticket_number: string | null;
+  subject: string;
+  organization: string | null;
+  side: SlaSide;
+  since: string;
+  minutes: number;
+  target_minutes: number | null;
+};
+export type SlaTurn = {
+  side: SlaSide;
+  start: string;
+  end: string | null;
+  running: boolean;
+  minutes: number;
+  target_minutes: number | null;
+  status: "on_time" | "late" | "pending" | "not_scored";
+};
+export type TicketSla = { turns: SlaTurn[]; targets: { viriya: string; customer: string } };
+
+export async function getSlaSettings(): Promise<SlaSettings> {
+  const res = await apiFetch<{ data: SlaSettings }>("/portal/sla/settings");
+  return res.data;
+}
+
+export async function saveSlaSettings(input: SlaSettingsInput): Promise<SlaSettings> {
+  const res = await apiFetch<{ data: SlaSettings }>("/portal/sla/settings", { method: "PUT", body: JSON.stringify(input) });
+  return res.data;
+}
+
+export async function getSlaAssessment(days = 30): Promise<SlaOrgRow[]> {
+  const res = await apiFetch<{ data?: SlaOrgRow[] }>(`/portal/sla/assessment?days=${days}`);
+  return res?.data ?? [];
+}
+
+export async function getSlaOverdue(): Promise<SlaOverdueRow[]> {
+  const res = await apiFetch<{ data?: SlaOverdueRow[] }>("/portal/sla/overdue");
+  return res?.data ?? [];
+}
+
+export async function getTicketSla(ticketId: number | string): Promise<TicketSla> {
+  const res = await apiFetch<{ data: TicketSla }>(`/portal/tickets/${ticketId}/sla`);
+  return res.data;
+}
+
+/** "45 menit", "2 jam", "5 jam 22 menit". Lama dalam jam (kerja) apa adanya. */
+export function durationLabel(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined) return "–";
+  if (minutes < 60) return `${minutes} menit`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h} jam ${m} menit` : `${h} jam`;
+}
+
+export function sideLabel(side: SlaSide): string {
+  if (side === "viriya") return "Menunggu Viriya";
+  if (side === "customer") return "Menunggu customer";
+  return "Dikerjakan Viriya";
+}
