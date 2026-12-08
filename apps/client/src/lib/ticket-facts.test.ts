@@ -77,6 +77,17 @@ describe("lib/ticket-facts ticketFacts", () => {
     });
   });
 
+  it("a Viriya reply marked 'masih kami kerjakan' keeps the wait on Viriya (SLA dua arah)", () => {
+    const comments = [reply("2026-11-21T09:20:00Z", customer), { ...reply("2026-12-01T09:00:00Z", staff), sla_hold: true }];
+
+    expect(cell(ticketFacts(openTicket, comments, true, now, fmt), "Menunggu")).toEqual({
+      label: "Menunggu",
+      value: "Viriya (masih dikerjakan)",
+      detail: "· sejak F(2026-12-01T09:00:00Z)",
+    });
+    expect(cell(ticketFacts(openTicket, comments, false, now, fmt), "Menunggu")?.value).toBe("Balasan Viriya");
+  });
+
   it("an internal note does not change who is waiting or the first response", () => {
     const comments = [reply("2026-11-28T16:40:00Z", customer), reply("2026-12-01T09:00:00Z", staff, true)];
     const facts = ticketFacts(openTicket, comments, true, now, fmt);

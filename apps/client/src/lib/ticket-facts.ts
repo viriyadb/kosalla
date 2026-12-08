@@ -17,6 +17,8 @@ export type TicketFactInput = {
 export type CommentFactInput = {
   created_at: string;
   is_internal: boolean;
+  /** SLA dua arah (G3): balasan staf "masih kami kerjakan", giliran tetap di Viriya. */
+  sla_hold?: boolean | null;
   user?: { name?: string | null; master_role?: string | null; master_role_id?: number | null } | null;
   attachments?: SizedFile[] | null;
 };
@@ -133,7 +135,12 @@ export function ticketFacts(
   } else {
     const since = `· sejak ${fmt(lastPub ? lastPub.created_at : ticket.created_at)}`;
     const onViriya = !lastPub || !isViriyaSender(lastPub.user);
-    waiting = cell("Menunggu", onViriya ? "Balasan Viriya" : viewerIsStaff ? "Balasan customer" : "Balasan Anda", since);
+    if (!onViriya && lastPub?.sla_hold) {
+      // Sama dengan kartu SLA: "kami cek dulu" belum memindahkan giliran ke customer.
+      waiting = cell("Menunggu", viewerIsStaff ? "Viriya (masih dikerjakan)" : "Balasan Viriya", since);
+    } else {
+      waiting = cell("Menunggu", onViriya ? "Balasan Viriya" : viewerIsStaff ? "Balasan customer" : "Balasan Anda", since);
+    }
   }
 
   // Lampiran tiket + lampiran pesan publik. Lampiran catatan internal tidak dihitung.
