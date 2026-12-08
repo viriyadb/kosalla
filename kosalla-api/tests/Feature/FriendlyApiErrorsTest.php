@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 /** Pesan error API yang mudah dimengerti: bukan SQL mentah, bukan teks bawaan Inggris. */
@@ -30,6 +31,7 @@ class FriendlyApiErrorsTest extends ApiTestCase
                 'end_date' => '2027-02-01',
             ])));
             Route::get('meledak', fn () => throw new \RuntimeException('detail internal rahasia'));
+            Route::post('meledak-post', fn () => throw new \RuntimeException('detail internal rahasia'));
             Route::get('tolak', fn () => throw new AuthorizationException());
             Route::get('tolak-khusus', fn () => abort(403, 'Hanya Team Lead yang bisa mengganti PIC.'));
             Route::get('kebanyakan', fn () => throw new ThrottleRequestsException());
@@ -53,10 +55,35 @@ class FriendlyApiErrorsTest extends ApiTestCase
     public function test_unexpected_error_hides_details_when_debug_is_off(): void
     {
         config(['app.debug' => false]);
+        Log::spy();
 
-        $this->getJson('/api/_uji/meledak')
-            ->assertStatus(500)
-            ->assertExactJson(['message' => FriendlyApiErrors::SERVER]);
+        $res = $this->getJson('/api/_uji/meledak')->assertStatus(500);
+
+        // Pengguna melihat pesan ramah + kode; detail hanya di log.
+        $ref = $res->json('ref');
+        $this->assertMatchesRegularExpression('/^[A-Z0-9]{6}$/', $ref);
+        $res->assertExactJson(['message' => FriendlyApiErrors::SERVER . " (kode: {$ref})", 'ref' => $ref]);
+    }
+
+    public function test_log_entry_starts_with_code_location_page_and_user(): void
+    {
+        config(['app.debug' => false]);
+        $user = $this->actingAsRole('superadmin');
+        Log::spy();
+
+        $ref = $this->postJson('/api/_uji/meledak-post', ['subject' => 'x', 'password' => 'rahasia'])->assertStatus(500)->json('ref');
+
+        Log::shouldHaveReceived('error')->once()->withArgs(function (string $message, array $context) use ($ref, $user) {
+            return str_starts_with($message, "[{$ref}] RuntimeException di tests/Feature/FriendlyApiErrorsTest.php:")
+                && str_contains($message, 'detail internal rahasia')
+                && $context['ref'] === $ref
+                && str_starts_with($context['lokasi'], 'tests/Feature/FriendlyApiErrorsTest.php:')
+                && $context['halaman'] === 'POST /api/_uji/meledak-post'
+                && $context['user'] === "#{$user->id} {$user->email}"
+                && $context['isian'] === ['subject', 'password']
+                && !str_contains(json_encode($context['isian']), 'rahasia')
+                && $context['exception'] instanceof \RuntimeException;
+        });
     }
 
     public function test_default_english_texts_are_replaced_but_our_own_messages_are_kept(): void
