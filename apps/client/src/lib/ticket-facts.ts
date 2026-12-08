@@ -21,13 +21,26 @@ export type CommentFactInput = {
   attachments?: SizedFile[] | null;
 };
 
-/** Satu sel kartu: `value` ditulis tebal, `detail` (opsional) tipis di belakangnya. */
-export type TicketFact = { label: string; value: string; detail?: string };
+/**
+ * Satu sel kartu: `value` ditulis tebal, `detail` (opsional) tipis di belakangnya.
+ * `empty`: belum ada isinya ("belum ada", "tidak ada"), ditampilkan abu-abu.
+ */
+export type TicketFact = { label: string; value: string; detail?: string; empty?: boolean };
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const NONE = "–";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+/** "8 Des, 13.32"; tahun ditulis hanya kalau bukan tahun `now` ("21 Nov 2025, 08.30"). Waktu lokal browser. */
+export function shortDateTime(iso: string, now: Date): string {
+  if (!iso) return "–";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "–";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const year = d.getFullYear() === now.getFullYear() ? "" : ` ${d.getFullYear()}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${year}, ${pad(d.getHours())}.${pad(d.getMinutes())}`;
+}
 
 export function formatDuration(ms: number): string {
   const total = Math.max(0, ms);
@@ -75,6 +88,11 @@ function cell(label: string, value: string, detail?: string | null): TicketFact 
   return detail ? { label, value, detail } : { label, value };
 }
 
+/** Sel yang belum ada isinya: kalimat biasa, ditampilkan abu-abu. */
+function emptyCell(label: string, value: string, detail?: string | null): TicketFact {
+  return { ...cell(label, value, detail), empty: true };
+}
+
 export function ticketFacts(
   ticket: TicketFactInput,
   comments: CommentFactInput[],
@@ -98,18 +116,20 @@ export function ticketFacts(
   const closed = !!ticket.closed_at || ["closed", "close"].includes(status.toLowerCase());
   const created = time(ticket.created_at);
 
-  let statusCell: TicketFact;
+  // Status sendiri ada di lencana di samping judul; sel pertama cukup lamanya.
+  let lengthCell: TicketFact;
   if (closed) {
     // Tiket lama yang closed tanpa closed_at: lama penanganan tidak diketahui.
-    statusCell = cell("Status", "Closed", ticket.closed_at ? `· ditangani ${formatDuration(time(ticket.closed_at) - created)}` : null);
+    lengthCell = ticket.closed_at
+      ? cell("Ditangani", formatDuration(time(ticket.closed_at) - created))
+      : emptyCell("Ditangani", "tidak tercatat");
   } else {
-    const label = !status || status.toLowerCase() === "open" ? "Open" : status;
-    statusCell = cell("Status", label, `· terbuka ${formatDuration(now.getTime() - created)}`);
+    lengthCell = cell("Terbuka", formatDuration(now.getTime() - created));
   }
 
   let waiting: TicketFact;
   if (closed) {
-    waiting = cell("Menunggu", NONE);
+    waiting = emptyCell("Menunggu", "tidak ada");
   } else {
     const since = `· sejak ${fmt(lastPub ? lastPub.created_at : ticket.created_at)}`;
     const onViriya = !lastPub || !isViriyaSender(lastPub.user);
@@ -120,22 +140,27 @@ export function ticketFacts(
   const files = [...(ticket.attachments ?? []), ...pub.flatMap((c) => c.attachments ?? [])];
   const totalBytes = files.reduce((sum, f) => sum + Math.max(0, Number(f.size) || 0), 0);
 
+  const closer = closed && ticket.closed_by_name ? `· ${ticket.closed_by_name}` : null;
+  const internalNote = viewerIsStaff && internalCount > 0 ? `· ${internalCount} catatan internal` : null;
+
   return [
-    statusCell,
+    lengthCell,
     waiting,
     firstResponse
       ? cell("Respons pertama", formatDuration(time(firstResponse.created_at) - created), "setelah dibuat")
-      : cell("Respons pertama", "Belum ada"),
+      : emptyCell("Respons pertama", "belum ada"),
     cell("Dibuat", fmt(ticket.created_at), ticket.creator_name ? `· ${ticket.creator_name}` : null),
-    cell(
-      "Ditutup",
-      closed && ticket.closed_at ? fmt(ticket.closed_at) : NONE,
-      closed && ticket.closed_by_name ? `· ${ticket.closed_by_name}` : null,
-    ),
-    cell("Percakapan", `${pub.length} pesan`, viewerIsStaff && internalCount > 0 ? `· ${internalCount} catatan internal` : null),
-    files.length ? cell("Lampiran", `${files.length} file`, `· ${formatSize(totalBytes)}`) : cell("Lampiran", "Tidak ada"),
+    !closed
+      ? emptyCell("Ditutup", "belum")
+      : ticket.closed_at
+        ? cell("Ditutup", fmt(ticket.closed_at), closer)
+        : emptyCell("Ditutup", "tidak tercatat", closer),
+    pub.length
+      ? cell("Percakapan", `${pub.length} pesan`, internalNote)
+      : emptyCell("Percakapan", "belum ada pesan", internalNote),
+    files.length ? cell("Lampiran", `${files.length} file`, `· ${formatSize(totalBytes)}`) : emptyCell("Lampiran", "tidak ada"),
     last
       ? cell("Pesan terakhir", senderLabel(last, viewerIsStaff), `· ${formatAgo(last.created_at, now, fmt)}`)
-      : cell("Pesan terakhir", NONE),
+      : emptyCell("Pesan terakhir", "belum ada"),
   ];
 }

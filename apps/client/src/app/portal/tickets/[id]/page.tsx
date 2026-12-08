@@ -5,7 +5,6 @@ import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   RotateCcw,
-  Layers2,
   ClipboardList,
   Layers,
   FileText,
@@ -41,7 +40,7 @@ import {
 import { cn } from "@/lib/utils";
 import { countInternal, visibleComments, type CommentTab } from "@/lib/comment-tabs";
 import { ConversationTabs } from "@/components/portal/ConversationTabs";
-import { ticketFacts } from "@/lib/ticket-facts";
+import { shortDateTime, ticketFacts } from "@/lib/ticket-facts";
 import { TicketFacts } from "@/components/portal/TicketFacts";
 import MentionPicker from "@/components/portal/MentionPicker";
 import { appendMentions, mentionLine, type MentionUser } from "@/lib/mentions";
@@ -391,6 +390,7 @@ export default function TicketDetailPage() {
   // Kartu ringkasan (fitur 1): ikut berubah setelah loadTicket()/loadComments().
   const facts = useMemo(() => {
     if (!ticket) return [];
+    const now = new Date();
     return ticketFacts(
       {
         status: ticket.status,
@@ -402,8 +402,8 @@ export default function TicketDetailPage() {
       },
       comments,
       internal,
-      new Date(),
-      fmtDate,
+      now,
+      (iso) => shortDateTime(iso, now),
     );
   }, [ticket, comments, internal]);
   const canSend = !closed || internal;
@@ -649,13 +649,12 @@ export default function TicketDetailPage() {
               </div>
             ) : ticket ? (
               <>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-2xl font-bold text-slate-900">Ticket Detail</h2>
+                {/* Subjek tiket jadi judul (fitur 1, usulan A); status di lencana bawahnya. */}
+                <h2 className="text-2xl font-bold break-words text-slate-900 [text-wrap:balance]">{ticket.subject}</h2>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-sm text-slate-500">
+                  <span className="font-mono">{ticket.ticket_number}</span>
                   <StatusBadge status={ticket.status} />
                 </div>
-                <p className="mt-1 text-sm text-slate-500">
-                  Ticket #{ticket.ticket_number}
-                </p>
               </>
             ) : null}
           </div>
@@ -737,17 +736,7 @@ export default function TicketDetailPage() {
           </div>
         ) : (
           <>
-            {/* ── SUBJECT ── */}
-            <SectionCard
-              icon={<Layers2 className="size-4" />}
-              iconBg="bg-teal-100"
-              iconColor="text-teal-600"
-              title="Subject"
-            >
-              <p className="text-base font-semibold text-slate-900">{ticket.subject}</p>
-            </SectionCard>
-
-            {/* ── BASIC INFORMATION ── */}
+            {/* ── BASIC INFORMATION ── (subjek sudah jadi judul halaman) */}
             <SectionCard
               icon={<ClipboardList className="size-4" />}
               iconBg="bg-teal-100"

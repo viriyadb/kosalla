@@ -1,6 +1,6 @@
 import type { TicketFact } from "@/lib/ticket-facts";
 
-/** Kartu ringkasan tiket: 8 fakta, 2 kolom di HP dan 4 kolom mulai md. Tanpa warna status. */
+/** Kartu ringkasan tiket: 8 fakta, 2 kolom di HP dan 4 kolom mulai md. Tanpa warna status; isian kosong abu-abu. */
 export function TicketFacts({ facts }: { facts: TicketFact[] }) {
   if (facts.length === 0) return null;
 
@@ -12,7 +12,7 @@ export function TicketFacts({ facts }: { facts: TicketFact[] }) {
       {facts.map((f) => (
         <div key={f.label} className="grid min-w-0 content-start gap-0.5">
           <dt className="text-[11px] uppercase tracking-wide text-slate-500">{f.label}</dt>
-          <dd className="text-sm font-semibold break-words text-slate-900">
+          <dd className={f.empty ? "text-sm font-normal break-words text-slate-400" : "text-sm font-semibold break-words text-slate-900"}>
             {f.value}
             {f.detail && (
               <>
