@@ -280,13 +280,14 @@ function MoveDialog({ target, onClose, onSaved }: { target: Target; onClose: () 
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      {/* Tinggi maks 90% layar: daftar tiket + perkiraan di-scroll, tombol simpan selalu terlihat. */}
+      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col">
         <DialogHeader>
           <DialogTitle>Alihkan tiket aktif {member.name}</DialogTitle>
           <DialogDescription>{member.status}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 text-sm">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 text-sm" data-testid="reassign-scroll">
           <fieldset className="space-y-1">
             <legend className="font-semibold text-slate-700">Tiket yang dipindah</legend>
             {tickets === null ? (
@@ -364,7 +365,9 @@ function MoveDialog({ target, onClose, onSaved }: { target: Target; onClose: () 
               </tbody>
             </table>
           </div>
+        </div>
 
+        <div className="space-y-2 border-t border-slate-100 pt-3 text-sm">
           {error && <p className="text-sm text-rose-700">{error}</p>}
           <div className="flex gap-2">
             <button type="button" className={primaryCls} disabled={saving || plan.length === 0} onClick={save}>
