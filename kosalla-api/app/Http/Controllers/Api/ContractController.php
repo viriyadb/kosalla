@@ -75,6 +75,40 @@ class ContractController extends Controller
         ]);
     }
 
+    /**
+     * GET /api/admin/contracts/attention (fitur 20): kontrak perlu ditindaklanjuti.
+     */
+    public function attention(\App\Services\ContractAttentionService $svc)
+    {
+        $rows = $svc->rows();
+
+        return response()->json(['data' => $rows, 'counts' => $svc->counts($rows)]);
+    }
+
+    /**
+     * PUT /api/admin/contracts/{contract}/followup { status, note? } (fitur 20).
+     */
+    public function followup(Request $request, Contract $contract)
+    {
+        $data = $request->validate([
+            'status' => ['required', \Illuminate\Validation\Rule::in(array_keys(\App\Services\ContractAttentionService::FOLLOWUPS))],
+            'note'   => ['nullable', 'string', 'max:1000', 'required_if:status,other'],
+        ], [
+            'status.required'  => 'Pilih tindak lanjut.',
+            'status.in'        => 'Pilihan tindak lanjut tidak dikenal.',
+            'note.required_if' => 'Catatan wajib diisi untuk pilihan Lainnya.',
+        ]);
+
+        $contract->forceFill([
+            'followup_status' => $data['status'],
+            'followup_note'   => isset($data['note']) ? trim($data['note']) : null,
+            'followup_at'     => now(),
+            'followup_by'     => $request->user()->id,
+        ])->save();
+
+        return response()->json(['data' => $contract->fresh()->load('followupBy:id,name')]);
+    }
+
     public function expiringSoon(Request $request)
     {
         $days = (int)($request->query('days', 90));

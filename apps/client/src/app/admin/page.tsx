@@ -6,6 +6,8 @@ import { ArrowRight } from "lucide-react";
 import { useAdminSearch } from "@/components/admin/AdminShell";
 import { DashboardOverview } from "@/components/admin/DashboardOverview";
 import TicketStatsPanel from "@/components/admin/TicketStatsPanel";
+
+import ContractAttentionTile from "@/components/admin/ContractAttentionTile";
 import { externalModules, internalModules, type AdminModule } from "@/components/admin/admin-modules";
 
 function ModuleCard({ module }: { module: AdminModule }) {
@@ -60,6 +62,9 @@ export default function AdminPage() {
       </div>
 
       {/* Analitik tiket & SLA — real-time (polling) */}
+      {/* Pengingat kontrak (fitur 20 fase 2) */}
+      <ContractAttentionTile />
+
       <DashboardOverview />
 
       {/* Statistik tiket masuk/selesai + per produk (fitur 19 fase 2) */}

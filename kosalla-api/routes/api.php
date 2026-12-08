@@ -284,6 +284,9 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
 
             // Contracts
             Route::get('contracts/expiring-soon', [ContractController::class, 'expiringSoon']);
+            // Pengingat kontrak (fitur 20 fase 2)
+            Route::get('contracts/attention', [ContractController::class, 'attention']);
+            Route::put('contracts/{contract}/followup', [ContractController::class, 'followup']);
             Route::apiResource('contracts', ContractController::class);
 
             // Engineers

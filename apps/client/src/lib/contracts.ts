@@ -79,3 +79,49 @@ export async function updateContract(
     body: JSON.stringify(payload),
   });
 }
+
+// ── Pengingat kontrak (fitur 20 fase 2) ──────────────────────────────────
+
+export type FollowupStatus = "contacted" | "waiting_po" | "not_renewing" | "other";
+export const FOLLOWUP_OPTIONS: Array<[FollowupStatus, string]> = [
+  ["contacted", "Sudah dihubungi"],
+  ["waiting_po", "Menunggu PO atau dokumen"],
+  ["not_renewing", "Customer tidak memperpanjang"],
+  ["other", "Lainnya"],
+];
+
+export type AttentionRow = {
+  contract_id: number;
+  contract_number: string;
+  organization: { id: number; name: string | null };
+  start_date: string | null;
+  end_date: string;
+  days_left: number;
+  group: "expired" | "soon" | "reminder";
+  reminder_days: number;
+  followup_status: FollowupStatus | null;
+  followup_label: string | null;
+  followup_note: string | null;
+  followup_at: string | null;
+  followup_by: string | null;
+};
+export type AttentionCounts = { expired: number; soon: number; reminder: number; total: number };
+
+export async function getContractAttention(): Promise<{ rows: AttentionRow[]; counts: AttentionCounts }> {
+  const json = await apiFetch("/api/admin/contracts/attention");
+  return { rows: json?.data ?? [], counts: json?.counts ?? { expired: 0, soon: 0, reminder: 0, total: 0 } };
+}
+
+export async function saveContractFollowup(id: number, status: FollowupStatus, note: string): Promise<void> {
+  await apiFetch(`/api/admin/contracts/${id}/followup`, {
+    method: "PUT",
+    body: JSON.stringify({ status, note: note.trim() || null }),
+  });
+}
+
+/** Kontrak perpanjangan mulai sehari setelah kontrak lama berakhir. */
+export function renewStartDate(oldEnd: string): string {
+  const d = new Date(`${oldEnd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
