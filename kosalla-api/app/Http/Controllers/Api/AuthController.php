@@ -24,6 +24,12 @@ class AuthController extends Controller
             return response()->json(['message' => 'Invalid credentials'], 422);
         }
 
+        // Nonaktifkan akun (fitur 17): dicek setelah password benar, supaya
+        // tidak membocorkan email mana yang terdaftar.
+        if (!$user->isActive()) {
+            return response()->json(['message' => \App\Http\Middleware\EnsureUserIsActive::MESSAGE], 403);
+        }
+
         // Generate token for the user
         $token = $user->createToken($request->device_name ?? 'api')->plainTextToken;
 

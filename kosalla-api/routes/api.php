@@ -63,7 +63,7 @@ Route::prefix('auth')->group(function () {
  * PROTECTED (auth:sanctum)
  * =========================
  */
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
 
     /**
      * =========================
@@ -230,6 +230,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
             // Users CRUD
             Route::apiResource('users', AdminUserController::class);
+            // Nonaktifkan akun (fitur 17)
+            Route::post('users/{user}/deactivate', [AdminUserController::class, 'deactivate']);
+            Route::post('users/{user}/activate', [AdminUserController::class, 'activate']);
 
             // Admin: ticket overview per organisasi (dashboard SLA, cross-org)
             Route::get('organizations/{organization}/tickets', [TicketController::class, 'adminIndex']);

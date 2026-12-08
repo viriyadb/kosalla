@@ -1,0 +1,196 @@
+<?php
+
+namespace Tests\Feature\Account;
+
+use App\Models\Organization;
+use App\Models\Ticket;
+use App\Models\TicketComment;
+use App\Models\User;
+use App\Services\Assignment\PicPicker;
+use App\Services\NotificationRecipientService;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Laravel\Sanctum\Sanctum;
+use Tests\Feature\ApiTestCase;
+use Tests\Feature\Penugasan\PenugasanFixtures;
+
+/** Nonaktifkan akun (fitur 17 fase 2). */
+class DeactivateAccountTest extends ApiTestCase
+{
+    use PenugasanFixtures;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Cache::flush();
+        Notification::fake();
+        $this->admin = $this->userWithRole('superadmin', ['name' => 'Admin Viriya']);
+    }
+
+    private function deactivate(User $user, ?string $reason = 'Sudah keluar per 30 Nov')
+    {
+        Sanctum::actingAs($this->admin);
+
+        return $this->postJson("/api/admin/users/{$user->id}/deactivate", $reason === null ? [] : ['reason' => $reason]);
+    }
+
+    private function login(User $user)
+    {
+        return $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'Rahasia123!']);
+    }
+
+    private function customerWithPassword(): User
+    {
+        $org = Organization::factory()->create();
+
+        return $this->userWithRole('custstaff', ['organization_id' => $org->id, 'password' => Hash::make('Rahasia123!')]);
+    }
+
+    public function test_admin_deactivates_with_reason_and_user_can_no_longer_log_in(): void
+    {
+        $cust = $this->customerWithPassword();
+        $this->login($cust)->assertOk();
+
+        $this->deactivate($cust)->assertOk()
+            ->assertJsonPath('data.is_active', false)
+            ->assertJsonPath('data.deactivation_reason', 'Sudah keluar per 30 Nov');
+
+        $fresh = $cust->fresh();
+        $this->assertNotNull($fresh->deactivated_at);
+        $this->assertSame($this->admin->id, (int) $fresh->deactivated_by);
+        $this->assertSame(0, $fresh->tokens()->count());
+
+        $this->app['auth']->forgetGuards();
+        $this->login($cust)->assertStatus(403)->assertJsonPath('message', 'Akun Anda dinonaktifkan. Hubungi admin Viriya.');
+    }
+
+    public function test_wrong_password_on_inactive_account_still_says_invalid_credentials(): void
+    {
+        $cust = $this->customerWithPassword();
+        $this->deactivate($cust)->assertOk();
+        $this->app['auth']->forgetGuards();
+
+        $this->postJson('/api/auth/login', ['email' => $cust->email, 'password' => 'salah'])->assertStatus(422);
+    }
+
+    public function test_old_token_stops_working_immediately(): void
+    {
+        $cust = $this->customerWithPassword();
+        $token = $cust->createToken('api')->plainTextToken;
+
+        $this->deactivate($cust)->assertOk();
+        $this->app['auth']->forgetGuards();
+
+        $this->withHeader('Authorization', "Bearer {$token}")->getJson('/api/auth/me')->assertStatus(401);
+    }
+
+    public function test_inactive_user_with_a_live_session_is_rejected(): void
+    {
+        $cust = $this->customerWithPassword();
+        $cust->forceFill(['deactivated_at' => now()])->save();
+        Sanctum::actingAs($cust);
+
+        $this->getJson('/api/auth/me')->assertStatus(401)->assertJsonPath('message', 'Akun Anda dinonaktifkan. Hubungi admin Viriya.');
+    }
+
+    public function test_reason_is_required(): void
+    {
+        $this->deactivate($this->customerWithPassword(), null)->assertStatus(422)->assertJsonValidationErrors('reason');
+    }
+
+    public function test_cannot_deactivate_self(): void
+    {
+        // Yang menonaktifkan selalu superadmin aktif, jadi larangan ini juga
+        // menjamin selalu tersisa minimal satu superadmin aktif.
+        $this->deactivate($this->admin)->assertStatus(422)->assertJsonPath('message', 'Tidak bisa menonaktifkan akun sendiri.');
+        $this->assertTrue($this->admin->fresh()->isActive());
+    }
+
+    public function test_staff_holding_active_tickets_must_hand_them_over_first(): void
+    {
+        $staff = $this->userWithRole('viriyastaff');
+        $this->activeTicketFor($staff);
+        $this->activeTicketFor($staff);
+        $this->activeTicketFor($staff, ['status' => 'closed']);
+
+        $this->deactivate($staff)->assertStatus(422)
+            ->assertJsonPath('message', 'Masih memegang 2 tiket aktif. Alihkan dulu lewat Ketersediaan PIC.');
+        $this->assertTrue($staff->fresh()->isActive());
+    }
+
+    public function test_activate_restores_login(): void
+    {
+        $cust = $this->customerWithPassword();
+        $this->deactivate($cust)->assertOk();
+
+        $this->postJson("/api/admin/users/{$cust->id}/activate")->assertOk()->assertJsonPath('data.is_active', true);
+
+        $this->assertNull($cust->fresh()->deactivation_reason);
+        $this->app['auth']->forgetGuards();
+        $this->login($cust)->assertOk();
+    }
+
+    public function test_only_superadmin_may_deactivate(): void
+    {
+        $staff = $this->userWithRole('viriyastaff');
+        $cust = $this->customerWithPassword();
+        Sanctum::actingAs($staff);
+
+        $this->postJson("/api/admin/users/{$cust->id}/deactivate", ['reason' => 'x'])->assertForbidden();
+    }
+
+    public function test_inactive_staff_is_never_picked_mentioned_or_emailed(): void
+    {
+        [$org, $location] = $this->orgWithContract();
+        $db = $this->division($org);
+        $gone = $this->member($db, 'engineer-staff', ['name' => 'Andi Keluar']);
+        $sari = $this->member($db, 'engineer-staff', ['name' => 'Sari']);
+        $gone->forceFill(['deactivated_at' => now()])->save();
+        $cust = $this->customer($org, $location);
+        $ticket = Ticket::factory()->create(['organization_id' => $org->id, 'assigned_to' => $sari->id, 'team_group_id' => $db->id, 'created_by' => $cust->id]);
+
+        $this->assertSame([$sari->id], array_column(app(PicPicker::class)->candidates($db->id), 'user_id'));
+
+        Sanctum::actingAs($sari);
+        $names = array_column($this->getJson("/api/portal/tickets/{$ticket->id}/mention-candidates")->assertOk()->json('data'), 'name');
+        $this->assertNotContains('Andi Keluar', $names);
+        $this->postJson("/api/tickets/{$ticket->id}/comments", ['body' => 'cek', 'is_internal' => true, 'mention_ids' => [$gone->id]])
+            ->assertCreated()->assertJsonPath('mentions', []);
+
+        $ids = app(NotificationRecipientService::class)->getRecipientsForTicket($ticket)->pluck('id')->all();
+        $this->assertNotContains($gone->id, $ids);
+        $this->assertNull($gone->fresh()->routeNotificationFor('mail'));
+        $this->assertSame($sari->email, $sari->routeNotificationFor('mail'));
+    }
+
+    public function test_delete_is_refused_when_the_account_has_ticket_history(): void
+    {
+        $cust = $this->customerWithPassword();
+        Ticket::factory()->create(['organization_id' => $cust->organization_id, 'created_by' => $cust->id]);
+        $replier = $this->userWithRole('viriyastaff');
+        TicketComment::create(['ticket_id' => Ticket::first()->id, 'user_id' => $replier->id, 'body' => 'x']);
+        $clean = $this->customerWithPassword();
+        Sanctum::actingAs($this->admin);
+
+        $this->deleteJson("/api/admin/users/{$cust->id}")->assertStatus(422)->assertJsonPath('message', 'Akun ini punya jejak tiket. Nonaktifkan saja.');
+        $this->deleteJson("/api/admin/users/{$replier->id}")->assertStatus(422);
+        $this->deleteJson("/api/admin/users/{$clean->id}")->assertOk();
+        $this->assertNull(User::find($clean->id));
+    }
+
+    public function test_admin_user_list_shows_active_state(): void
+    {
+        $cust = $this->customerWithPassword();
+        $cust->forceFill(['deactivated_at' => now(), 'deactivation_reason' => 'Keluar'])->save();
+        Sanctum::actingAs($this->admin);
+
+        $rows = collect($this->getJson('/api/admin/users')->assertOk()->json('data'))->keyBy('id');
+
+        $this->assertFalse($rows[$cust->id]['is_active']);
+        $this->assertSame('Keluar', $rows[$cust->id]['deactivation_reason']);
+        $this->assertTrue($rows[$this->admin->id]['is_active']);
+    }
+}

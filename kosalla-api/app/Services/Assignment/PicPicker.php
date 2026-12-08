@@ -67,6 +67,8 @@ class PicPicker
             ->whereIn('users.master_role_id', [1, 2])
             // CEO (fitur 15) membaca dan membalas, tidak dipilih jadi PIC.
             ->where('users.is_ceo', false)
+            // Nonaktifkan akun (fitur 17)
+            ->whereNull('users.deactivated_at')
             ->orderBy('team_group_user.team_group_id')
             ->get(['users.id', 'users.name', 'team_group_user.role'])
             ->unique('id')

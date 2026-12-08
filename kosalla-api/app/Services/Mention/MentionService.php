@@ -38,6 +38,7 @@ class MentionService
         $users = User::query()
             ->whereIn('id', $ids)
             ->whereIn('master_role_id', [1, 2])
+            ->active()
             ->get()
             ->keyBy('id');
 
@@ -64,6 +65,7 @@ class MentionService
     {
         return User::query()
             ->whereIn('master_role_id', [1, 2])
+            ->active()
             ->where('id', '!=', $me->id)
             ->orderBy('name')
             ->get(['id', 'name'])

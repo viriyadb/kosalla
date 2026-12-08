@@ -48,7 +48,36 @@ class User extends Authenticatable
         'can_review' => 'boolean',
         'can_publish' => 'boolean',
         'is_ceo' => 'boolean',
+        'deactivated_at' => 'datetime',
     ];
+
+    /** Nonaktifkan akun (fitur 17): ikut di payload Admin Users. */
+    protected $appends = ['is_active'];
+
+    public function isActive(): bool
+    {
+        return $this->deactivated_at === null;
+    }
+
+    public function getIsActiveAttribute(): bool
+    {
+        return $this->isActive();
+    }
+
+    /** Hanya akun aktif. */
+    public function scopeActive($query)
+    {
+        return $query->whereNull($query->getModel()->getTable() . '.deactivated_at');
+    }
+
+    /**
+     * Akun nonaktif tidak pernah dikirimi email (fitur 17). MailChannel
+     * melewati notifiable tanpa alamat, jadi ini menjaga semua jalur kirim.
+     */
+    public function routeNotificationForMail($notification = null): ?string
+    {
+        return $this->isActive() ? $this->email : null;
+    }
 
     /** CEO (fitur 15): viriyastaff yang melihat dan membalas semua tiket. */
     public function isCeo(): bool

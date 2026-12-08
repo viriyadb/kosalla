@@ -38,6 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // Master role dan kontrak aktif
             'master_role' => MasterRole::class,
             'active_contract' => EnsureActiveContract::class,
+
+            // Nonaktifkan akun (fitur 17)
+            'active_user' => \App\Http\Middleware\EnsureUserIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

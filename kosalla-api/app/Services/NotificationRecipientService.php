@@ -29,6 +29,11 @@ class NotificationRecipientService
      */
     public function mayReceive(User $user, int $organizationId): bool
     {
+        // Nonaktifkan akun (fitur 17): akun nonaktif tidak pernah menerima.
+        if (!$user->isActive()) {
+            return false;
+        }
+
         $role = (int) $user->master_role_id;
         if ($role === 1 || $role === 2) {
             return true;
@@ -49,7 +54,7 @@ class NotificationRecipientService
         $team = $this->getTeamRecipientsForTicket($ticket)->merge($this->ceos());
 
         if (!$includeOrganizationUsers) {
-            return $team->unique('id')->values();
+            return $team->filter(fn ($u) => $u && $u->isActive())->unique('id')->values();
         }
 
         // Broadcast org: semua user satu organisasi + internal handler/vendor tim.
@@ -57,7 +62,7 @@ class NotificationRecipientService
         // team users sudah lolos mayReceive() (role 1/2 lintas-org, selain itu se-org).
         return $team
             ->merge($this->getOrganizationUsers($ticket))
-            ->filter(fn ($u) => $u && !empty($u->email))
+            ->filter(fn ($u) => $u && !empty($u->email) && $u->isActive())
             ->unique('id')
             ->values();
     }
@@ -97,7 +102,7 @@ class NotificationRecipientService
             ->merge($this->ceos())
             ->merge($this->getOrganizationUsers($ticket))
             ->push($creator)
-            ->filter(fn ($u) => $u && !empty($u->email))
+            ->filter(fn ($u) => $u && !empty($u->email) && $u->isActive())
             ->unique('id')
             ->values();
     }
@@ -109,7 +114,7 @@ class NotificationRecipientService
      */
     public function ceos(): Collection
     {
-        return User::where('master_role_id', 2)->where('is_ceo', true)->get();
+        return User::where('master_role_id', 2)->where('is_ceo', true)->active()->get();
     }
 
     /**
@@ -167,7 +172,7 @@ class NotificationRecipientService
         }
 
         // Fallback: org belum attach tim → kirim ke semua viriyastaff (vendor).
-        return User::where('master_role_id', 2)->get();
+        return User::where('master_role_id', 2)->active()->get();
     }
 
     /**
@@ -183,6 +188,7 @@ class NotificationRecipientService
 
         return User::query()
             ->where('organization_id', $orgId)
+            ->active()
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->get();

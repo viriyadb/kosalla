@@ -23,6 +23,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Nonaktifkan akun (fitur 17): token milik akun nonaktif tidak sah.
+        \Laravel\Sanctum\Sanctum::authenticateAccessTokensUsing(
+            fn ($token, bool $isValid) => $isValid && (!method_exists($token->tokenable, 'isActive') || $token->tokenable->isActive())
+        );
     }
 }

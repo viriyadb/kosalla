@@ -5,6 +5,8 @@ import {
   updateUser,
   deleteUser,
   getMasterRoles,
+  deactivateUser,
+  activateUser,
 } from "./users";
 
 function mockFetch(data: unknown, ok = true, status = 200) {
@@ -85,6 +87,25 @@ describe("lib/users", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toContain("/api/admin/users/7");
     expect(init.method).toBe("DELETE");
+  });
+
+  it("deactivateUser POSTs the reason and unwraps data", async () => {
+    const fetchMock = mockFetch({ data: { id: 7, is_active: false } });
+
+    expect(await deactivateUser(7, "Keluar")).toEqual({ id: 7, is_active: false });
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain("/api/admin/users/7/deactivate");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ reason: "Keluar" });
+  });
+
+  it("activateUser POSTs to the activate path and unwraps data", async () => {
+    const fetchMock = mockFetch({ data: { id: 7, is_active: true } });
+
+    expect(await activateUser(7)).toEqual({ id: 7, is_active: true });
+
+    expect(fetchMock.mock.calls[0][0]).toContain("/api/admin/users/7/activate");
   });
 
   it("getMasterRoles GETs the master-roles endpoint", async () => {

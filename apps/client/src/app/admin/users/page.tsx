@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import CeoToggle from "@/components/admin/CeoToggle";
+import AccountStatusPanel from "@/components/admin/AccountStatusPanel";
 
 type Org = { id: number; name: string };
 type Loc = { id: number; name: string; organization_id: number };
@@ -535,6 +536,11 @@ export default function AdminUsersPage() {
                         <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", rb.cls)}>
                           {rb.label}
                         </span>
+                        {u.is_active === false && (
+                          <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-700">
+                            Nonaktif
+                          </span>
+                        )}
                         {u.is_ceo && (
                           <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
                             CEO
@@ -642,6 +648,14 @@ export default function AdminUsersPage() {
                   <DetailField icon={<Mail className="size-4" />} label="Email" value={fieldVal(detailUser.email)} />
                   <DetailField icon={<Building2 className="size-4" />} label="Organisasi" value={fieldVal(detailUser.organization?.name)} />
                   <DetailField icon={<MapPin className="size-4" />} label="Lokasi" value={fieldVal(detailUser.location?.name)} />
+                </section>
+
+                {/* Nonaktifkan akun (fitur 17) */}
+                <section className="space-y-3">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                    Status akun
+                  </h3>
+                  <AccountStatusPanel user={detailUser} onSaved={patchUser} />
                 </section>
 
                 {userRoleName(detailUser) === "viriyastaff" && (

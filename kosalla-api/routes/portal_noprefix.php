@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\PortalTicketController;
 
-Route::middleware(['auth:sanctum'])
+Route::middleware(['auth:sanctum', 'active_user'])
     ->prefix('portal')
     ->group(function () {
 

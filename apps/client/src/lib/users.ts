@@ -30,6 +30,10 @@ export type AdminUser = {
   location_id: number | null;
   master_role_id: number | null;
   is_ceo?: boolean;
+  /** Nonaktifkan akun (fitur 17). */
+  is_active?: boolean;
+  deactivated_at?: string | null;
+  deactivation_reason?: string | null;
   organization?: any;
   location?: any;
   master_role?: any;
@@ -63,6 +67,17 @@ export async function updateUser(id: number, payload: any) {
 
 export async function deleteUser(id: number) {
   return apiFetch(`/api/admin/users/${id}`, { method: "DELETE" });
+}
+
+/** Nonaktifkan akun (fitur 17): alasan wajib. */
+export async function deactivateUser(id: number, reason: string): Promise<AdminUser> {
+  const res = await apiFetch(`/api/admin/users/${id}/deactivate`, { method: "POST", body: JSON.stringify({ reason }) });
+  return res.data as AdminUser;
+}
+
+export async function activateUser(id: number): Promise<AdminUser> {
+  const res = await apiFetch(`/api/admin/users/${id}/activate`, { method: "POST" });
+  return res.data as AdminUser;
 }
 
 export async function getMasterRoles() {
