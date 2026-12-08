@@ -115,11 +115,12 @@ export default function AvailabilityBoard({ teams, onChanged }: { teams: Availab
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-2">
                           {m.available ? (
-                            <button type="button" className={btnCls} onClick={() => setAway({ team, member: m })}>
+                            // Lebar tetap: tombol "Alihkan tiket aktif" sejajar antarbaris.
+                            <button type="button" className={cn(btnCls, "w-44 text-center")} onClick={() => setAway({ team, member: m })}>
                               Tandai tidak tersedia
                             </button>
                           ) : (
-                            <button type="button" className={btnCls} disabled={busyId === m.user_id} onClick={() => back(team, m)}>
+                            <button type="button" className={cn(btnCls, "w-44 text-center")} disabled={busyId === m.user_id} onClick={() => back(team, m)}>
                               Tandai tersedia
                             </button>
                           )}
