@@ -43,7 +43,23 @@ class PortalSlaController extends Controller
             'customer_value' => ['required', 'integer', 'min:1', 'max:999'],
             'customer_unit'  => ['required', Rule::in(SlaSetting::UNITS)],
             'business_hours' => ['required', 'boolean'],
+            'work_days'      => ['sometimes', 'required', 'array', 'min:1'],
+            'work_days.*'    => ['integer', 'between:0,6'],
+            'work_start'     => ['sometimes', 'required', 'date_format:H:i'],
+            'work_end'       => ['sometimes', 'required', 'date_format:H:i', 'after:work_start'],
+            'holidays'       => ['sometimes', 'array', 'max:366'],
+            'holidays.*'     => ['date_format:Y-m-d'],
         ], [
+            'work_days.required' => 'Pilih minimal satu hari kerja.',
+            'work_days.min' => 'Pilih minimal satu hari kerja.',
+            'work_days.*.between' => 'Hari kerja tidak dikenal.',
+            'work_start.required' => 'Jam mulai wajib diisi.',
+            'work_start.date_format' => 'Jam mulai tidak valid (format 08:00).',
+            'work_end.required' => 'Jam selesai wajib diisi.',
+            'work_end.date_format' => 'Jam selesai tidak valid (format 17:00).',
+            'work_end.after' => 'Jam selesai harus setelah jam mulai.',
+            'holidays.max' => 'Tanggal libur maksimal 366.',
+            'holidays.*.date_format' => 'Tanggal libur tidak valid.',
             'viriya_value.required' => 'Target Viriya wajib diisi.',
             'viriya_value.integer' => 'Target Viriya harus berupa angka bulat.',
             'viriya_value.min' => 'Target minimal 1.',
@@ -55,6 +71,15 @@ class PortalSlaController extends Controller
             'viriya_unit.in' => 'Satuan harus jam atau hari.',
             'customer_unit.in' => 'Satuan harus jam atau hari.',
         ]);
+
+        if (isset($data['work_days'])) {
+            $data['work_days'] = array_values(array_unique(array_map('intval', $data['work_days'])));
+            sort($data['work_days']);
+        }
+        if (isset($data['holidays'])) {
+            $data['holidays'] = array_values(array_unique($data['holidays']));
+            sort($data['holidays']);
+        }
 
         $set = SlaSetting::query()->orderBy('id')->first() ?? new SlaSetting();
         $set->fill($data + ['updated_by' => $request->user()->id])->save();
@@ -103,6 +128,11 @@ class PortalSlaController extends Controller
             'customer_value' => (int) $set->customer_value,
             'customer_unit'  => $set->customer_unit,
             'business_hours' => (bool) $set->business_hours,
+            'work_days'      => $set->workDays(),
+            'work_start'     => $set->work_start ?: '08:00',
+            'work_end'       => $set->work_end ?: '17:00',
+            'holidays'       => $set->holidayDates(),
+            'work_hours_label' => $set->workHoursLabel(),
             'updated_at'     => $set->updated_at?->toISOString(),
             'can_edit'       => (int) $request->user()->master_role_id === 1,
         ];

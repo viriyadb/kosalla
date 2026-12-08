@@ -17,7 +17,7 @@ describe("lib/sla", () => {
     expect(await getSlaSettings()).toEqual({ viriya_value: 4 });
     expect(mocked).toHaveBeenLastCalledWith("/portal/sla/settings");
 
-    const payload = { viriya_value: 2, viriya_unit: "jam" as const, customer_value: 1, customer_unit: "hari" as const, business_hours: true };
+    const payload = { viriya_value: 2, viriya_unit: "jam" as const, customer_value: 1, customer_unit: "hari" as const, business_hours: true, work_days: [1, 2, 3, 4, 5], work_start: "08:00", work_end: "17:00", holidays: [] };
     await saveSlaSettings(payload);
     expect(mocked).toHaveBeenLastCalledWith("/portal/sla/settings", { method: "PUT", body: JSON.stringify(payload) });
   });

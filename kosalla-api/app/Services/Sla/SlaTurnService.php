@@ -67,7 +67,7 @@ class SlaTurnService
 
     private function assess(string $side, Carbon $start, Carbon $end, bool $running, bool $byClosing, SlaSetting $set): array
     {
-        $minutes = $this->minutes($start, $end, $set->business_hours);
+        $minutes = $this->minutes($start, $end, $set);
         $target = $side === 'work' ? null : $set->targetMinutes($side);
 
         if ($target === null || ($side === 'customer' && $byClosing)) {
@@ -91,27 +91,34 @@ class SlaTurnService
         ];
     }
 
-    /** Lama dalam menit; mode jam kerja hanya menghitung Senin–Jumat 08.00–17.00 WIB. */
-    public function minutes(CarbonInterface $a, CarbonInterface $b, bool $business): int
+    /**
+     * Lama dalam menit. Mode jam kerja hanya menghitung hari kerja dan jam kerja
+     * dari pengaturan (default Senin–Jumat 08.00–17.00 WIB), tanggal libur dilewati.
+     */
+    public function minutes(CarbonInterface $a, CarbonInterface $b, SlaSetting $set): int
     {
         if ($b <= $a) {
             return 0;
         }
-        if (!$business) {
+        if (!$set->business_hours) {
             return intdiv($b->getTimestamp() - $a->getTimestamp(), 60);
         }
 
         $tz = SlaSetting::TIMEZONE;
         $from = Carbon::instance($a)->setTimezone($tz);
         $to = Carbon::instance($b)->setTimezone($tz);
+        $workDays = array_flip($set->workDays());
+        $holidays = array_flip($set->holidayDates());
+        $startMinute = $set->startMinute();
+        $endMinute = $set->endMinute();
         $seconds = 0;
 
         for ($day = $from->copy()->startOfDay(); $day < $to; $day->addDay()) {
-            if ($day->isWeekend()) {
+            if (!isset($workDays[$day->dayOfWeek]) || isset($holidays[$day->toDateString()])) {
                 continue;
             }
-            $open = $day->copy()->setTime(SlaSetting::WORK_START, 0);
-            $shut = $day->copy()->setTime(SlaSetting::WORK_END, 0);
+            $open = $day->copy()->addMinutes($startMinute);
+            $shut = $day->copy()->addMinutes($endMinute);
             $lo = $from->greaterThan($open) ? $from : $open;
             $hi = $to->lessThan($shut) ? $to : $shut;
             if ($hi > $lo) {
