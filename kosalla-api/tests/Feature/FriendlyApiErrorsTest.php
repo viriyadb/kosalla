@@ -78,16 +78,13 @@ class FriendlyApiErrorsTest extends ApiTestCase
     {
         $this->actingAsRole('superadmin');
 
-        $this->postJson('/api/admin/contracts', [])
-            ->assertStatus(422)
-            ->assertJsonPath('message', 'Organisasi wajib diisi. (dan 3 kesalahan lain)')
-            ->assertJsonPath('errors.contract_number.0', 'Nomor kontrak wajib diisi.')
-            ->assertJsonPath('errors.end_date.0', 'Tanggal akhir wajib diisi.');
-
         $taken = User::factory()->create();
         $this->postJson('/api/admin/users', ['email' => $taken->email])
             ->assertStatus(422)
-            ->assertJsonPath('errors.email.0', 'Email ini sudah dipakai. Gunakan yang lain.');
+            ->assertJsonPath('message', 'Nama wajib diisi. (dan 4 kesalahan lain)')
+            ->assertJsonPath('errors.email.0', 'Email ini sudah dipakai. Gunakan yang lain.')
+            ->assertJsonPath('errors.organization_id.0', 'Organisasi wajib diisi.')
+            ->assertJsonPath('errors.master_role_id.0', 'Peran wajib diisi.');
     }
 
     public function test_wrong_password_message_is_in_indonesian(): void
