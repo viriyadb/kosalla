@@ -1,3 +1,4 @@
+import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 const RAW =
   process.env.NEXT_PUBLIC_API_URL ||
   process.env.NEXT_PUBLIC_API_BASE_URL ||
@@ -27,7 +28,7 @@ function clearTokenClient() {
 }
 
 async function setSessionCookie(token: string) {
-  const cookieRes = await fetch("/api/session", {
+  const cookieRes = await fetchOrExplain("/api/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -35,11 +36,11 @@ async function setSessionCookie(token: string) {
     body: JSON.stringify({ token }),
   });
 
-  if (!cookieRes.ok) throw new Error("Failed to set session cookie");
+  if (!cookieRes.ok) throw new Error("Gagal menyimpan sesi login. Coba lagi.");
 }
 
 async function clearSessionCookie() {
-  await fetch("/api/session", {
+  await fetchOrExplain("/api/session", {
     method: "DELETE",
     credentials: "include",
     cache: "no-store",
@@ -47,7 +48,7 @@ async function clearSessionCookie() {
 }
 
 export async function login(email: string, password: string): Promise<LoginResponse> {
-  const res = await fetch(`${API_BASE}/auth/login`, {
+  const res = await fetchOrExplain(`${API_BASE}/auth/login`, {
     method: "POST",
     headers: {
       Accept: "application/json",
@@ -60,7 +61,7 @@ export async function login(email: string, password: string): Promise<LoginRespo
 
   const data = await res.json().catch(() => null);
 
-  if (!res.ok) throw new Error(data?.message || `Login failed (${res.status})`);
+  if (!res.ok) throw new Error(httpErrorMessage(res.status, data));
   if (!data?.token) throw new Error("Login response missing token");
 
   // 1) client (api.ts getToken())
@@ -76,7 +77,7 @@ export async function me() {
   const token = getTokenClient();
   if (!token) throw new Error("Unauthenticated");
 
-  const res = await fetch(`${API_BASE}/auth/me`, {
+  const res = await fetchOrExplain(`${API_BASE}/auth/me`, {
     method: "GET",
     headers: {
       Accept: "application/json",
@@ -90,7 +91,7 @@ export async function me() {
   if (!res.ok) {
     clearTokenClient();
     await clearSessionCookie();
-    throw new Error(data?.message || `Me failed (${res.status})`);
+    throw new Error(httpErrorMessage(res.status, data));
   }
 
   return data;
@@ -100,7 +101,7 @@ export async function logout() {
   const token = getTokenClient();
 
   if (token) {
-    await fetch(`${API_BASE}/auth/logout`, {
+    await fetchOrExplain(`${API_BASE}/auth/logout`, {
       method: "POST",
       headers: {
         Accept: "application/json",
@@ -125,7 +126,7 @@ export async function updateProfile(payload: ProfileContact) {
   const token = getTokenClient();
   if (!token) throw new Error("Unauthenticated");
 
-  const res = await fetch(`${API_BASE}/auth/profile`, {
+  const res = await fetchOrExplain(`${API_BASE}/auth/profile`, {
     method: "PUT",
     headers: {
       Accept: "application/json",
@@ -161,7 +162,7 @@ export async function changePassword(
   const token = getTokenClient();
   if (!token) throw new Error("Unauthenticated");
 
-  const res = await fetch(`${API_BASE}/auth/change-password`, {
+  const res = await fetchOrExplain(`${API_BASE}/auth/change-password`, {
     method: "POST",
     headers: {
       Accept: "application/json",
@@ -179,7 +180,7 @@ export async function changePassword(
       data?.message ||
       data?.errors?.current_password?.[0] ||
       data?.errors?.password?.[0] ||
-      `Change password failed (${res.status})`;
+      httpErrorMessage(res.status);
     throw new Error(msg);
   }
 

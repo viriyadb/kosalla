@@ -22,7 +22,7 @@ class PortalTicketController extends Controller
         $user = $request->user();
 
         if (!$user?->organization_id) {
-            return response()->json(['message' => 'User belum punya organization_id'], 422);
+            return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);
         }
 
         $perPage = (int) $request->query('per_page', 20);
@@ -178,10 +178,10 @@ class PortalTicketController extends Controller
         $user = $request->user();
 
         if (!$user?->organization_id) {
-            return response()->json(['message' => 'User belum punya organization_id'], 422);
+            return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);
         }
         if (!$user?->location_id) {
-            return response()->json(['message' => 'User belum punya location_id'], 422);
+            return response()->json(['message' => 'Akun Anda belum punya lokasi. Hubungi admin Viriya.'], 422);
         }
 
         // Pastikan kontrak organisasi masih aktif
@@ -341,7 +341,7 @@ class PortalTicketController extends Controller
 
         if (!$isInternal) {
             if (!$user?->organization_id || (int) $ticket->organization_id !== (int) $user->organization_id) {
-                return response()->json(['message' => 'Forbidden'], 403);
+                return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
             }
         }
 
@@ -359,7 +359,7 @@ class PortalTicketController extends Controller
                     ->pluck('organization_id');
 
                 if (!$orgIds->contains((int) $ticket->organization_id)) {
-                    return response()->json(['message' => 'Forbidden'], 403);
+                    return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
                 }
             }
         }

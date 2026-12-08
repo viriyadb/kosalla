@@ -50,7 +50,7 @@ class TicketAttachmentController extends Controller
         if ($isInternal) return null;
 
         if (!$user?->organization_id || (int)$ticket->organization_id !== (int)$user->organization_id) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
         return null;
     }
@@ -168,7 +168,7 @@ class TicketAttachmentController extends Controller
         if (($role === 'custstaff' || (int)$user->master_role_id === 3) && $attachment->ticket_comment_id) {
             $attachment->loadMissing('comment:id,is_internal');
             if ($attachment->comment && (bool)$attachment->comment->is_internal) {
-                return response()->json(['message' => 'Forbidden'], 403);
+                return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
             }
         }
 

@@ -102,7 +102,7 @@ class PortalTicketTransferControllerTest extends ApiTestCase
 
         $this->getJson("/api/portal/transfer-targets/{$ticket->id}")
             ->assertStatus(403)
-            ->assertJsonPath('message', 'Forbidden');
+            ->assertJsonPath('message', 'Anda tidak punya akses untuk tindakan ini.');
     }
 
     // ---------------------------------------------------------------------

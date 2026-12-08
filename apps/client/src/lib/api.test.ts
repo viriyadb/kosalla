@@ -85,7 +85,7 @@ describe("lib/api apiFetch", () => {
     await expect(apiFetch("/oops")).rejects.toThrow("Boom");
   });
 
-  it("throws HTTP <status> when the error body has no message", async () => {
+  it("throws a plain status message when the error body has no message", async () => {
     mockFetch({
       ok: false,
       status: 418,
@@ -94,7 +94,7 @@ describe("lib/api apiFetch", () => {
       },
     });
 
-    await expect(apiFetch("/teapot")).rejects.toThrow("HTTP 418");
+    await expect(apiFetch("/teapot")).rejects.toThrow("Permintaan gagal (kode 418). Coba lagi.");
   });
 
   it("returns undefined on 204 without calling json()", async () => {
@@ -140,7 +140,7 @@ describe("lib/api downloadWithAuth", () => {
     mockFetch({ ok: false, status: 403 });
 
     await expect(downloadWithAuth("https://x/file")).rejects.toThrow(
-      "Download gagal: 403"
+      "Anda tidak punya akses untuk tindakan ini."
     );
   });
 

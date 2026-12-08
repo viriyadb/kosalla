@@ -1,3 +1,4 @@
+import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "https://api.kosalla.viriyadb.com";
 
 export type Location = {
@@ -23,7 +24,7 @@ async function apiFetch(path: string, init: RequestInit = {}) {
 
   console.log("🌐 [LOC API] request", { url, method });
 
-  const res = await fetch(url, {
+  const res = await fetchOrExplain(url, {
     ...init,
     headers: {
       Accept: "application/json",
@@ -38,7 +39,7 @@ async function apiFetch(path: string, init: RequestInit = {}) {
 
   console.log("📥 [LOC API] response", { url, status: res.status, data });
 
-  if (!res.ok) throw new Error(data?.message ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(httpErrorMessage(res.status, data));
   return data;
 }
 

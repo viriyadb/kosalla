@@ -48,7 +48,7 @@ export default function LocationsPage() {
       await loadOrgs();
     } catch (e: any) {
       console.error("❌ [LOC PAGE] load error", e);
-      setError(e?.message ?? "Failed to load");
+      setError(e?.message ?? "Gagal memuat data.");
     } finally {
       setLoading(false);
     }
@@ -65,7 +65,7 @@ export default function LocationsPage() {
     setBranchId("");
     loadLocs(selectedOrgId).catch((e: any) => {
       console.error("❌ [LOC PAGE] load locs error", e);
-      setError(e?.message ?? "Failed to load locations");
+      setError(e?.message ?? "Gagal memuat daftar lokasi.");
     });
     listBranches(selectedOrgId)
       .then(setBranches)
@@ -98,7 +98,7 @@ export default function LocationsPage() {
       await loadLocs(selectedOrgId);
     } catch (e: any) {
       console.error("❌ [LOC PAGE] create error", e);
-      setError(e?.message ?? "Failed to create location");
+      setError(e?.message ?? "Gagal membuat lokasi.");
     }
   }
 
@@ -116,7 +116,7 @@ export default function LocationsPage() {
       if (selectedOrgId) await loadLocs(selectedOrgId);
     } catch (e: any) {
       console.error("❌ [LOC PAGE] delete error", e);
-      setError(e?.message ?? "Failed to delete location");
+      setError(e?.message ?? "Gagal menghapus lokasi.");
     }
   }
 

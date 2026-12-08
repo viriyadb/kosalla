@@ -66,7 +66,7 @@ class TicketCloseControllerTest extends ApiTestCase
             ->assertOk()
             ->assertJsonFragment([
                 'ok'      => true,
-                'message' => 'Ticket sudah closed.',
+                'message' => 'Tiket ini sudah ditutup.',
             ]);
     }
 }

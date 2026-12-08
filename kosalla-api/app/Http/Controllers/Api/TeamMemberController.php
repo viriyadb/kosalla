@@ -73,7 +73,7 @@ class TeamMemberController extends Controller
         ]);
 
         if (!$teamGroup->users()->where('users.id', $user->id)->exists()) {
-            return response()->json(['message' => 'User is not a member of this team group'], 404);
+            return response()->json(['message' => 'Pengguna ini bukan anggota divisi tersebut.'], 404);
         }
 
         $pivot = [];

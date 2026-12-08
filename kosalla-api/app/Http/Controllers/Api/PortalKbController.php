@@ -28,14 +28,14 @@ class PortalKbController extends Controller
             $reqOrg = (int) $request->query('org_id', 0);
             if ($reqOrg <= 0) {
                 abort(response()->json([
-                    'message' => 'Superadmin wajib memilih org_id (contoh: ?org_id=6)'
+                    'message' => 'Pilih organisasi terlebih dahulu.'
                 ], 422));
             }
             return $reqOrg;
         }
 
         if (!$user?->organization_id) {
-            abort(response()->json(['message' => 'User belum punya organization_id'], 422));
+            abort(response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422));
         }
 
         $orgId = (int) $user->organization_id;
@@ -144,10 +144,10 @@ class PortalKbController extends Controller
                 DB::raw('COALESCE(k.updated_at, k.published_at, k.created_at) as updated_at'),
             ]);
 
-        if (!$row) return response()->json(['message' => 'Not found'], 404);
+        if (!$row) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
 
         if (!in_array((int) $row->product_id, $ownedProductIds, true)) {
-            return response()->json(['message' => 'Forbidden (product not owned)'], 403);
+            return response()->json(['message' => 'Produk ini bukan milik organisasi Anda.'], 403);
         }
 
         return response()->json($row);
@@ -189,11 +189,11 @@ class PortalKbController extends Controller
             ]);
 
         if (!$row) {
-            return response()->json(['message' => 'Not found'], 404);
+            return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
         }
 
         if (!in_array((int) $row->product_id, $ownedProductIds, true)) {
-            return response()->json(['message' => 'Forbidden (product not owned)'], 403);
+            return response()->json(['message' => 'Produk ini bukan milik organisasi Anda.'], 403);
         }
 
         // Privasi: custstaff (role 3) tidak perlu lihat reviewer/publisher internal.

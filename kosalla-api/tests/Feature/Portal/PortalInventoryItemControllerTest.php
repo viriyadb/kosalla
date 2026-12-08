@@ -42,7 +42,7 @@ class PortalInventoryItemControllerTest extends ApiTestCase
 
         $this->getJson('/api/portal/inventory-items')
             ->assertStatus(422)
-            ->assertJsonPath('message', 'User belum punya organization_id');
+            ->assertJsonPath('message', 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.');
     }
 
     public function test_index_can_filter_by_active_flag(): void

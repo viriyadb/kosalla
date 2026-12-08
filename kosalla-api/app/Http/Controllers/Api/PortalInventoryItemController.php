@@ -17,7 +17,7 @@ class PortalInventoryItemController extends Controller
         $user = $request->user();
 
         if (!$user?->organization_id) {
-            return response()->json(['message' => 'User belum punya organization_id'], 422);
+            return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);
         }
 
         $items = InventoryItem::query()

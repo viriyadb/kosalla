@@ -21,7 +21,7 @@ class AuthController extends Controller
 
         // Check if user exists and password matches
         if (!$user || !Hash::check($request->password, $user->password)) {
-            return response()->json(['message' => 'Invalid credentials'], 422);
+            return response()->json(['message' => 'Email atau kata sandi salah.'], 422);
         }
 
         // Generate token for the user

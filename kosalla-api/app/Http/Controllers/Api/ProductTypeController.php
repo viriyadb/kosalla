@@ -31,7 +31,7 @@ class ProductTypeController extends Controller
             ->exists();
 
         if ($exists) {
-            return response()->json(['message' => 'Code already exists for this organization'], 422);
+            return response()->json(['message' => 'Kode ini sudah dipakai di organisasi ini. Gunakan kode lain.'], 422);
         }
 
         $pt = ProductType::create($data);
@@ -57,7 +57,7 @@ class ProductTypeController extends Controller
             ->exists();
 
         if ($exists) {
-            return response()->json(['message' => 'Code already exists for this organization'], 422);
+            return response()->json(['message' => 'Kode ini sudah dipakai di organisasi ini. Gunakan kode lain.'], 422);
         }
 
         $productType->update($data);

@@ -76,7 +76,7 @@ async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
     img.src = url;
     await new Promise<void>((res, rej) => {
       img.onload = () => res();
-      img.onerror = () => rej(new Error("Failed to load image"));
+      img.onerror = () => rej(new Error("Gambar gagal dimuat."));
     });
     return img;
   } finally {

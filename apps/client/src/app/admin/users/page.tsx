@@ -379,7 +379,7 @@ export default function AdminUsersPage() {
                   </b>
                 ) : (
                   <span className="text-red-600">
-                    Org ini belum punya location (Create user akan ditolak)
+                    Organisasi ini belum punya lokasi, jadi pengguna baru belum bisa dibuat.
                   </span>
                 )}
                 {locs.length > 1 ? (

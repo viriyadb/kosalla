@@ -1,3 +1,4 @@
+import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 // src/lib/api.ts
 
 const RAW =
@@ -61,7 +62,7 @@ export async function apiFetch<T>(
   }
   // =========================
 
-  const res = await fetch(url, {
+  const res = await fetchOrExplain(url, {
     ...options,
     method, // ? override biar konsisten
     headers,
@@ -70,12 +71,11 @@ export async function apiFetch<T>(
   });
 
   if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
+    let data: unknown = null;
     try {
-      const data = await res.json();
-      msg = data?.message ?? msg;
+      data = await res.json();
     } catch {}
-    throw new Error(msg);
+    throw new Error(httpErrorMessage(res.status, data));
   }
 
   // kalau response 204, jangan json()
@@ -93,7 +93,7 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
 
   const url = `${API_BASE}${path}`;
 
-  const res = await fetch(url, {
+  const res = await fetchOrExplain(url, {
     method: "POST",
     body: formData,
     headers,
@@ -102,12 +102,11 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
   });
 
   if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
+    let data: unknown = null;
     try {
-      const data = await res.json();
-      msg = data?.message ?? msg;
+      data = await res.json();
     } catch {}
-    throw new Error(msg);
+    throw new Error(httpErrorMessage(res.status, data));
   }
 
   if (res.status === 204) return undefined as T;
@@ -119,13 +118,13 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
 export async function downloadWithAuth(url: string, filename?: string) {
   const token = getToken();
 
-  const res = await fetch(url, {
+  const res = await fetchOrExplain(url, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     credentials: "include",
     cache: "no-store",
   });
 
-  if (!res.ok) throw new Error(`Download gagal: ${res.status}`);
+  if (!res.ok) throw new Error(httpErrorMessage(res.status));
 
   const blob = await res.blob();
   const blobUrl = URL.createObjectURL(blob);

@@ -41,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Pesan error API yang mudah dimengerti (bukan SQL mentah / teks Inggris).
+        \App\Exceptions\FriendlyApiErrors::register($exceptions);
     })->create();
 

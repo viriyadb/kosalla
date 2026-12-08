@@ -55,10 +55,10 @@ class TicketCommentController extends Controller
 
         // non-internal wajib match org
         if (!$user?->organization_id) {
-            return response()->json(['message' => 'User belum punya organization'], 422);
+            return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);
         }
         if ((int)$ticket->organization_id !== (int)$user->organization_id) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
         return null;
     }
@@ -196,7 +196,7 @@ class TicketCommentController extends Controller
         $status = strtolower((string) $ticket->status);
         $isClosed = in_array($status, ['closed', 'close'], true);
         if ($isClosed && !$this->isInternalStaffById($user) && !$this->isInternalStaffByName($role)) {
-            return response()->json(['message' => 'Ticket sudah closed.'], 403);
+            return response()->json(['message' => 'Tiket ini sudah ditutup.'], 403);
         }
 
         $validated = $request->validate([

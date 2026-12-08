@@ -28,7 +28,7 @@ class TicketController extends Controller
     {
         $user = $request->user();
         if (!$user?->organization_id) {
-            return response()->json(['message' => 'User belum punya organization'], 422);
+            return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);
         }
 
         $perPage = (int) $request->query('per_page', 20);
@@ -234,7 +234,7 @@ class TicketController extends Controller
     {
         $user = $request->user();
         if (!$user?->organization_id) {
-            return response()->json(['message' => 'User belum punya organization'], 422);
+            return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);
         }
 
         // ✅ buat ticket di transaction, tapi kirim email setelah commit
@@ -299,7 +299,7 @@ class TicketController extends Controller
         $user = $request->user();
 
         if (!$user?->organization_id || $ticket->organization_id !== $user->organization_id) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $ticket->load([
@@ -345,7 +345,7 @@ class TicketController extends Controller
     {
         // Pertahanan berlapis: route sudah di grup admin, tegakkan lagi role di sini.
         if ((int) $request->user()?->master_role_id !== 1) {
-            return response()->json(['message' => 'Forbidden: hanya superadmin yang boleh menghapus permanen'], 403);
+            return response()->json(['message' => 'Hanya superadmin yang boleh menghapus permanen.'], 403);
         }
 
         $ticketId = $ticket->id;

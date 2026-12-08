@@ -446,7 +446,7 @@ export default function TicketDetailPage() {
     setChatError("");
     setChatFileError("");
     if (!ticketId || busy) return;
-    if (!canSend) { setChatError("Ticket sudah closed."); return; }
+    if (!canSend) { setChatError("Tiket ini sudah ditutup."); return; }
 
     const text = stripHtmlToText(chatBody);
     const hasImg = hasImageTag(chatBody);
