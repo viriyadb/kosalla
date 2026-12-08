@@ -53,6 +53,19 @@ describe("TicketFacts", () => {
     expect(screen.getByText("1 file").className).toContain("font-semibold");
   });
 
+  it("looks like the other detail cards: a white card titled Ringkasan, each fact in its own bordered box", () => {
+    const { container } = render(<TicketFacts facts={facts} />);
+
+    const card = container.firstElementChild as HTMLElement;
+    expect(card.className).toContain("bg-white");
+    expect(card.className).toContain("rounded-2xl");
+    expect(screen.getByRole("heading", { name: "Ringkasan" })).toBeTruthy();
+    const boxes = container.querySelectorAll("dl > div");
+    expect(boxes).toHaveLength(facts.length);
+    expect((boxes[0] as HTMLElement).className).toContain("rounded-xl");
+    expect((boxes[0] as HTMLElement).className).toContain("border");
+  });
+
   it("renders nothing when there are no facts", () => {
     const { container } = render(<TicketFacts facts={[]} />);
     expect(container.innerHTML).toBe("");
