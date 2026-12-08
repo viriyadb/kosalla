@@ -26,3 +26,15 @@ export function appendMentions(fd: FormData, chosen: MentionUser[]): void {
 export function mentionLine(mentions: MentionUser[]): string {
   return mentions.map((m) => `@${m.name}`).join(", ");
 }
+
+/**
+ * Teks sebelum kursor diakhiri "@kata" → kata yang sedang dicari (boleh kosong).
+ * "@" harus di awal atau setelah spasi (bukan e-mail), maksimal 3 kata, tanpa spasi ganda.
+ */
+export function mentionQueryAt(textBefore: string): string | null {
+  const m = /(?:^|\s)@([\p{L}\p{N}.' ]{0,40})$/u.exec(textBefore);
+  if (!m) return null;
+  const q = m[1];
+  if (/\s{2}/.test(q) || q.trim().split(/\s+/).filter(Boolean).length > 3) return null;
+  return q;
+}

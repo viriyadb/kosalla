@@ -1,7 +1,8 @@
 // apps/client/src/components/portal/RichTextEditorClient.tsx
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { filterCandidates, mentionQueryAt, type MentionUser } from "@/lib/mentions";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Node, mergeAttributes, CommandProps } from "@tiptap/core";
@@ -29,9 +30,20 @@ const TableRow: any = (TableRowExt as any).TableRow ?? (TableRowExt as any).defa
 const TableHeader: any = (TableHeaderExt as any).TableHeader ?? (TableHeaderExt as any).default;
 const TableCell: any = (TableCellExt as any).TableCell ?? (TableCellExt as any).default;
 
+/**
+ * Mention rekan dengan mengetik "@" (fitur 14, hanya catatan internal).
+ * `load` memuat kandidat sekali; `exclude` = yang sudah disebut; `onPick` dipanggil saat dipilih.
+ */
+export type EditorMention = {
+  load: () => Promise<MentionUser[]>;
+  exclude: MentionUser[];
+  onPick: (u: MentionUser) => void;
+};
+
 type Props = {
   value: string;
   onChange: (html: string) => void;
+  mention?: EditorMention;
 };
 
 // ============================
@@ -394,7 +406,23 @@ function MenuItem({
   );
 }
 
-export default function RichTextEditorClient({ value, onChange }: Props) {
+export default function RichTextEditorClient({ value, onChange, mention }: Props) {
+  // ── Mention "@" (fitur 14) ──────────────────────────────────────────────
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const mentionRef = useRef(mention);
+  const [people, setPeople] = useState<MentionUser[] | null>(null);
+  const [atQuery, setAtQuery] = useState<string | null>(null);
+  const [atPos, setAtPos] = useState<{ left: number; top: number } | null>(null);
+  const [atIndex, setAtIndex] = useState(0);
+  const atRef = useRef<{ query: string | null; options: MentionUser[]; index: number }>({ query: null, options: [], index: 0 });
+
+  const atOptions = atQuery === null || !people || !mention ? [] : filterCandidates(people, atQuery, mention.exclude).slice(0, 6);
+  // Ref dibaca handler editor (dibuat sekali oleh useEditor); diperbarui setelah render.
+  useEffect(() => {
+    mentionRef.current = mention;
+    atRef.current = { query: atQuery, options: atOptions, index: atIndex };
+  });
+
   const [fontFamily, setFontFamily] = useState("Courier New");
   const [fontSize, setFontSize] = useState(12);
 
@@ -444,8 +472,30 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
     immediatelyRender: false,
     onUpdate({ editor }) {
       onChange(editor.getHTML());
+      detectMention(editor);
+    },
+    onSelectionUpdate({ editor }) {
+      detectMention(editor);
     },
     editorProps: {
+      handleKeyDown(_view, event) {
+        const at = atRef.current;
+        if (at.query === null || at.options.length === 0) return false;
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          setAtIndex((i) => (i + step + at.options.length) % at.options.length);
+          return true;
+        }
+        if (event.key === "Enter" || event.key === "Tab") {
+          pickRef.current?.(at.options[at.index] ?? at.options[0]);
+          return true;
+        }
+        if (event.key === "Escape") {
+          setAtQuery(null);
+          return true;
+        }
+        return false;
+      },
       attributes: {
         class:
           "h-[660px] overflow-y-auto w-full bg-white p-4 text-sm outline-none focus:outline-none border-t border-gray-200",
@@ -524,6 +574,34 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
         return true;
       },
     },
+  });
+
+  // Cari "@kata" tepat sebelum kursor; tampilkan daftar rekan di posisi kursor.
+  function detectMention(ed: NonNullable<typeof editor>) {
+    if (!mentionRef.current) return;
+    const { from, empty } = ed.state.selection;
+    const before = empty ? ed.state.doc.textBetween(Math.max(0, from - 45), from, "\n", "\n") : "";
+    const q = empty ? mentionQueryAt(before) : null;
+    setAtQuery(q);
+    setAtIndex(0);
+    if (q === null) return;
+    if (people === null) {
+      mentionRef.current.load().then(setPeople).catch(() => setPeople([]));
+    }
+    const box = wrapRef.current?.getBoundingClientRect();
+    const c = ed.view.coordsAtPos(from);
+    if (box) setAtPos({ left: Math.min(c.left - box.left, box.width - 260), top: c.bottom - box.top + 4 });
+  }
+
+  const pickRef = useRef<((u: MentionUser) => void) | null>(null);
+  useEffect(() => {
+    pickRef.current = (u: MentionUser) => {
+      if (!editor || atQuery === null) return;
+      const { from } = editor.state.selection;
+      editor.chain().focus().deleteRange({ from: from - atQuery.length - 1, to: from }).insertContent(`@${u.name} `).run();
+      mention?.onPick(u);
+      setAtQuery(null);
+    };
   });
 
   // Sync value from parent
@@ -639,7 +717,7 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
   };
 
   return (
-    <div className="w-full border border-gray-300 rounded overflow-hidden bg-white">
+    <div ref={wrapRef} className="relative w-full border border-gray-300 rounded overflow-hidden bg-white">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-white px-3 py-2">
         {/* Undo/Redo */}
@@ -898,6 +976,36 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
       {hint ? <div className="border-b bg-slate-50 px-3 py-2 text-xs text-slate-600">{hint}</div> : null}
 
       <EditorContent editor={ed} />
+
+      {mention && atQuery !== null && atPos && (
+        <ul
+          role="listbox"
+          aria-label="Sebut rekan"
+          className="absolute z-30 w-64 rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
+          style={{ left: Math.max(8, atPos.left), top: atPos.top }}
+        >
+          {people === null ? (
+            <li className="px-2 py-1.5 text-xs text-slate-500">Memuat rekan…</li>
+          ) : atOptions.length === 0 ? (
+            <li className="px-2 py-1.5 text-xs text-slate-500">Tidak ada rekan yang cocok.</li>
+          ) : (
+            atOptions.map((u, i) => (
+              <li
+                key={u.id}
+                role="option"
+                aria-selected={i === atIndex}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pickRef.current?.(u);
+                }}
+                className={`cursor-pointer rounded-md px-2 py-1.5 text-sm ${i === atIndex ? "bg-amber-50 text-amber-900" : "text-slate-800 hover:bg-slate-50"}`}
+              >
+                @{u.name}
+              </li>
+            ))
+          )}
+        </ul>
+      )}
     </div>
   );
 }
