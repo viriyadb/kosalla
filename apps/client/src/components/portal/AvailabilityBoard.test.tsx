@@ -132,6 +132,17 @@ describe("AvailabilityBoard", () => {
     expect(scroll.contains(screen.getByRole("button", { name: "Simpan pengalihan" }))).toBe(false);
   });
 
+  it("gives the availability toggle one fixed width so the reassign buttons line up", () => {
+    render(<AvailabilityBoard teams={[team]} onChanged={() => {}} />);
+
+    const toggles = [
+      ...screen.getAllByRole("button", { name: "Tandai tidak tersedia" }),
+      ...screen.getAllByRole("button", { name: "Tandai tersedia" }),
+    ];
+    expect(toggles.length).toBeGreaterThan(1);
+    toggles.forEach((b) => expect(b.className).toContain("w-44"));
+  });
+
   it("explains when there is no division to manage", () => {
     render(<AvailabilityBoard teams={[]} onChanged={vi.fn()} />);
     expect(screen.getByText("Anda bukan Team Lead divisi mana pun.")).toBeTruthy();
