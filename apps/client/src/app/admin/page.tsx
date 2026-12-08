@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useAdminSearch } from "@/components/admin/AdminShell";
 import { DashboardOverview } from "@/components/admin/DashboardOverview";
+import TicketStatsPanel from "@/components/admin/TicketStatsPanel";
 import { externalModules, internalModules, type AdminModule } from "@/components/admin/admin-modules";
 
 function ModuleCard({ module }: { module: AdminModule }) {
@@ -60,6 +61,9 @@ export default function AdminPage() {
 
       {/* Analitik tiket & SLA — real-time (polling) */}
       <DashboardOverview />
+
+      {/* Statistik tiket masuk/selesai + per produk (fitur 19 fase 2) */}
+      <TicketStatsPanel />
 
       {/* Modul konfigurasi */}
       {external.length > 0 && (
