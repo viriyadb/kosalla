@@ -53,21 +53,22 @@ const pill = (on: boolean) =>
     on ? "border-teal-200 bg-teal-50 text-teal-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
   );
 
-/** Grafik batang berpasangan: masuk (teal) dan selesai (indigo) per hari/minggu/bulan. */
+/** Grafik garis: masuk (teal) dan selesai (indigo) per hari/minggu/bulan. */
 function TrendChart({ buckets }: { buckets: StatsBucket[] }) {
   const W = 760;
-  const H = 210;
-  const m = { l: 30, r: 8, t: 10, b: 24 };
+  const H = 220;
+  const m = { l: 30, r: 12, t: 12, b: 24 };
   const iw = W - m.l - m.r;
   const ih = H - m.t - m.b;
-  const n = Math.max(1, buckets.length);
+  const n = buckets.length;
   const { step, top } = niceScale(Math.max(0, ...buckets.map((b) => Math.max(b.in, b.out))));
-  const slot = iw / n;
-  const bar = Math.max(1.5, Math.min(14, slot * 0.36));
+  const X = (i: number) => m.l + (n <= 1 ? iw / 2 : (iw * i) / (n - 1));
   const Y = (v: number) => m.t + ih - (ih * v) / top;
   const ticks: number[] = [];
   for (let v = 0; v <= top; v += step) ticks.push(v);
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 70))));
+  const line = (key: "in" | "out") => buckets.map((b, i) => `${i === 0 ? "M" : "L"}${X(i).toFixed(1)},${Y(b[key]).toFixed(1)}`).join(" ");
+  const dot = n > 60 ? 1.5 : 2.5;
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Grafik tiket masuk dan selesai">
@@ -79,21 +80,22 @@ function TrendChart({ buckets }: { buckets: StatsBucket[] }) {
           </text>
         </g>
       ))}
-      {buckets.map((b, i) => {
-        const cx = m.l + slot * i + slot / 2;
-        return (
-          <g key={b.start}>
-            <title>{`${b.label}${b.partial ? " (sebagian)" : ""}: masuk ${b.in}, selesai ${b.out}`}</title>
-            <rect x={cx - bar - 1} y={Y(b.in)} width={bar} height={Math.max(0, m.t + ih - Y(b.in))} rx={2} fill={IN_CLR} />
-            <rect x={cx + 1} y={Y(b.out)} width={bar} height={Math.max(0, m.t + ih - Y(b.out))} rx={2} fill={OUT_CLR} />
-            {(n - 1 - i) % every === 0 && (
-              <text x={cx} y={H - 6} textAnchor="middle" fontSize={10} fill="#94a3b8">
-                {b.label}
-              </text>
-            )}
-          </g>
-        );
-      })}
+      {buckets.map((b, i) =>
+        (n - 1 - i) % every === 0 ? (
+          <text key={`x-${b.start}`} x={X(i)} y={H - 6} textAnchor="middle" fontSize={10} fill="#94a3b8">
+            {b.label}
+          </text>
+        ) : null,
+      )}
+      <path d={line("in")} fill="none" stroke={IN_CLR} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={line("out")} fill="none" stroke={OUT_CLR} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      {buckets.map((b, i) => (
+        <g key={`p-${b.start}`}>
+          <title>{`${b.label}${b.partial ? " (sebagian)" : ""}: masuk ${b.in}, selesai ${b.out}`}</title>
+          <circle cx={X(i)} cy={Y(b.in)} r={dot} fill={IN_CLR} />
+          <circle cx={X(i)} cy={Y(b.out)} r={dot} fill={OUT_CLR} />
+        </g>
+      ))}
     </svg>
   );
 }
@@ -242,8 +244,8 @@ export default function TicketStatsPanel() {
                 </button>
               </div>
               <div className="mb-2 flex gap-4 text-[11px] text-slate-500">
-                <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: IN_CLR }} /> Masuk</span>
-                <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: OUT_CLR }} /> Selesai</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3 rounded-full" style={{ background: IN_CLR }} /> Masuk</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3 rounded-full" style={{ background: OUT_CLR }} /> Selesai</span>
               </div>
               {trendTable ? (
                 <div className="max-h-72 overflow-y-auto">
