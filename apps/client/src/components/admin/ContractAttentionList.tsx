@@ -11,6 +11,14 @@ const GROUPS: Array<[AttentionRow["group"], string, string]> = [
   ["reminder", "Masuk masa pengingat", "border-sky-200 bg-sky-50 text-sky-700"],
 ];
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+/** "2026-11-28" → "28 Nov 2026". */
+function dateLabel(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return y && m && d ? `${d} ${MONTHS[m - 1]} ${y}` : iso;
+}
+
 function daysText(d: number): string {
   if (d < 0) return `Habis ${-d} hari lalu`;
   if (d === 0) return "Habis hari ini";
@@ -103,7 +111,7 @@ export default function ContractAttentionList({ onRenew }: { onRenew: (row: Atte
                     <div className="min-w-0">
                       <p className="font-semibold text-slate-900">{r.organization.name}</p>
                       <p className="text-xs text-slate-500">
-                        {r.contract_number} · berakhir {r.end_date} · <span className="font-medium text-slate-700">{daysText(r.days_left)}</span>
+                        {r.contract_number} · berakhir {dateLabel(r.end_date)} · <span className="font-medium text-slate-700">{daysText(r.days_left)}</span>
                       </p>
                       <p className="mt-0.5 text-xs text-slate-600">
                         {r.followup_label

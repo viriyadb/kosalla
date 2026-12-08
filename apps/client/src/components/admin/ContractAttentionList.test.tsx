@@ -30,6 +30,7 @@ describe("ContractAttentionList", () => {
     expect(screen.getByText("30 hari lagi atau kurang (1)")).toBeTruthy();
     expect(screen.getByText("Habis 11 hari lalu")).toBeTruthy();
     expect(screen.getByText("19 hari lagi")).toBeTruthy();
+    expect(screen.getByText(/berakhir 20 Nov 2026/)).toBeTruthy();
     expect(screen.getByText(/Menunggu PO atau dokumen · PO Jumat/)).toBeTruthy();
   });
 
