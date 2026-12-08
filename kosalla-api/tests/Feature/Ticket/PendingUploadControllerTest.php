@@ -74,6 +74,29 @@ class PendingUploadControllerTest extends ApiTestCase
         $this->assertSame(0, PendingUpload::count());
     }
 
+    public function test_upload_cut_off_by_the_server_php_limit_gets_a_clear_message(): void
+    {
+        $this->actingAsRole('custstaff');
+        $tmp = tempnam(sys_get_temp_dir(), 'up');
+        file_put_contents($tmp, 'x');
+        // upload_max_filesize PHP lebih kecil dari 10 MB: PHP menolak sebelum Laravel.
+        $file = new UploadedFile($tmp, 'laporan.pdf', 'application/pdf', UPLOAD_ERR_INI_SIZE, true);
+
+        $this->upload($file)
+            ->assertStatus(422)
+            ->assertJsonPath('errors.file.0', 'File gagal diunggah karena melebihi batas ukuran di server. Hubungi admin Viriya.');
+    }
+
+    public function test_size_and_type_errors_are_in_indonesian(): void
+    {
+        $this->actingAsRole('custstaff');
+
+        $this->upload(UploadedFile::fake()->create('dump.zip', 10241, 'application/zip'))
+            ->assertJsonPath('errors.file.0', 'Ukuran file maksimal 10 MB.');
+        $this->upload(UploadedFile::fake()->create('installer.exe', 100, 'application/x-msdownload'))
+            ->assertJsonPath('errors.file.0', 'Jenis file tidak diizinkan.');
+    }
+
     public function test_upload_rejects_disallowed_type(): void
     {
         $this->actingAsRole('custstaff');
