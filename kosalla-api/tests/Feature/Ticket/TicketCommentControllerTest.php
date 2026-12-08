@@ -63,6 +63,65 @@ class TicketCommentControllerTest extends ApiTestCase
             ->assertJsonCount(2, 'comments');
     }
 
+    // --- Catatan internal (fitur 13a): kunci perilaku backend yang dipakai tab FE ---
+
+    public function test_staff_can_post_internal_note(): void
+    {
+        Notification::fake();
+        $this->actingAsRole('viriyastaff');
+        $ticket = $this->makeTicket();
+
+        $this->post("/api/tickets/{$ticket->id}/comments", ['body' => 'Cek firewall dulu', 'is_internal' => '1'], ['Accept' => 'application/json'])
+            ->assertStatus(201);
+
+        $this->assertDatabaseHas('ticket_comments', ['ticket_id' => $ticket->id, 'body' => 'Cek firewall dulu', 'is_internal' => true]);
+    }
+
+    public function test_custstaff_cannot_mark_comment_internal(): void
+    {
+        Notification::fake();
+        $org = Organization::factory()->create();
+        $this->actingAsRole('custstaff', ['organization_id' => $org->id]);
+        $ticket = Ticket::factory()->create(['organization_id' => $org->id]);
+
+        $this->post("/api/tickets/{$ticket->id}/comments", ['body' => 'Coba internal', 'is_internal' => '1'], ['Accept' => 'application/json'])
+            ->assertStatus(201);
+
+        $this->assertDatabaseHas('ticket_comments', ['ticket_id' => $ticket->id, 'body' => 'Coba internal', 'is_internal' => false]);
+    }
+
+    public function test_index_hides_internal_notes_from_custstaff(): void
+    {
+        $org = Organization::factory()->create();
+        $ticket = Ticket::factory()->create(['organization_id' => $org->id]);
+        $staff = $this->userWithRole('viriyastaff');
+        TicketComment::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $staff->id, 'body' => 'Balasan publik', 'is_internal' => false]);
+        TicketComment::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $staff->id, 'body' => 'Catatan rahasia', 'is_internal' => true]);
+
+        $this->actingAsRole('custstaff', ['organization_id' => $org->id]);
+        $this->getJson("/api/tickets/{$ticket->id}/comments")
+            ->assertOk()
+            ->assertJsonCount(1, 'comments')
+            ->assertJsonPath('comments.0.body', 'Balasan publik');
+
+        $this->actingAsRole('superadmin');
+        $this->getJson("/api/tickets/{$ticket->id}/comments")->assertOk()->assertJsonCount(2, 'comments');
+    }
+
+    public function test_internal_note_email_goes_only_to_staff(): void
+    {
+        Notification::fake();
+        $org = Organization::factory()->create();
+        $reporter = $this->userWithRole('custstaff', ['organization_id' => $org->id]);
+        $ticket = Ticket::factory()->create(['organization_id' => $org->id, 'created_by' => $reporter->id]);
+        $this->actingAsRole('viriyastaff');
+
+        $this->post("/api/tickets/{$ticket->id}/comments", ['body' => 'Catatan staf', 'is_internal' => '1'], ['Accept' => 'application/json'])
+            ->assertStatus(201);
+
+        Notification::assertNotSentTo($reporter, \App\Notifications\TicketChatNotification::class);
+    }
+
     public function test_store_creates_comment(): void
     {
         Notification::fake();

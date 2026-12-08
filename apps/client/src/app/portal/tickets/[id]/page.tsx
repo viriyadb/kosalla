@@ -31,6 +31,8 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { countInternal, visibleComments, type CommentTab } from "@/lib/comment-tabs";
+import { ConversationTabs } from "@/components/portal/ConversationTabs";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -330,6 +332,8 @@ export default function TicketDetailPage() {
 
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
+  // Tab percakapan untuk staf (fitur 13a): balasan ke customer vs catatan internal.
+  const [tab, setTab] = useState<CommentTab>("public");
   const [chatBody, setChatBody] = useState<string>("<p></p>");
   const [chatFiles, setChatFiles] = useState<File[]>([]);
   const [chatError, setChatError] = useState("");
@@ -356,6 +360,8 @@ export default function TicketDetailPage() {
   }, [ticket?.status]);
 
   const internal = useMemo(() => isInternal(meUser), [meUser]);
+  const internalTab = internal && tab === "internal";
+  const shownComments = useMemo(() => visibleComments(comments, tab, internal), [comments, tab, internal]);
   const canSend = !closed || internal;
   const busy = sending || closing;
 
@@ -474,6 +480,7 @@ export default function TicketDetailPage() {
     try {
       const fd = new FormData();
       fd.append("body", chatBody);
+      if (internalTab) fd.append("is_internal", "1");
       for (const f of chatFiles) fd.append("files[]", f);
       await apiUpload<Comment>(`/tickets/${ticketId}/comments`, fd);
       await loadComments();
@@ -773,6 +780,15 @@ export default function TicketDetailPage() {
               subtitle={comments.length > 0 ? `${comments.length} balasan` : undefined}
             >
               <div className="space-y-5">
+                {internal && (
+                  <ConversationTabs tab={tab} onChange={setTab} internalCount={countInternal(comments)} />
+                )}
+                {internalTab && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                    Hanya terlihat oleh staf Viriya. Customer tidak melihat dan tidak menerima email catatan ini.
+                  </div>
+                )}
+
                 {/* Composer */}
                 <div className="space-y-3">
                   {closed && !internal && (
@@ -787,6 +803,7 @@ export default function TicketDetailPage() {
                   <div
                     className={cn(
                       "overflow-hidden rounded-xl border border-slate-200 bg-white",
+                      internalTab && "border-amber-300 bg-amber-50/40",
                       !canSend && "pointer-events-none opacity-60"
                     )}
                   >
@@ -831,11 +848,13 @@ export default function TicketDetailPage() {
                 {/* Comment bubbles */}
                 {commentsLoading ? (
                   <div className="py-4 text-center text-sm text-slate-400">Memuat conversation…</div>
-                ) : comments.length === 0 ? (
-                  <div className="py-4 text-center text-sm text-slate-400">Belum ada conversation.</div>
+                ) : shownComments.length === 0 ? (
+                  <div className="py-4 text-center text-sm text-slate-400">
+                    {internalTab ? "Belum ada catatan internal." : "Belum ada conversation."}
+                  </div>
                 ) : (
                   <div className="space-y-4">
-                    {comments.map((c) => {
+                    {shownComments.map((c) => {
                       const viriya = isViriyaUser(c.user);
                       const avatarBg = viriya ? "bg-teal-500" : "bg-indigo-500";
                       const roleLabel = viriya
