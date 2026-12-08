@@ -43,7 +43,7 @@ import { ConversationTabs } from "@/components/portal/ConversationTabs";
 import { shortDateTime, ticketFacts } from "@/lib/ticket-facts";
 import { TicketFacts } from "@/components/portal/TicketFacts";
 import MentionPicker from "@/components/portal/MentionPicker";
-import { MAX_MENTIONS, appendMentions, getMentionCandidates, mentionLine, type MentionUser } from "@/lib/mentions";
+import { MAX_MENTIONS, appendMentions, getMentionCandidates, highlightMentions, mentionLine, mentionsNotInBody, type MentionUser } from "@/lib/mentions";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -57,6 +57,7 @@ type Attachment = {
 
 type Ticket = {
   id: number;
+  organization_id?: number | null;
   ticket_number: string;
   subject: string;
   status: string;
@@ -1003,21 +1004,24 @@ export default function TicketDetailPage() {
                               </span>
                             </div>
 
-                            {c.mentions && c.mentions.length > 0 && (
-                              <p className="mb-2 text-xs font-medium text-amber-700">Menyebut: {mentionLine(c.mentions)}</p>
+                            {/* Mention (fitur 14): "@Nama" di teks ditandai; baris "Menyebut" hanya untuk yang tidak tertulis. */}
+                            {c.mentions && mentionsNotInBody(c.body || "", c.mentions).length > 0 && (
+                              <p className="mb-2 text-xs font-medium text-amber-700">
+                                Menyebut: {mentionLine(mentionsNotInBody(c.body || "", c.mentions))}
+                              </p>
                             )}
 
                             {/* Message body */}
                             <div
-                              className={PROSE}
-                              dangerouslySetInnerHTML={{ __html: c.body || "<p></p>" }}
+                              className={cn(PROSE, "[&_.kos-mention]:rounded [&_.kos-mention]:bg-amber-100 [&_.kos-mention]:px-1 [&_.kos-mention]:font-semibold [&_.kos-mention]:text-amber-800")}
+                              dangerouslySetInnerHTML={{ __html: highlightMentions(c.body || "<p></p>", c.mentions ?? []) }}
                             />
 
                             {/* Artikel KB yang disisipkan (fitur 21) */}
                             {c.articles && c.articles.length > 0 && (
                               <div className="mt-3 space-y-2">
                                 {c.articles.map((a) => (
-                                  <KbArticleCard key={a.id} ticketId={c.ticket_id} article={a} />
+                                  <KbArticleCard key={a.id} article={a} organizationId={ticket?.organization_id} />
                                 ))}
                               </div>
                             )}
