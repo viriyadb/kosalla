@@ -32,6 +32,15 @@ describe("KbSuggestions", () => {
     expect(fetchMock).toHaveBeenCalledWith("Koneksi putus");
   });
 
+  it("highlights matched words in the excerpt too, not only the title", async () => {
+    fetchMock.mockResolvedValue([{ ...article, title: "Panduan jaringan", excerpt: "Cek listener lalu restart service.", keywords: ["restart"] }]);
+    render(<KbSuggestions subject="restart" onSolved={() => {}} />);
+
+    await screen.findByText("Mungkin ini membantu");
+    const marks = Array.from(document.querySelectorAll("mark")).map((m) => m.textContent);
+    expect(marks).toEqual(["restart"]);
+  });
+
   it("hides the suggestions after 'Tetap buat tiket'", async () => {
     fetchMock.mockResolvedValue([article]);
     render(<KbSuggestions subject="Koneksi putus" onSolved={() => {}} />);
