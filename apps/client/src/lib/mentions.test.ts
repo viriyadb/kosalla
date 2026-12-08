@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 
 import { apiFetch } from "@/lib/api";
-import { MAX_MENTIONS, appendMentions, filterCandidates, getMentionCandidates, mentionLine, mentionQueryAt } from "./mentions";
+import { MAX_MENTIONS, appendMentions, filterCandidates, getMentionCandidates, mentionLine, mentionQueryAt, mentionsNotInBody, highlightMentions } from "./mentions";
 
 const mocked = vi.mocked(apiFetch);
 
@@ -53,5 +53,24 @@ describe("mentionQueryAt (ketik @ di editor)", () => {
     expect(mentionQueryAt("Tolong cek")).toBeNull();
     expect(mentionQueryAt("@Dina  ")).toBeNull();
     expect(mentionQueryAt("@satu dua tiga empat")).toBeNull();
+  });
+});
+
+describe("tampilan mention di catatan", () => {
+  const dina = { id: 4, name: "Dina DBA" };
+  const budi = { id: 2, name: "Budi" };
+
+  it("only lists mentions that are not already written in the text", () => {
+    expect(mentionsNotInBody("<p>@Dina DBA tolong dong din</p>", [dina, budi])).toEqual([budi]);
+    expect(mentionsNotInBody("<p>din ini gimana ya</p>", [dina])).toEqual([dina]);
+  });
+
+  it("highlights @Name in the body html", () => {
+    expect(highlightMentions("<p>@Dina DBA tolong dong din</p>", [dina])).toBe('<p><span class="kos-mention">@Dina DBA</span> tolong dong din</p>');
+  });
+
+  it("escapes names and leaves the body alone without mentions", () => {
+    expect(highlightMentions("<p>halo</p>", [])).toBe("<p>halo</p>");
+    expect(highlightMentions("<p>@O&amp;Brien cek</p>", [{ id: 9, name: "O&Brien" }])).toBe('<p><span class="kos-mention">@O&amp;Brien</span> cek</p>');
   });
 });

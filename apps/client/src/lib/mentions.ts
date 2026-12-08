@@ -38,3 +38,28 @@ export function mentionQueryAt(textBefore: string): string | null {
   if (/\s{2}/.test(q) || q.trim().split(/\s+/).filter(Boolean).length > 3) return null;
   return q;
 }
+
+const escapeHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const plainText = (html: string) =>
+  html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"');
+
+/** Rekan yang disebut tapi "@Nama"-nya tidak tertulis di isi catatan (dipilih lewat tombol Sebut rekan). */
+export function mentionsNotInBody(bodyHtml: string, mentions: MentionUser[]): MentionUser[] {
+  const text = plainText(bodyHtml);
+  return mentions.filter((m) => !text.includes(`@${m.name}`));
+}
+
+/** Tandai "@Nama" rekan yang disebut di HTML isi catatan (kelas kos-mention). Nama di-escape. */
+export function highlightMentions(bodyHtml: string, mentions: MentionUser[]): string {
+  return mentions.reduce((html, m) => {
+    const token = escapeHtml(`@${m.name}`);
+    return html.replace(new RegExp(escapeRe(token), "g"), `<span class="kos-mention">${token}</span>`);
+  }, bodyHtml);
+}

@@ -39,7 +39,7 @@ import { cn } from "@/lib/utils";
 import { countInternal, visibleComments, type CommentTab } from "@/lib/comment-tabs";
 import { ConversationTabs } from "@/components/portal/ConversationTabs";
 import MentionPicker from "@/components/portal/MentionPicker";
-import { MAX_MENTIONS, appendMentions, getMentionCandidates, mentionLine, type MentionUser } from "@/lib/mentions";
+import { MAX_MENTIONS, appendMentions, getMentionCandidates, highlightMentions, mentionLine, mentionsNotInBody, type MentionUser } from "@/lib/mentions";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -975,14 +975,17 @@ export default function TicketDetailPage() {
                               </span>
                             </div>
 
-                            {c.mentions && c.mentions.length > 0 && (
-                              <p className="mb-2 text-xs font-medium text-amber-700">Menyebut: {mentionLine(c.mentions)}</p>
+                            {/* Mention (fitur 14): "@Nama" di teks ditandai; baris "Menyebut" hanya untuk yang tidak tertulis. */}
+                            {c.mentions && mentionsNotInBody(c.body || "", c.mentions).length > 0 && (
+                              <p className="mb-2 text-xs font-medium text-amber-700">
+                                Menyebut: {mentionLine(mentionsNotInBody(c.body || "", c.mentions))}
+                              </p>
                             )}
 
                             {/* Message body */}
                             <div
-                              className={PROSE}
-                              dangerouslySetInnerHTML={{ __html: c.body || "<p></p>" }}
+                              className={cn(PROSE, "[&_.kos-mention]:rounded [&_.kos-mention]:bg-amber-100 [&_.kos-mention]:px-1 [&_.kos-mention]:font-semibold [&_.kos-mention]:text-amber-800")}
+                              dangerouslySetInnerHTML={{ __html: highlightMentions(c.body || "<p></p>", c.mentions ?? []) }}
                             />
 
                             {/* Artikel KB yang disisipkan (fitur 21) */}
