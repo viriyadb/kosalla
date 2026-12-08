@@ -262,6 +262,9 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
             // Admin: ticket overview per organisasi (dashboard SLA, cross-org)
             Route::get('organizations/{organization}/tickets', [TicketController::class, 'adminIndex']);
 
+            // Admin: statistik tiket masuk/selesai + per produk (fitur 19 fase 2)
+            Route::get('ticket-stats', [\App\Http\Controllers\Api\AdminTicketStatsController::class, 'index']);
+
             // Admin: export report tiket per organisasi (.xlsx, filter tanggal+status)
             Route::get('organizations/{organization}/tickets/export', [TicketController::class, 'exportReport']);
 
