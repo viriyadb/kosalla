@@ -122,6 +122,12 @@ class AdminUserController extends Controller
             return response()->json(['message' => "Masih memegang {$active} tiket aktif. Alihkan dulu lewat Ketersediaan PIC."], 422);
         }
 
+        // PM proyek (fitur 12): tiket proyeknya akan menggantung di antrean yang
+        // tidak bisa dibuka lagi. Ganti PM dulu (antrean ikut pindah ke PM baru).
+        if ($pmBlock = $this->pmBlockMessage($user)) {
+            return response()->json(['message' => $pmBlock], 422);
+        }
+
         DB::transaction(function () use ($user, $request, $data) {
             $user->forceFill([
                 'deactivated_at'      => now(),
@@ -133,6 +139,34 @@ class AdminUserController extends Controller
         });
 
         return response()->json(['data' => $user->fresh()->load(['organization', 'location', 'masterRole'])]);
+    }
+
+    /** Proyek aktif yang dipegang user sebagai PM, atau proyek yang tiketnya masih menunggu distribusi. */
+    private function pmBlockMessage(User $user): ?string
+    {
+        $projects = \App\Models\Project::where('pm_user_id', $user->id)->orderBy('id')->get(['id', 'name', 'is_active']);
+        if ($projects->isEmpty()) {
+            return null;
+        }
+
+        $waitingByProject = Ticket::whereIn('project_id', $projects->pluck('id'))
+            ->whereNull('team_group_id')
+            ->whereNull('assigned_to')
+            ->whereNotIn('status', PicPicker::CLOSED_STATUSES)
+            ->selectRaw('project_id, count(*) as n')
+            ->groupBy('project_id')
+            ->pluck('n', 'project_id');
+
+        $blocking = $projects->filter(fn ($p) => $p->is_active || ($waitingByProject[$p->id] ?? 0) > 0);
+        if ($blocking->isEmpty()) {
+            return null;
+        }
+
+        $waiting = (int) $waitingByProject->sum();
+
+        return 'Masih menjadi PM proyek ' . $blocking->pluck('name')->implode(', ')
+            . ($waiting > 0 ? " ({$waiting} tiket menunggu distribusi)" : '')
+            . '. Ganti PM dulu di Admin → Projects.';
     }
 
     /** POST /api/admin/users/{user}/activate (fitur 17) */

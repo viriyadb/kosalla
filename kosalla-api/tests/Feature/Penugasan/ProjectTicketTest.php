@@ -96,6 +96,21 @@ class ProjectTicketTest extends ApiTestCase
         $this->assertSame([TicketEvent::CREATED, TicketEvent::DISTRIBUTED, TicketEvent::PIC_AUTO], $t->events()->pluck('type')->all());
     }
 
+    public function test_inactive_pm_is_skipped_and_ticket_goes_through_product_division(): void
+    {
+        $s = $this->scenario();
+        $s['pm']->forceFill(['deactivated_at' => now()])->save();
+        Sanctum::actingAs($s['cust']);
+
+        $t = $this->create($this->ticketPayload($s['item'], ['project_id' => $s['withPm']->id]));
+
+        $this->assertSame($s['db']->id, (int) $t->team_group_id);
+        $this->assertNotNull($t->assigned_to);
+        $this->assertSame([TicketEvent::CREATED, TicketEvent::DISTRIBUTED, TicketEvent::PIC_AUTO], $t->events()->pluck('type')->all());
+        $this->assertStringStartsWith('PM proyek Migrasi Data Gudang nonaktif', (string) $t->events()->where('type', TicketEvent::DISTRIBUTED)->value('note'));
+        Notification::assertNotSentTo($s['pm'], TicketCreatedNotification::class);
+    }
+
     public function test_project_of_other_org_or_inactive_is_rejected(): void
     {
         $s = $this->scenario();

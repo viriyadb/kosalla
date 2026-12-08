@@ -69,13 +69,19 @@ class TicketAssignmentService
 
         // Routing via PM (fitur 12): proyek ber-PM → antrean Distribusi Tiket,
         // divisi dipilih PM nanti. Produk tidak dipakai untuk divisi.
+        // PM yang sudah nonaktif dilewati: tiket diarahkan lewat divisi produk
+        // seperti proyek tanpa PM, supaya tidak menggantung di antrean.
+        $pmInactive = false;
         if ($project?->pm_user_id) {
-            TicketEvent::record($ticket, TicketEvent::PM_QUEUED, [
-                'to_user_id' => $project->pm_user_id,
-                'note'       => "Proyek {$project->name}",
-            ]);
+            if (User::find($project->pm_user_id)?->isActive()) {
+                TicketEvent::record($ticket, TicketEvent::PM_QUEUED, [
+                    'to_user_id' => $project->pm_user_id,
+                    'note'       => "Proyek {$project->name}",
+                ]);
 
-            return null;
+                return null;
+            }
+            $pmInactive = true;
         }
 
         $team = $ticket->inventory_item_id
@@ -91,7 +97,10 @@ class TicketAssignmentService
 
         TicketEvent::record($ticket, TicketEvent::DISTRIBUTED, [
             'to_team_group_id' => $team->id,
-            'note'             => $product ? "Dari produk {$product->name}" : null,
+            'note'             => implode(' · ', array_filter([
+                $pmInactive ? "PM proyek {$project->name} nonaktif" : null,
+                $product ? "Dari produk {$product->name}" : null,
+            ])) ?: null,
         ]);
 
         return $this->autoAssign($ticket, self::SOURCE_CREATE);
