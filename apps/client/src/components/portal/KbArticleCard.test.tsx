@@ -1,38 +1,27 @@
-import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
-
-vi.mock("@/lib/kb-insert", async (orig) => ({ ...(await orig<typeof import("@/lib/kb-insert")>()), getTicketArticle: vi.fn() }));
-
-import { getTicketArticle } from "@/lib/kb-insert";
+import { describe, it, expect, afterEach } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
 import KbArticleCard from "./KbArticleCard";
 
-const mocked = vi.mocked(getTicketArticle);
-
-beforeEach(() => {
-  mocked.mockReset();
-});
 afterEach(() => cleanup());
 
+const article = { id: 3, title: "Backup harian gagal", slug: "backup-gagal", product_name: "PostgreSQL" };
+
 describe("KbArticleCard", () => {
-  it("expands to read the article inside the ticket", async () => {
-    mocked.mockResolvedValue({ id: 3, title: "Backup harian gagal", slug: "b", body_html: "<p>Langkah 1</p>", product_name: "PostgreSQL", applies_to_version: null, published_at: null });
-    render(<KbArticleCard ticketId={7} article={{ id: 3, title: "Backup harian gagal", slug: "b", product_name: "PostgreSQL" }} />);
+  it("shows the title and product, and opens the full article page in a new tab", () => {
+    render(<KbArticleCard article={article} organizationId={12} />);
 
     expect(screen.getByText("Backup harian gagal")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Baca artikel" }));
-
-    await waitFor(() => expect(screen.getByText("Langkah 1")).toBeTruthy());
-    expect(mocked).toHaveBeenCalledWith(7, 3);
-    fireEvent.click(screen.getByRole("button", { name: "Tutup artikel" }));
-    expect(screen.queryByText("Langkah 1")).toBeNull();
+    expect(screen.getByText(/PostgreSQL/)).toBeTruthy();
+    const link = screen.getByRole("link", { name: /Baca artikel/ });
+    // org_id ikut supaya staf Viriya boleh membuka artikel produk milik organisasi tiket.
+    expect(link.getAttribute("href")).toBe("/portal/tutorial/backup-gagal?org_id=12");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toContain("noreferrer");
   });
 
-  it("shows a load error", async () => {
-    mocked.mockRejectedValue(new Error("Not found"));
-    render(<KbArticleCard ticketId={7} article={{ id: 3, title: "X", slug: "x", product_name: null }} />);
+  it("links without org_id when the organisation is unknown", () => {
+    render(<KbArticleCard article={article} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Baca artikel" }));
-
-    await waitFor(() => expect(screen.getByText("Not found")).toBeTruthy());
+    expect(screen.getByRole("link", { name: /Baca artikel/ }).getAttribute("href")).toBe("/portal/tutorial/backup-gagal");
   });
 });

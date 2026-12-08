@@ -53,6 +53,7 @@ type Attachment = {
 
 type Ticket = {
   id: number;
+  organization_id?: number | null;
   ticket_number: string;
   subject: string;
   status: string;
@@ -988,7 +989,7 @@ export default function TicketDetailPage() {
                             {c.articles && c.articles.length > 0 && (
                               <div className="mt-3 space-y-2">
                                 {c.articles.map((a) => (
-                                  <KbArticleCard key={a.id} ticketId={c.ticket_id} article={a} />
+                                  <KbArticleCard key={a.id} article={a} organizationId={ticket?.organization_id} />
                                 ))}
                               </div>
                             )}

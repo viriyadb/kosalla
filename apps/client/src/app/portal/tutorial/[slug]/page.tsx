@@ -89,7 +89,9 @@ export default function TutorialDetailPage() {
     setLoading(true);
     setError("");
     try {
-      const json = await apiFetch<any>(`/portal/kb/articles/${slug}`);
+      // org_id dari tautan (mis. kartu artikel di tiket) untuk staf Viriya; customer diabaikan server.
+      const orgId = sp.get("org_id");
+      const json = await apiFetch<any>(`/portal/kb/articles/${slug}${orgId ? `?org_id=${encodeURIComponent(orgId)}` : ""}`);
       const obj = (json?.data ?? json?.article ?? json) as KBDetail;
       setData(obj ?? null);
     } catch (e: any) {
