@@ -95,6 +95,33 @@ class SlaTwoWayTest extends ApiTestCase
             ->assertJsonPath('errors.customer_value.0', 'Target customer harus berupa angka bulat.');
     }
 
+    public function test_admin_sets_work_days_hours_and_holidays(): void
+    {
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/portal/sla/settings')->assertOk()
+            ->assertJsonPath('data.work_days', [1, 2, 3, 4, 5])
+            ->assertJsonPath('data.work_start', '08:00')
+            ->assertJsonPath('data.work_end', '17:00')
+            ->assertJsonPath('data.holidays', [])
+            ->assertJsonPath('data.work_hours_label', 'Senin–Jumat 08.00–17.00');
+
+        $base = ['viriya_value' => 4, 'viriya_unit' => 'jam', 'customer_value' => 1, 'customer_unit' => 'hari', 'business_hours' => true];
+        $this->putJson('/api/portal/sla/settings', $base + [
+            'work_days' => [6, 1, 2, 3, 4, 5], 'work_start' => '08:30', 'work_end' => '16:30',
+            'holidays' => ['2026-12-25', '2026-12-24', '2026-12-25'],
+        ])->assertOk()
+            ->assertJsonPath('data.work_days', [1, 2, 3, 4, 5, 6])
+            ->assertJsonPath('data.holidays', ['2026-12-24', '2026-12-25'])
+            ->assertJsonPath('data.work_hours_label', 'Senin–Sabtu 08.30–16.30');
+        $this->assertSame(8 * 60, SlaSetting::current()->targetMinutes('customer'));
+
+        $this->putJson('/api/portal/sla/settings', $base + ['work_days' => [], 'work_start' => '17:00', 'work_end' => '08:00', 'holidays' => ['besok']])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.work_days.0', 'Pilih minimal satu hari kerja.')
+            ->assertJsonPath('errors.work_end.0', 'Jam selesai harus setelah jam mulai.')
+            ->assertJsonFragment(['holidays.0' => ['Tanggal libur tidak valid.']]);
+    }
+
     public function test_staff_may_mark_a_public_reply_as_still_working(): void
     {
         [$org] = $this->orgWithContract();

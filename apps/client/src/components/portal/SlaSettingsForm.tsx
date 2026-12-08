@@ -1,10 +1,31 @@
 "use client";
 
 import React, { useState } from "react";
-import { saveSlaSettings, type SlaSettings, type SlaSettingsInput, type SlaUnit } from "@/lib/sla";
+import { X } from "lucide-react";
+import { adminGhostBtn, adminPrimaryBtn } from "@/components/admin/ui";
+import { durationLabel, saveSlaSettings, type SlaSettings, type SlaSettingsInput, type SlaUnit } from "@/lib/sla";
+import { cn } from "@/lib/utils";
 
 const input = "w-20 rounded-md border border-slate-200 px-2 py-1.5 text-sm disabled:bg-slate-50";
 const select = "rounded-md border border-slate-200 px-2 py-1.5 text-sm disabled:bg-slate-50";
+const field = "h-9 rounded-md border border-slate-200 px-2 text-sm disabled:bg-slate-50";
+
+/** Urutan tampil Senin … Minggu (0 = Minggu). */
+const DAYS: Array<[number, string]> = [[1, "Sen"], [2, "Sel"], [3, "Rab"], [4, "Kam"], [5, "Jum"], [6, "Sab"], [0, "Min"]];
+const DAY_LONG = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+/** "2026-12-25" → "Jumat 25 Des 2026". */
+export function holidayLabel(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return `${DAY_LONG[new Date(y, m - 1, d).getDay()]} ${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+function clock(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
 
 /** Pengaturan SLA dua arah (fitur 18). Hanya superadmin yang bisa menyimpan; CEO melihat saja. */
 export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings; onSaved: (s: SlaSettings) => void }) {
@@ -14,7 +35,12 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
     customer_value: value.customer_value,
     customer_unit: value.customer_unit,
     business_hours: value.business_hours,
+    work_days: value.work_days,
+    work_start: value.work_start,
+    work_end: value.work_end,
+    holidays: value.holidays,
   });
+  const [newHoliday, setNewHoliday] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [ok, setOk] = useState(false);
@@ -24,6 +50,17 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
     setOk(false);
     setForm((f) => ({ ...f, [k]: v }));
   };
+
+  const toggleDay = (d: number) =>
+    set("work_days", form.work_days.includes(d) ? form.work_days.filter((x) => x !== d) : [...form.work_days, d].sort((a, b) => a - b));
+
+  const addHoliday = () => {
+    if (!newHoliday || form.holidays.includes(newHoliday)) return;
+    set("holidays", [...form.holidays, newHoliday].sort());
+    setNewHoliday("");
+  };
+
+  const perDay = Math.max(0, clock(form.work_end) - clock(form.work_start));
 
   async function save() {
     setSaving(true);
@@ -68,21 +105,95 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
         <legend className="font-semibold text-slate-800">Cara menghitung</legend>
         <label className="flex items-center gap-2">
           <input type="radio" name="sla-mode" checked={form.business_hours} onChange={() => set("business_hours", true)} />
-          Jam kerja (Senin–Jumat 08.00–17.00, 1 hari = 9 jam kerja)
+          Jam kerja
         </label>
         <label className="flex items-center gap-2">
           <input type="radio" name="sla-mode" checked={!form.business_hours} onChange={() => set("business_hours", false)} />
           24 jam
         </label>
       </fieldset>
+
+      {form.business_hours && (
+        <div className="space-y-4 rounded-xl border border-slate-200 p-4">
+          <div className="space-y-2">
+            <p className="text-sm font-semibold text-slate-800">Hari kerja</p>
+            <div className="flex flex-wrap gap-1.5">
+              {DAYS.map(([d, name]) => {
+                const on = form.work_days.includes(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    disabled={ro}
+                    aria-pressed={on}
+                    onClick={() => toggleDay(d)}
+                    className={cn(
+                      "min-w-12 rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors disabled:opacity-60",
+                      on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                    )}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-sm font-semibold text-slate-800">Jam kerja (WIB)</p>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <input type="time" step={900} aria-label="Jam mulai" className={field} disabled={ro} value={form.work_start} onChange={(e) => set("work_start", e.target.value)} />
+              <span className="text-slate-500">sampai</span>
+              <input type="time" step={900} aria-label="Jam selesai" className={field} disabled={ro} value={form.work_end} onChange={(e) => set("work_end", e.target.value)} />
+              <span className="rounded-md bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-700">1 hari kerja = {durationLabel(perDay)}</span>
+            </div>
+            <p className="text-xs text-slate-500">Berlaku sama untuk semua hari kerja. Target bersatuan &quot;hari&quot; memakai panjang 1 hari kerja ini.</p>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-sm font-semibold text-slate-800">Hari libur</p>
+            <p className="text-xs text-slate-500">Tanggal ini tidak dihitung, sama seperti hari Minggu. Isi libur nasional dan cuti bersama.</p>
+            {form.holidays.length === 0 ? (
+              <p className="text-xs text-slate-400">Belum ada tanggal libur.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {form.holidays.map((h) => (
+                  <span key={h} className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-xs font-medium text-slate-700">
+                    {holidayLabel(h)}
+                    {!ro && (
+                      <button
+                        type="button"
+                        aria-label={`Hapus ${holidayLabel(h)}`}
+                        onClick={() => set("holidays", form.holidays.filter((x) => x !== h))}
+                        className="rounded-full p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+            )}
+            {!ro && (
+              <div className="flex flex-wrap items-center gap-2">
+                <input type="date" aria-label="Tanggal libur baru" className={field} value={newHoliday} onChange={(e) => setNewHoliday(e.target.value)} />
+                <button type="button" onClick={addHoliday} disabled={!newHoliday} className={adminGhostBtn}>
+                  Tambah tanggal
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       <p className="text-xs text-slate-500">
-        Catatan internal tidak menghentikan jam. Balasan yang ditandai &quot;masih kami kerjakan&quot; belum memindahkan giliran ke customer. Target baru juga dipakai untuk menilai ulang giliran lama.
+        Catatan internal tidak menghentikan jam. Balasan yang ditandai &quot;masih kami kerjakan&quot; belum memindahkan giliran ke customer. Target dan jam kerja baru juga dipakai untuk menilai ulang giliran lama.
       </p>
       {ro ? (
         <p className="text-xs font-medium text-slate-500">Hanya Admin Viriya yang bisa mengubah target.</p>
       ) : (
         <div className="flex items-center gap-3">
-          <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60">
+          <button type="button" onClick={save} disabled={saving} className={adminPrimaryBtn}>
             Simpan
           </button>
           {ok && <span className="text-xs text-emerald-700">Tersimpan.</span>}

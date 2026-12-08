@@ -8,8 +8,14 @@ export type SlaSettingsInput = {
   customer_value: number;
   customer_unit: SlaUnit;
   business_hours: boolean;
+  /** Hari kerja, 0 = Minggu … 6 = Sabtu. */
+  work_days: number[];
+  work_start: string;
+  work_end: string;
+  /** Tanggal libur "YYYY-MM-DD". */
+  holidays: string[];
 };
-export type SlaSettings = SlaSettingsInput & { updated_at: string | null; can_edit: boolean };
+export type SlaSettings = SlaSettingsInput & { work_hours_label: string; updated_at: string | null; can_edit: boolean };
 
 export type SlaSideSummary = { turns: number; on_time: number; pct: number | null; avg_minutes: number | null };
 export type SlaOrgRow = { organization_id: number; organization: string; viriya: SlaSideSummary; customer: SlaSideSummary };

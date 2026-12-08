@@ -7,7 +7,11 @@ import { saveSlaSettings, type SlaSettings } from "@/lib/sla";
 import SlaSettingsForm from "./SlaSettingsForm";
 
 const save = vi.mocked(saveSlaSettings);
-const base: SlaSettings = { viriya_value: 4, viriya_unit: "jam", customer_value: 3, customer_unit: "hari", business_hours: true, updated_at: null, can_edit: true };
+const hours = { work_days: [1, 2, 3, 4, 5], work_start: "08:00", work_end: "17:00", holidays: ["2026-12-25"] };
+const base: SlaSettings = {
+  viriya_value: 4, viriya_unit: "jam", customer_value: 3, customer_unit: "hari", business_hours: true, ...hours,
+  work_hours_label: "Senin–Jumat 08.00–17.00", updated_at: null, can_edit: true,
+};
 
 beforeEach(() => {
   save.mockReset();
@@ -25,7 +29,7 @@ describe("SlaSettingsForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(save).toHaveBeenCalledWith({ viriya_value: 2, viriya_unit: "jam", customer_value: 3, customer_unit: "hari", business_hours: false });
+    expect(save).toHaveBeenCalledWith({ viriya_value: 2, viriya_unit: "jam", customer_value: 3, customer_unit: "hari", business_hours: false, ...hours });
   });
 
   it("is read-only for the CEO", () => {
@@ -43,5 +47,28 @@ describe("SlaSettingsForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
 
     await waitFor(() => expect(screen.getByText("Target minimal 1.")).toBeTruthy());
+  });
+  it("sets work days, hours and holidays", async () => {
+    save.mockResolvedValue(base);
+    render(<SlaSettingsForm value={base} onSaved={() => {}} />);
+
+    expect(screen.getByText("1 hari kerja = 9 jam")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sab" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sen" }));
+    fireEvent.change(screen.getByLabelText("Jam mulai"), { target: { value: "09:00" } });
+    fireEvent.change(screen.getByLabelText("Jam selesai"), { target: { value: "15:30" } });
+    expect(screen.getByText("1 hari kerja = 6 jam 30 menit")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Tanggal libur baru"), { target: { value: "2027-01-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tambah tanggal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hapus Jumat 25 Des 2026" }));
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][0]).toMatchObject({ work_days: [2, 3, 4, 5, 6], work_start: "09:00", work_end: "15:30", holidays: ["2027-01-01"] });
+  });
+
+  it("hides work hours in 24-hour mode", () => {
+    render(<SlaSettingsForm value={{ ...base, business_hours: false }} onSaved={() => {}} />);
+    expect(screen.queryByLabelText("Jam mulai")).toBeNull();
   });
 });
