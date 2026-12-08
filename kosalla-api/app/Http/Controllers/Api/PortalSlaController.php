@@ -25,7 +25,7 @@ class PortalSlaController extends Controller
     public function settings(Request $request)
     {
         if (!$this->report->canSee($request->user())) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         return response()->json(['data' => $this->settingsPayload(SlaSetting::current(), $request)]);
@@ -34,7 +34,7 @@ class PortalSlaController extends Controller
     public function updateSettings(Request $request)
     {
         if ((int) $request->user()->master_role_id !== 1) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $data = $request->validate([
@@ -59,7 +59,7 @@ class PortalSlaController extends Controller
     public function assessment(Request $request)
     {
         if (!$this->report->canSee($request->user())) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
         $days = max(1, min(366, (int) $request->query('days', 30)));
 
@@ -69,7 +69,7 @@ class PortalSlaController extends Controller
     public function overdue(Request $request)
     {
         if (!$this->report->canSee($request->user())) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         return response()->json(['data' => $this->report->overdue()]);
@@ -79,7 +79,7 @@ class PortalSlaController extends Controller
     {
         $user = $request->user();
         if (!$access->isStaff($user) || !$access->canView($user, $ticket)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
         $set = SlaSetting::current();
 

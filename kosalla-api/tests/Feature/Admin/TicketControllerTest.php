@@ -46,7 +46,7 @@ class TicketControllerTest extends ApiTestCase
 
         $this->getJson('/api/admin/tickets')
             ->assertStatus(422)
-            ->assertJsonFragment(['message' => 'User belum punya organization']);
+            ->assertJsonFragment(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.']);
     }
 
     public function test_store_creates_ticket_with_valid_payload(): void

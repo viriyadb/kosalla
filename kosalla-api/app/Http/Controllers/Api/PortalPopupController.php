@@ -19,7 +19,7 @@ class PortalPopupController extends Controller
         $user = $request->user();
 
         if (!$user?->organization_id) {
-            abort(response()->json(['message' => 'User belum punya organization_id'], 422));
+            abort(response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422));
         }
 
         $orgId = (int) $user->organization_id;

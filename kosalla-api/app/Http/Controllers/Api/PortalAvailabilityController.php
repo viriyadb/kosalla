@@ -29,7 +29,7 @@ class PortalAvailabilityController extends Controller
     {
         $user = $request->user();
         if (!$this->scope->isStaff($user)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $teams = TeamGroup::whereIn('id', $this->scope->manageableTeamIds($user))->orderBy('name')->get(['id', 'name']);

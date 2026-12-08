@@ -30,7 +30,7 @@ export default function OrganizationsPage() {
       setOrgs(list);
     } catch (e: any) {
       console.error("❌ [ORG] load error:", e);
-      setError(e?.message ?? "Failed to load organizations");
+      setError(e?.message ?? "Gagal memuat daftar organisasi.");
     } finally {
       setLoading(false);
     }
@@ -55,7 +55,7 @@ export default function OrganizationsPage() {
       await load();
     } catch (e: any) {
       console.error("❌ [ORG] create error:", e);
-      setError(e?.message ?? "Failed to create organization");
+      setError(e?.message ?? "Gagal membuat organisasi.");
     }
   }
 
@@ -71,7 +71,7 @@ export default function OrganizationsPage() {
       await load();
     } catch (e: any) {
       console.error("❌ [ORG] delete error:", e);
-      setError(e?.message ?? "Failed to delete organization");
+      setError(e?.message ?? "Gagal menghapus organisasi.");
     }
   }
 
@@ -104,7 +104,7 @@ export default function OrganizationsPage() {
       await load();
     } catch (e: any) {
       console.error("❌ [ORG] update error:", e);
-      setError(e?.message ?? "Failed to update organization");
+      setError(e?.message ?? "Gagal menyimpan organisasi.");
     }
   }
   // 👆👆 --------------------------------- 👆👆

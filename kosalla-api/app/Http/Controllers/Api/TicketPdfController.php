@@ -35,7 +35,7 @@ class TicketPdfController extends Controller
     public function report(Request $request)
     {
         if (!$this->isStaff($request)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $toRules = ['nullable', 'date_format:Y-m-d'];
@@ -97,7 +97,7 @@ class TicketPdfController extends Controller
     {
         // Pertahanan berlapis: route sudah dibatasi master_role.
         if (!$this->isStaff($request)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $user = $request->user();

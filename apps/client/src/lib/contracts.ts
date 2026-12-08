@@ -1,3 +1,4 @@
+import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "https://api.kosalla.viriyadb.com";
 
 function getToken() {
@@ -9,7 +10,7 @@ async function apiFetch(path: string, init: RequestInit = {}) {
   const token = getToken();
   if (!token) throw new Error("Unauthenticated");
 
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetchOrExplain(`${API_URL}${path}`, {
     ...init,
     headers: {
       Accept: "application/json",
@@ -21,7 +22,7 @@ async function apiFetch(path: string, init: RequestInit = {}) {
   });
 
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(json?.message ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(httpErrorMessage(res.status, json));
   return json;
 }
 

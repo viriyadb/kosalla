@@ -14,7 +14,7 @@ class MasterRole
         $user = $request->user();
 
         if (!$user) {
-            return response()->json(['message' => 'Unauthenticated'], 401);
+            return response()->json(['message' => \App\Exceptions\FriendlyApiErrors::UNAUTHENTICATED], 401);
         }
 
         // Master data statis → cache map id→name (hindari query relasi tiap request).
@@ -22,7 +22,7 @@ class MasterRole
         $map = Cache::rememberForever('master_roles_map', fn () => MasterRoleModel::pluck('name', 'id')->all());
         $role = $map[$user->master_role_id] ?? null; // setara $user->masterRole?->name
         if (!$role || !in_array($role, $allowed, true)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => \App\Exceptions\FriendlyApiErrors::FORBIDDEN], 403);
         }
 
         return $next($request);

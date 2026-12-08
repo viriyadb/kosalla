@@ -29,7 +29,7 @@ class TicketCloseController extends Controller
         if ($assignment->isClosed($ticket)) {
             return response()->json([
                 'ok' => true,
-                'message' => 'Ticket sudah closed.',
+                'message' => 'Tiket ini sudah ditutup.',
                 'data' => $ticket,
             ]);
         }

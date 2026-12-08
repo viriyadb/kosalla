@@ -1,5 +1,6 @@
 import type { Ticket } from "@/types";
 import { downloadWithAuth } from "@/lib/api";
+import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "https://api.kosalla.viriyadb.com";
 
@@ -54,12 +55,12 @@ export async function fetchOrgTickets(orgId: number): Promise<DashboardData> {
   const token = getToken();
   if (!token) throw new Error("Unauthenticated");
 
-  const res = await fetch(`${API_URL}/api/admin/organizations/${orgId}/tickets?per_page=200`, {
+  const res = await fetchOrExplain(`${API_URL}/api/admin/organizations/${orgId}/tickets?per_page=200`, {
     headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(json?.message ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(httpErrorMessage(res.status, json));
   return {
     tickets: normalizeTickets(json),
     summary: (json?.sla_summary as SlaSummary | undefined) ?? null,

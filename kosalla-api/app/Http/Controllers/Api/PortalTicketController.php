@@ -26,7 +26,7 @@ class PortalTicketController extends Controller
         $user = $request->user();
 
         if (!$user?->organization_id) {
-            return response()->json(['message' => 'User belum punya organization_id'], 422);
+            return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);
         }
 
         $perPage = (int) $request->query('per_page', 20);
@@ -183,10 +183,10 @@ class PortalTicketController extends Controller
         $user = $request->user();
 
         if (!$user?->organization_id) {
-            return response()->json(['message' => 'User belum punya organization_id'], 422);
+            return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);
         }
         if (!$user?->location_id) {
-            return response()->json(['message' => 'User belum punya location_id'], 422);
+            return response()->json(['message' => 'Akun Anda belum punya lokasi. Hubungi admin Viriya.'], 422);
         }
 
         // Pastikan kontrak organisasi masih aktif
@@ -343,7 +343,7 @@ class PortalTicketController extends Controller
         // Penjaga akses bersama (detail, riwayat, kandidat PIC).
         $access = app(TicketAccessService::class);
         if (!$access->canView($user, $ticket)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
         $isInternal = $access->isStaff($user);
 

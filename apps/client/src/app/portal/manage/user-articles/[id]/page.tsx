@@ -158,7 +158,7 @@ export default function ManageUserArticleDetailPage() {
         {loading ? (
           <div className="rounded-xl border bg-white p-6 text-sm text-slate-600">Loading...</div>
         ) : !row ? (
-          <div className="rounded-xl border bg-white p-6 text-sm text-slate-600">Not found.</div>
+          <div className="rounded-xl border bg-white p-6 text-sm text-slate-600">Data tidak ditemukan atau sudah dihapus.</div>
         ) : (
           <div className="rounded-xl border bg-white p-5 shadow-sm space-y-3">
             <div>

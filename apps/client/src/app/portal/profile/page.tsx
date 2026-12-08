@@ -166,7 +166,7 @@ export default function ProfilePage() {
         postal_code: u?.postal_code ?? "",
       });
     } catch (e: any) {
-      setError(e?.message ?? "Failed to fetch /api/session");
+      setError(e?.message ?? "Gagal memuat profil. Coba muat ulang halaman.");
       setProfile(null);
     } finally {
       setLoading(false);

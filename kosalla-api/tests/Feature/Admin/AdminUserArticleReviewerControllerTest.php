@@ -157,7 +157,7 @@ class AdminUserArticleReviewerControllerTest extends ApiTestCase
             'product_id' => $product->id,
             'reviewer_email' => 'missing@example.test',
         ])->assertStatus(422)
-            ->assertJsonPath('message', 'Reviewer email tidak ditemukan di users');
+            ->assertJsonPath('message', 'Email reviewer belum terdaftar sebagai pengguna.');
     }
 
     public function test_update_changes_reviewer(): void

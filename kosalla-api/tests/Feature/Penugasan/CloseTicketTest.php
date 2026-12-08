@@ -96,7 +96,7 @@ class CloseTicketTest extends ApiTestCase
         $this->patchJson("/api/tickets/{$ticket->id}/close")->assertOk();
         $this->patchJson("/api/tickets/{$ticket->id}/close")
             ->assertOk()
-            ->assertJsonPath('message', 'Ticket sudah closed.');
+            ->assertJsonPath('message', 'Tiket ini sudah ditutup.');
 
         $this->assertSame(1, TicketEvent::where('ticket_id', $ticket->id)->where('type', 'closed')->count());
     }

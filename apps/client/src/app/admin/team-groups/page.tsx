@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { UsersRound, Building2, Plus, List, Trash2, CircleCheck, CircleSlash } from "lucide-react";
 import { PageHead, StatCard, SectionCard, Field, adminInput, adminPrimaryBtn, RowIcon } from "@/components/admin/ui";
+import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -29,13 +30,13 @@ async function apiFetch(path: string, init: RequestInit = {}) {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (init.body) headers["Content-Type"] = "application/json";
   if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await fetch(url, {
+  const res = await fetchOrExplain(url, {
     ...init,
     headers: { ...headers, ...(init.headers as Record<string, string> | undefined) },
     cache: "no-store",
   });
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.message ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(httpErrorMessage(res.status, data));
   return data;
 }
 

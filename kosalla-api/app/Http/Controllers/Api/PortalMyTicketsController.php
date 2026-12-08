@@ -28,7 +28,7 @@ class PortalMyTicketsController extends Controller
     {
         $user = $request->user();
         if (!in_array((int) $user->master_role_id, [1, 2], true)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $held = Ticket::query()

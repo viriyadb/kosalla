@@ -72,7 +72,7 @@ class AdminAnnouncementController extends Controller
             ]);
 
         if (!$row) {
-            return response()->json(['message' => 'Announcement tidak ditemukan'], 404);
+            return response()->json(['message' => 'Pengumuman tidak ditemukan.'], 404);
         }
 
         return response()->json($row);
@@ -149,7 +149,7 @@ class AdminAnnouncementController extends Controller
     {
         $current = DB::table('kb_announcements')->where('id', $announcement)->first();
         if (!$current) {
-            return response()->json(['message' => 'Announcement tidak ditemukan'], 404);
+            return response()->json(['message' => 'Pengumuman tidak ditemukan.'], 404);
         }
 
         $data = $request->validate([
@@ -212,7 +212,7 @@ class AdminAnnouncementController extends Controller
     {
         $deleted = DB::table('kb_announcements')->where('id', $announcement)->delete();
         if (!$deleted) {
-            return response()->json(['message' => 'Announcement tidak ditemukan'], 404);
+            return response()->json(['message' => 'Pengumuman tidak ditemukan.'], 404);
         }
         return response()->json(['message' => 'OK']);
     }

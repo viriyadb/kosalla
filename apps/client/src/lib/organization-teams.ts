@@ -1,3 +1,4 @@
+import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 // Lib untuk fitur organisation_attach_teams (attach/detach tim ke organisasi).
 // Endpoint admin:
 //   GET    /api/admin/organizations/{org}/teams
@@ -25,14 +26,14 @@ async function apiFetch(token: string | null, path: string, init: RequestInit = 
   if (init.body) headers["Content-Type"] = "application/json";
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetchOrExplain(`${API_URL}${path}`, {
     ...init,
     headers: { ...headers, ...(init.headers as Record<string, string> | undefined) },
     cache: "no-store",
   });
 
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.message ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(httpErrorMessage(res.status, data));
   return data;
 }
 

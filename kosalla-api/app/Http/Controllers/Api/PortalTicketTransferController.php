@@ -24,7 +24,7 @@ class PortalTicketTransferController extends Controller
     public function targets(Request $request, Ticket $ticket)
     {
         if (!$this->service->canTransfer($request->user(), $ticket)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         return response()->json(['data' => $this->service->targetsFor($ticket)]);
@@ -39,7 +39,7 @@ class PortalTicketTransferController extends Controller
         $user = $request->user();
 
         if (!$this->service->canTransfer($user, $ticket)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $data = $request->validated();

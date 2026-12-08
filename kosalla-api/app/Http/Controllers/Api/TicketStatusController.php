@@ -29,7 +29,7 @@ class TicketStatusController extends Controller
 
         // Penjaga akses yang sama dengan daftar/detail tiket.
         if (!app(TicketAccessService::class)->canView($user, $ticket)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $wasClosed = $assignment->isClosed($ticket);

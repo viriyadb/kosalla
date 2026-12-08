@@ -102,7 +102,7 @@ class PortalTicketControllerTest extends ApiTestCase
 
         $this->getJson('/api/portal/tickets')
             ->assertStatus(422)
-            ->assertJsonPath('message', 'User belum punya organization_id');
+            ->assertJsonPath('message', 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.');
     }
 
     // ---------------------------------------------------------------------
@@ -252,6 +252,6 @@ class PortalTicketControllerTest extends ApiTestCase
 
         $this->getJson("/api/portal/tickets/{$ticket->id}")
             ->assertStatus(403)
-            ->assertJsonPath('message', 'Forbidden');
+            ->assertJsonPath('message', 'Anda tidak punya akses untuk tindakan ini.');
     }
 }

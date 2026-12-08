@@ -27,7 +27,7 @@ class PortalTicketHistoryController extends Controller
         $user = $request->user();
 
         if (!$this->access->canView($user, $ticket)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         return response()->json(['data' => $this->history->forUser($ticket, $user)]);

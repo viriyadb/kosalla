@@ -18,7 +18,7 @@ class PortalMentionController extends Controller
     {
         $user = $request->user();
         if (!$access->isStaff($user) || !$access->canView($user, $ticket)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         return response()->json(['data' => $mentions->candidates($ticket, $user)]);

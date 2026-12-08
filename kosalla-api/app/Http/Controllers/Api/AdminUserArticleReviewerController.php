@@ -69,7 +69,7 @@ class AdminUserArticleReviewerController extends Controller
 
             $u = DB::table('users')->where('email', $data['reviewer_email'])->first(['id']);
             if (!$u) {
-                return response()->json(['message' => 'Reviewer email tidak ditemukan di users'], 422);
+                return response()->json(['message' => 'Email reviewer belum terdaftar sebagai pengguna.'], 422);
             }
             $reviewerId = (int) $u->id;
         }
@@ -96,7 +96,7 @@ class AdminUserArticleReviewerController extends Controller
     public function update(Request $request, int $id)
     {
         $exists = DB::table('user_article_reviewer_assignments')->where('id', $id)->exists();
-        if (!$exists) return response()->json(['message' => 'Not found'], 404);
+        if (!$exists) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
 
         $data = $request->validate([
             'organization_id' => 'nullable|integer|exists:organizations,id',
@@ -109,7 +109,7 @@ class AdminUserArticleReviewerController extends Controller
 
         if (!$reviewerId && !empty($data['reviewer_email'])) {
             $u = DB::table('users')->where('email', $data['reviewer_email'])->first(['id']);
-            if (!$u) return response()->json(['message' => 'Reviewer email tidak ditemukan di users'], 422);
+            if (!$u) return response()->json(['message' => 'Email reviewer belum terdaftar sebagai pengguna.'], 422);
             $reviewerId = (int) $u->id;
         }
 
@@ -128,7 +128,7 @@ class AdminUserArticleReviewerController extends Controller
     public function destroy(int $id)
     {
         $deleted = DB::table('user_article_reviewer_assignments')->where('id', $id)->delete();
-        if (!$deleted) return response()->json(['message' => 'Not found'], 404);
+        if (!$deleted) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
         return response()->json(['message' => 'OK']);
     }
 }

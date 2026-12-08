@@ -23,7 +23,7 @@ class TicketArticleController extends Controller
     {
         $user = $request->user();
         if (!$this->access->isStaff($user) || !$this->access->canView($user, $ticket)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         return response()->json(['data' => $this->kb->candidates($ticket, (string) $request->query('q', ''))]);
@@ -32,7 +32,7 @@ class TicketArticleController extends Controller
     public function show(Request $request, Ticket $ticket, int $article)
     {
         if (!$this->access->canView($request->user(), $ticket)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $row = DB::table('ticket_comment_articles as tca')
@@ -46,7 +46,7 @@ class TicketArticleController extends Controller
             ->first(['k.id', 'k.title', 'k.slug', 'k.body_html', 'k.applies_to_version', 'k.published_at', DB::raw('mp.name as product_name')]);
 
         if (!$row) {
-            return response()->json(['message' => 'Not found'], 404);
+            return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
         }
 
         return response()->json(['data' => $row]);

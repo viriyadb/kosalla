@@ -53,7 +53,7 @@ class PortalInboxController extends Controller
     {
         $n = $request->user()->notifications()->where('type', BellService::TYPE)->whereKey($id)->first();
         if (!$n) {
-            return response()->json(['message' => 'Not found'], 404);
+            return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
         }
         $n->markAsRead();
 

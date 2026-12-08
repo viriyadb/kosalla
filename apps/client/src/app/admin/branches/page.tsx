@@ -60,7 +60,7 @@ export default function BranchesPage() {
       setLoading(true);
       await loadOrgs();
     } catch (e: any) {
-      setError(e?.message ?? "Failed to load");
+      setError(e?.message ?? "Gagal memuat data.");
     } finally {
       setLoading(false);
     }
@@ -73,7 +73,7 @@ export default function BranchesPage() {
 
   useEffect(() => {
     if (!selectedOrgId) return;
-    loadBranches(selectedOrgId).catch((e: any) => setError(e?.message ?? "Failed to load branches"));
+    loadBranches(selectedOrgId).catch((e: any) => setError(e?.message ?? "Gagal memuat daftar cabang."));
   }, [selectedOrgId]);
 
   async function onCreate() {
@@ -95,7 +95,7 @@ export default function BranchesPage() {
       setStatus("active");
       await loadBranches(selectedOrgId);
     } catch (e: any) {
-      setError(e?.message ?? "Failed to create branch");
+      setError(e?.message ?? "Gagal membuat cabang.");
     }
   }
 
@@ -125,7 +125,7 @@ export default function BranchesPage() {
       setEditingId(null);
       if (selectedOrgId) await loadBranches(selectedOrgId);
     } catch (e: any) {
-      setError(e?.message ?? "Failed to update branch");
+      setError(e?.message ?? "Gagal menyimpan cabang.");
     }
   }
 
@@ -136,7 +136,7 @@ export default function BranchesPage() {
       await deleteBranch(id);
       if (selectedOrgId) await loadBranches(selectedOrgId);
     } catch (e: any) {
-      setError(e?.message ?? "Failed to delete branch");
+      setError(e?.message ?? "Gagal menghapus cabang.");
     }
   }
 

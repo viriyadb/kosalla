@@ -357,5 +357,5 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
 /**
  * fallback login route name
  */
-Route::get('/login', fn () => response()->json(['message' => 'Unauthorized (Silakan Login)'], 401))
+Route::get('/login', fn () => response()->json(['message' => AppxceptionsFriendlyApiErrors::UNAUTHENTICATED], 401))
     ->name('login');

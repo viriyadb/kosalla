@@ -90,7 +90,7 @@ class InventoryItemController extends Controller
         $inUse = $inventoryItem->tickets()->exists() ?? false;
         if ($inUse) {
             return response()->json([
-                'message' => 'Inventory item tidak bisa dihapus karena masih digunakan di tiket',
+                'message' => 'Item inventaris ini tidak bisa dihapus karena masih dipakai di tiket.',
             ], 422);
         }
 

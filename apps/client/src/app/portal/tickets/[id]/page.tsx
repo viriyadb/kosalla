@@ -507,7 +507,7 @@ export default function TicketDetailPage() {
   async function submitChat() {
     setChatError("");
     if (!ticketId || busy) return;
-    if (!canSend) { setChatError("Ticket sudah closed."); return; }
+    if (!canSend) { setChatError("Tiket ini sudah ditutup."); return; }
     // Kirim hanya setelah semua lampiran selesai terunggah.
     if (!chatUploads.ready) return;
 
