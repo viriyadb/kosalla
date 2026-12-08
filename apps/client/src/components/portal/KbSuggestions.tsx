@@ -14,7 +14,7 @@ function Highlighted({ text, keywords }: { text: string; keywords: string[] }) {
     <>
       {highlightParts(text, keywords).map((p, i) =>
         p.hit ? (
-          <mark key={i} className="rounded bg-amber-100 px-0.5 text-inherit">
+          <mark key={i} className="rounded bg-yellow-300 px-0.5 font-semibold text-slate-900">
             {p.text}
           </mark>
         ) : (
