@@ -47,30 +47,27 @@ php artisan db:seed --class=UjiGabunganSeeder --force
 
 ## 2. Akun uji (password semua `Uji12345!`)
 
-| No | Email | Peran |
+| Email | Peran | Catatan |
 |---|---|---|
-| 1 | `uji1@uji.test` | Superadmin (selalu masuk `/admin`) |
-| 2 | `uji2@uji.test` | Team Lead Tim Support Uji (menu Ketersediaan PIC) |
-| 3 | `uji3@uji.test` | Engineer Tim Support Uji (PIC 14 tiket contoh) |
-| 4 | `uji4@uji.test` | Team Lead Tim Database Uji |
-| 5 | `uji5@uji.test` | PM proyek "Migrasi Data Gudang" (menu Distribusi Tiket) |
-| 6 | `uji6@uji.test` | CEO (lihat & balas semua tiket, Penilaian SLA) |
-| 7 | `uji7@uji.test` | Customer PT Uji Gelombang |
-| 8 | `uji8@uji.test` | Customer kedua PT Uji Gelombang |
+| `admin@uji.test` | superadmin | selalu masuk `/admin` (portal dialihkan) |
+| `staf@uji.test` | viriyastaff, **Team Lead** Tim Support Uji | menu Ketersediaan PIC |
+| `andi@uji.test` | viriyastaff, engineer Tim Support Uji | PIC 14 tiket contoh |
+| `dina@uji.test` | viriyastaff, Team Lead Tim Database Uji | untuk lempar divisi / distribusi |
+| `rina@uji.test` | viriyastaff tanpa tim | **PM** proyek "Migrasi Data Gudang" (menu Distribusi Tiket) |
+| `ceo@uji.test` | viriyastaff **CEO** | lihat & balas semua tiket, menu Penilaian SLA |
+| `customer@uji.test` | custstaff PT Uji Gelombang | produk Oracle Database, kontrak aktif |
 
-Checklist G1 (`docs/uji-gelombang-1.md`) di branch ini: `admin@` = `uji1@`, `staf@` = `uji2@`, `customer@` = `uji7@`.
-
-Data contoh: produk Oracle Database + 3 artikel KB terbit, 14 tiket lama `TCK-UJI-0001…0014` (30 hari terakhir, sebagian closed, dengan balasan) untuk Statistik dan SLA, organisasi **PT Kontrak Habis** (habis 10 hari lalu) dan **PT Kontrak Segera** (habis 20 hari lagi).
+Data contoh: 14 tiket lama `TCK-UJI-0001…0014` (30 hari terakhir, sebagian closed, dengan balasan) untuk Statistik dan SLA; organisasi **PT Kontrak Habis** (habis 10 hari lalu) dan **PT Kontrak Segera** (habis 20 hari lagi).
 
 ## 3. Checklist G2 — Penugasan tiket
 
 ### 9. PIC otomatis
-1. `uji7@uji.test` membuat tiket baru dengan produk Oracle Database (tanpa proyek).
-2. `uji2@uji.test` buka tiketnya: kartu **Penugasan** menunjukkan PIC otomatis (yang tiket aktifnya paling sedikit) dan alasannya.
+1. `customer@uji.test` membuat tiket baru dengan produk Oracle Database (tanpa proyek).
+2. `staf@uji.test` buka tiketnya: kartu **Penugasan** menunjukkan PIC otomatis (yang tiket aktifnya paling sedikit) dan alasannya.
 3. Email "DITUGASKAN KE ANDA" hanya ke PIC (di log).
 
 ### 10. Ketersediaan PIC
-1. `uji2@uji.test` → **Ketersediaan PIC**. Tandai Andi (`uji3@uji.test`) Cuti s.d. besok.
+1. `staf@uji.test` → **Ketersediaan PIC**. Tandai `andi@uji.test` Cuti s.d. besok.
 2. Buat tiket baru lagi sebagai customer: Andi tidak dipilih.
 3. Di baris Andi, **Lihat tiket** → pilih tiket → **Alihkan** (bagi otomatis / ke satu orang), cek perkiraan hasil sebelum menyimpan.
 
@@ -78,21 +75,21 @@ Data contoh: produk Oracle Database + 3 artikel KB terbit, 14 tiket lama `TCK-UJ
 Detail tiket (staf): kartu **Riwayat** berisi dibuat, PIC dipilih, ganti PIC, lempar, ditutup. Customer melihat versi singkat tanpa nama internal.
 
 ### 12. Routing via PM
-1. `uji7@uji.test` → tiket baru → pilih **Proyek: Migrasi Data Gudang**. Keterangan "diteruskan ke Rina (PM)".
-2. `uji5@uji.test` → **Distribusi Tiket** → pilih divisi → PIC otomatis di divisi itu.
+1. `customer@uji.test` → tiket baru → pilih **Proyek: Migrasi Data Gudang**. Keterangan "diteruskan ke Rina PM".
+2. `rina@uji.test` → **Distribusi Tiket** → pilih divisi → PIC otomatis di divisi itu.
 3. Sebelum didistribusi, status penugasan "Menunggu PM".
 
 ### 13. Tiket Saya
-`uji3@uji.test` → **Tiket Saya**: tab **Dipegang** (urut prioritas lalu paling lama menunggu) dan **Disebut di tiket**.
+`andi@uji.test` → **Tiket Saya**: tab **Dipegang** (urut prioritas lalu paling lama menunggu) dan **Disebut di tiket**.
 
 ### 14. Mention rekan
-1. `uji3@uji.test` → detail tiket → tab **Catatan internal** → **Sebut rekan** → pilih Dina (uji4) → kirim.
-2. Catatan menampilkan "Menyebut: @Dina (Team Lead DB)". `uji4@uji.test`: email "… menyebut Anda", lonceng, dan tiketnya ada di Tiket Saya → Disebut di tiket. Dina bisa membuka tiket itu walau timnya beda.
+1. `andi@uji.test` → detail tiket → tab **Catatan internal** → **Sebut rekan** → pilih Dina → kirim.
+2. Catatan menampilkan "Menyebut: @Dina DBA". `dina@uji.test`: email "… menyebut Anda", lonceng, dan tiketnya ada di Tiket Saya → Disebut di tiket. Dina bisa membuka tiket itu walau timnya beda.
 
 ### 15. Role CEO
-1. `uji6@uji.test` melihat **semua** tiket (termasuk TCK-UJI) dan bisa membalas. Customer melihat label VIRIYA.
+1. `ceo@uji.test` melihat **semua** tiket (termasuk TCK-UJI) dan bisa membalas. Customer melihat label VIRIYA.
 2. CEO tidak bisa menutup / ganti PIC tiket orang lain, dan tidak pernah dipilih PIC otomatis.
-3. `uji1@uji.test` → Users → detail staf → **Role tambahan: CEO** (centang/lepas).
+3. `admin@uji.test` → Users → detail staf → **Role tambahan: CEO** (centang/lepas).
 
 ## 4. Checklist G3
 
@@ -102,19 +99,19 @@ Detail tiket (staf): kartu **Riwayat** berisi dibuat, PIC dipilih, ganti PIC, le
 3. Angka diperbarui tiap 30 detik.
 
 ### 17. Nonaktifkan akun
-1. `uji1@uji.test` → Users → detail `uji3@uji.test` → **Nonaktifkan akun**: ditolak kalau masih memegang tiket aktif ("Alihkan dulu lewat Ketersediaan PIC").
-2. Nonaktifkan `uji7@uji.test` (isi alasan): sesi customer yang sedang terbuka langsung keluar; login ditolak "Akun Anda dinonaktifkan…"; tidak dapat email reset password.
+1. `admin@uji.test` → Users → detail `andi@uji.test` → **Nonaktifkan akun**: ditolak kalau masih memegang tiket aktif ("Alihkan dulu lewat Ketersediaan PIC").
+2. Nonaktifkan `customer@uji.test` (isi alasan): sesi customer yang sedang terbuka langsung keluar; login ditolak "Akun Anda dinonaktifkan…"; tidak dapat email reset password.
 3. **Aktifkan lagi** → bisa login.
 4. Hapus user yang pernah membuat tiket → "Akun ini punya jejak tiket. Nonaktifkan saja."
 
 ### 18. SLA dua arah
-1. `uji1@uji.test` → **Penilaian SLA** (`/admin/sla`, ada di daftar modul): tiket lewat target, penilaian per organisasi (30/90 hari), pengaturan target (jam/hari, jam kerja atau 24 jam) → Simpan.
-2. `uji6@uji.test` → menu **Penilaian SLA** di portal: sama, tetapi pengaturan hanya bisa dilihat.
+1. `admin@uji.test` → **Penilaian SLA** (`/admin/sla`, ada di daftar modul): tiket lewat target, penilaian per organisasi (30/90 hari), pengaturan target (jam/hari, jam kerja atau 24 jam) → Simpan.
+2. `ceo@uji.test` → menu **Penilaian SLA** di portal: sama, tetapi pengaturan hanya bisa dilihat.
 3. Staf membalas customer dengan centang **Masih kami kerjakan**: di kartu **SLA tiket ini** muncul giliran "Dikerjakan Viriya" (tidak dinilai), jam customer belum berjalan.
 4. Catatan internal tidak mengubah giliran.
 
 ### 19. Statistik tiket
-`uji1@uji.test` → dashboard `/admin` → **Statistik tiket**: 4 angka, kalimat bertambah/berkurang, grafik masuk vs selesai (30 hari / 6 bulan / 12 bulan / Semua / Pilih tanggal), tiket per produk (klik = filter, chip bisa dihapus), dan tampilan tabel.
+`admin@uji.test` → dashboard `/admin` → **Statistik tiket**: 4 angka, kalimat bertambah/berkurang, grafik masuk vs selesai (30 hari / 6 bulan / 12 bulan / Semua / Pilih tanggal), tiket per produk (klik = filter, chip bisa dihapus), dan tampilan tabel.
 
 ### 20. Pengingat kontrak
 1. Dashboard `/admin`: kotak kuning "2 kontrak perlu ditindaklanjuti".
