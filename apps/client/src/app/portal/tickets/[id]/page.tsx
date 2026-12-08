@@ -43,7 +43,7 @@ import { ConversationTabs } from "@/components/portal/ConversationTabs";
 import { shortDateTime, ticketFacts } from "@/lib/ticket-facts";
 import { TicketFacts } from "@/components/portal/TicketFacts";
 import MentionPicker from "@/components/portal/MentionPicker";
-import { appendMentions, mentionLine, type MentionUser } from "@/lib/mentions";
+import { MAX_MENTIONS, appendMentions, getMentionCandidates, mentionLine, type MentionUser } from "@/lib/mentions";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -878,7 +878,21 @@ export default function TicketDetailPage() {
                       !canSend && "pointer-events-none opacity-60"
                     )}
                   >
-                    <RichTextEditor value={chatBody} onChange={setChatBody} />
+                    <RichTextEditor
+                      value={chatBody}
+                      onChange={setChatBody}
+                      // Mention dengan mengetik "@" (fitur 14): hanya di tab Catatan internal.
+                      mention={
+                        internalTab && ticketId
+                          ? {
+                              load: () => getMentionCandidates(ticketId),
+                              exclude: mentions,
+                              onPick: (u) =>
+                                setMentions((list) => (list.some((m) => m.id === u.id) || list.length >= MAX_MENTIONS ? list : [...list, u])),
+                            }
+                          : undefined
+                      }
+                    />
                   </div>
 
                   {internal && !internalTab && ticketId && (

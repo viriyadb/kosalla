@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 
 import { apiFetch } from "@/lib/api";
-import { MAX_MENTIONS, appendMentions, filterCandidates, getMentionCandidates, mentionLine } from "./mentions";
+import { MAX_MENTIONS, appendMentions, filterCandidates, getMentionCandidates, mentionLine, mentionQueryAt } from "./mentions";
 
 const mocked = vi.mocked(apiFetch);
 
@@ -38,5 +38,20 @@ describe("lib/mentions", () => {
     expect(mentionLine([{ id: 1, name: "Sari" }, { id: 2, name: "Budi" }])).toBe("@Sari, @Budi");
     expect(mentionLine([])).toBe("");
     expect(MAX_MENTIONS).toBe(10);
+  });
+});
+
+describe("mentionQueryAt (ketik @ di editor)", () => {
+  it("finds the query right after @ at the cursor", () => {
+    expect(mentionQueryAt("Tolong @")).toBe("");
+    expect(mentionQueryAt("Tolong @di")).toBe("di");
+    expect(mentionQueryAt("@Dina D")).toBe("Dina D");
+  });
+
+  it("ignores @ inside a word (e-mail) and closed or long queries", () => {
+    expect(mentionQueryAt("kirim ke andi@uji")).toBeNull();
+    expect(mentionQueryAt("Tolong cek")).toBeNull();
+    expect(mentionQueryAt("@Dina  ")).toBeNull();
+    expect(mentionQueryAt("@satu dua tiga empat")).toBeNull();
   });
 });
