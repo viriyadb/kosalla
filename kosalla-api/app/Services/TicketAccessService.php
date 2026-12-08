@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Mention\MentionService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -13,7 +12,8 @@ use Illuminate\Support\Facades\DB;
  * - superadmin (1): semua tiket.
  * - viriyastaff (2): hanya tiket organisasi yang timnya (keanggotaan aktif)
  *   di-attach; tanpa tim aktif → tidak ada tiket. Pengecualian per tiket:
- *   PM proyek tiket (fitur 12) dan rekan yang disebut di tiket (fitur 14).
+ *   PM proyek tiket (fitur 12). Disebut di catatan (fitur 14) TIDAK memberi akses:
+ *   yang bisa disebut hanya orang yang sudah boleh melihat tiket.
  *   CEO (users.is_ceo, fitur 15): semua tiket.
  * - selain itu (custstaff): hanya tiket organisasinya sendiri.
  */
@@ -64,8 +64,7 @@ class TicketAccessService
 
             return $orgIds === null
                 || in_array((int) $ticket->organization_id, $orgIds, true)
-                || $this->isProjectPm($user, $ticket)
-                || app(MentionService::class)->isMentioned($user, $ticket);
+                || $this->isProjectPm($user, $ticket);
         }
 
         return $user->organization_id && (int) $ticket->organization_id === (int) $user->organization_id;

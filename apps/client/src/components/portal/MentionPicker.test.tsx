@@ -11,8 +11,8 @@ import MentionPicker from "./MentionPicker";
 
 const mocked = vi.mocked(getMentionCandidates);
 const people = [
-  { id: 1, name: "Budi Santoso" },
-  { id: 2, name: "Sari Wulandari" },
+  { id: 1, name: "Budi Santoso", team: "Divisi Database" },
+  { id: 2, name: "Sari Wulandari", team: "Divisi Aplikasi" },
 ];
 
 beforeEach(() => {
@@ -34,7 +34,14 @@ describe("MentionPicker", () => {
     expect(screen.queryByRole("option", { name: "Budi Santoso" })).toBeNull();
     fireEvent.click(screen.getByRole("option", { name: "Sari Wulandari" }));
 
-    expect(onChange).toHaveBeenCalledWith([{ id: 2, name: "Sari Wulandari" }]);
+    expect(onChange).toHaveBeenCalledWith([{ id: 2, name: "Sari Wulandari", team: "Divisi Aplikasi" }]);
+  });
+
+  it("labels each colleague with their team", async () => {
+    render(<MentionPicker ticketId={7} selected={[]} onChange={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sebut rekan" }));
+
+    await waitFor(() => expect(screen.getByText("Divisi Database")).toBeTruthy());
   });
 
   it("shows chips and removes one", () => {
@@ -43,7 +50,7 @@ describe("MentionPicker", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Hapus Budi Santoso" }));
 
-    expect(onChange).toHaveBeenCalledWith([{ id: 2, name: "Sari Wulandari" }]);
+    expect(onChange).toHaveBeenCalledWith([{ id: 2, name: "Sari Wulandari", team: "Divisi Aplikasi" }]);
   });
 
   it("hides the add button at the limit", () => {

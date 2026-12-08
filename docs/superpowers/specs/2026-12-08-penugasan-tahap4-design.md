@@ -11,7 +11,7 @@ Status: bagian terakhir Gelombang 2. Mockup G2 sudah ACC; user minta dikerjakan 
 - Catatan yang menyebut rekan menampilkan baris **"Menyebut: @Sari, @Budi"** di atas isinya.
 - Yang disebut:
   - mendapat **email** "{pengirim} menyebut Anda di catatan internal" (ringkasan catatan + tautan tiket). Ia tidak dikirimi email catatan internal biasa untuk catatan yang sama, supaya tidak dobel;
-  - **boleh membuka tiket itu** walau timnya tidak di-attach ke organisasi customer, sama seperti PM proyek (fitur 12);
+  - ~~boleh membuka tiket itu walau timnya tidak di-attach~~ — **DIUBAH 2026-12-08 (user, saat uji):** mention ikut batas akses tiket. Yang bisa disebut hanya orang yang sudah boleh melihat tiket: anggota aktif semua tim yang di-attach ke organisasi tiket (satu org bisa dua tim), PM proyek tiket, CEO, superadmin. Disebut tidak memberi akses baru. Daftar: divisi tiket dulu, lalu urut nama, dengan label tim;
   - melihat tiketnya di **Tiket Saya → tab "Disebut di tiket"** selama tiket belum closed, dengan keterangan "Disebut oleh {nama}". Urutan sama dengan tab Dipegang: prioritas, lalu paling lama menunggu.
 - **PIC tidak berubah.**
 - Tidak bisa menyebut diri sendiri; nama yang tidak valid (bukan staf Viriya / tidak ada) diabaikan diam-diam; maksimal 10 nama per catatan.
@@ -21,10 +21,10 @@ Status: bagian terakhir Gelombang 2. Mockup G2 sudah ACC; user minta dikerjakan 
 
 - Tabel `ticket_mentions`: `ticket_id`, `ticket_comment_id`, `user_id` (yang disebut), `mentioned_by`, timestamps; unik `(ticket_comment_id, user_id)`; indeks `(user_id, ticket_id)`.
 - `POST /api/tickets/{ticket}/comments` menerima `mention_ids[]`. Diproses hanya bila pengirim staf **dan** `is_internal=1`.
-- `GET /api/portal/tickets/{ticket}/mention-candidates` → `[{id, name}]` staf Viriya (1/2) urut nama, tanpa diri sendiri; wajib `canView`.
+- `GET /api/portal/tickets/{ticket}/mention-candidates` → `[{id, name, team}]` orang yang boleh melihat tiket (lihat di atas), divisi tiket dulu, tanpa diri sendiri; wajib `canView`. Juga bisa disebut dengan mengetik `@` di editor catatan internal.
 - Daftar/format komentar menambah `mentions: [{id, name}]`.
 - `GET /api/portal/my-tickets` menambah kunci `mentioned` (baris sama seperti `data` + `mentioned_by`, `mentioned_at`): tiket belum closed tempat user disebut dan bukan PIC-nya.
-- `TicketAccessService::canView`: viriyastaff yang disebut di tiket itu → boleh.
+- `TicketAccessService::canView` **tidak** berubah karena mention (dicabut 2026-12-08).
 
 ## Fitur 15 — Role CEO
 

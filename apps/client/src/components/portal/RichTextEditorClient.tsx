@@ -1000,7 +1000,8 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
                 }}
                 className={`cursor-pointer rounded-md px-2 py-1.5 text-sm ${i === atIndex ? "bg-amber-50 text-amber-900" : "text-slate-800 hover:bg-slate-50"}`}
               >
-                @{u.name}
+                <span className="block">@{u.name}</span>
+                {u.team && <span className="block text-xs text-slate-500">{u.team}</span>}
               </li>
             ))
           )}
