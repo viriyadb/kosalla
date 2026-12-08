@@ -56,3 +56,18 @@ export function niceScale(max: number): { step: number; top: number } {
   const step = Math.max(1, [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw) ?? p * 10);
   return { step, top: Math.ceil(Math.max(1, max) / step) * step };
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+/** "9 Nov – 8 Des 2026"; tahun ditulis di kedua sisi hanya kalau berbeda. Input YYYY-MM-DD. */
+export function rangeLabel(from: string, to: string): string {
+  const parse = (d: string) => {
+    const [y, m, day] = d.split("-").map(Number);
+    return { y, m, day };
+  };
+  const a = parse(from);
+  const b = parse(to);
+  const fmt = (d: { y: number; m: number; day: number }, withYear: boolean) => `${d.day} ${MONTHS[d.m - 1]}${withYear ? ` ${d.y}` : ""}`;
+  if (from === to) return fmt(b, true);
+  return `${fmt(a, a.y !== b.y)} – ${fmt(b, true)}`;
+}

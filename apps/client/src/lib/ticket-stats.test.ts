@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 
 import { apiFetch } from "@/lib/api";
-import { durationHours, getTicketStats, niceScale, openTrendSentence } from "./ticket-stats";
+import { durationHours, getTicketStats, niceScale, openTrendSentence, rangeLabel } from "./ticket-stats";
 
 const mocked = vi.mocked(apiFetch);
 
@@ -35,5 +35,13 @@ describe("lib/ticket-stats", () => {
     expect(durationHours(48)).toBe("2 hari");
     expect(niceScale(0)).toEqual({ step: 1, top: 1 });
     expect(niceScale(17)).toEqual({ step: 5, top: 20 });
+  });
+});
+
+describe("rangeLabel", () => {
+  it("writes the range in Indonesian, year once when both dates share it", () => {
+    expect(rangeLabel("2026-11-09", "2026-12-08")).toBe("9 Nov – 8 Des 2026");
+    expect(rangeLabel("2025-12-01", "2026-11-30")).toBe("1 Des 2025 – 30 Nov 2026");
+    expect(rangeLabel("2026-12-08", "2026-12-08")).toBe("8 Des 2026");
   });
 });
