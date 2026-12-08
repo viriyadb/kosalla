@@ -7,10 +7,12 @@ import {
   createContract,
   deleteContract,
   getContracts,
+  renewStartDate,
   updateContract,
 } from "@/lib/contracts";
 import { PageHead, StatCard, SectionCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
+import ContractAttentionList from "@/components/admin/ContractAttentionList";
 
 function contractStatusBadge(s: string): string {
   const v = String(s).toLowerCase();
@@ -220,7 +222,23 @@ export default function ContractsPage() {
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>
       ) : null}
 
+      {/* Pengingat kontrak (fitur 20 fase 2) */}
+      <SectionCard icon={<Clock className="size-4" />} title="Kontrak perlu ditindaklanjuti">
+        <ContractAttentionList
+          onRenew={(row) => {
+            // Perpanjang = kontrak baru untuk organisasi itu; kontrak lama tetap sebagai riwayat.
+            setOrganizationId(row.organization.id);
+            setStartDate(renewStartDate(row.end_date));
+            setEndDate("");
+            setContractNumber("");
+            setReminderDays(row.reminder_days);
+            document.getElementById("create-contract")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+        />
+      </SectionCard>
+
       {/* Create */}
+      <div id="create-contract" />
       <SectionCard icon={<Plus className="size-4" />} title="Create Contract">
         <form className="space-y-4" onSubmit={onCreate}>
           <Field label="Organization">

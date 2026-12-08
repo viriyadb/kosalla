@@ -4,6 +4,9 @@ import {
   createContract,
   updateContract,
   deleteContract,
+  getContractAttention,
+  saveContractFollowup,
+  renewStartDate,
 } from "./contracts";
 
 function mockFetch(data: unknown, ok = true, status = 200) {
@@ -89,5 +92,30 @@ describe("lib/contracts", () => {
     mockFetch({ data: [] });
 
     await expect(getContracts()).rejects.toThrow("Unauthenticated");
+  });
+});
+
+describe("lib/contracts pengingat (fitur 20)", () => {
+  it("getContractAttention returns rows and counts", async () => {
+    const fetchMock = mockFetch({ data: [{ contract_id: 1 }], counts: { expired: 1, soon: 0, reminder: 0, total: 1 } });
+
+    expect(await getContractAttention()).toEqual({ rows: [{ contract_id: 1 }], counts: { expired: 1, soon: 0, reminder: 0, total: 1 } });
+    expect(fetchMock.mock.calls[0][0]).toContain("/api/admin/contracts/attention");
+  });
+
+  it("saveContractFollowup PUTs status and note", async () => {
+    const fetchMock = mockFetch({ data: { id: 4 } });
+
+    await saveContractFollowup(4, "waiting_po", "PO Jumat");
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain("/api/admin/contracts/4/followup");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body)).toEqual({ status: "waiting_po", note: "PO Jumat" });
+  });
+
+  it("renewal starts the day after the old end date", () => {
+    expect(renewStartDate("2026-12-31")).toBe("2027-01-01");
+    expect(renewStartDate("2026-02-28")).toBe("2026-03-01");
   });
 });
