@@ -1,0 +1,102 @@
+// Paket penugasan (fase 2): data Proyek dan Distribusi Tiket oleh PM (fitur 12).
+import { apiFetch } from "@/lib/api";
+
+export type PortalProject = { id: number; name: string; pm_name: string | null };
+
+export type Ref = { id: number; name: string };
+
+export type AdminProject = {
+  id: number;
+  name: string;
+  is_active: boolean;
+  organization: Ref | null;
+  pm: Ref | null;
+  team_groups: Ref[];
+};
+
+export type ProjectInput = {
+  organization_id: number;
+  name: string;
+  pm_user_id: number | null;
+  team_group_ids: number[];
+  is_active: boolean;
+};
+
+export type DistributionTicket = {
+  id: number;
+  ticket_number: string | null;
+  subject: string;
+  priority: string;
+  created_at: string | null;
+  organization: string | null;
+  project: string;
+  team_groups: Ref[];
+};
+
+export type DistributionDone = { ticket_id: number; ticket_number: string | null; team: string | null; pic: string | null };
+
+export type Distribution = { waiting: DistributionTicket[]; done_today: DistributionDone[] };
+
+function list<T>(json: unknown): T[] {
+  if (Array.isArray(json)) return json as T[];
+  const data = (json as { data?: unknown } | null)?.data;
+  if (Array.isArray(data)) return data as T[];
+  const nested = (data as { data?: unknown } | undefined)?.data;
+  return Array.isArray(nested) ? (nested as T[]) : [];
+}
+
+/** Proyek aktif organisasi customer (form tiket baru). */
+export async function getPortalProjects(): Promise<PortalProject[]> {
+  return list<PortalProject>(await apiFetch("/portal/projects"));
+}
+
+export async function getAdminProjects(organizationId?: number): Promise<AdminProject[]> {
+  const suffix = organizationId ? `?organization_id=${organizationId}` : "";
+  return list<AdminProject>(await apiFetch(`/admin/projects${suffix}`));
+}
+
+function body(input: ProjectInput) {
+  return JSON.stringify({ ...input, name: input.name.trim() });
+}
+
+export async function createProject(input: ProjectInput) {
+  return apiFetch<{ message: string; data: AdminProject }>("/admin/projects", { method: "POST", body: body(input) });
+}
+
+export async function updateProject(id: number, input: ProjectInput) {
+  return apiFetch<{ message: string; data: AdminProject }>(`/admin/projects/${id}`, { method: "PUT", body: body(input) });
+}
+
+/**
+ * Pilihan di dialog proyek: organisasi, staf Viriya (calon PM), dan divisi
+ * yang sudah di-attach ke organisasi (kalau organisasi dipilih).
+ */
+export async function getProjectFormOptions(organizationId?: number | null): Promise<{ organizations: Ref[]; staff: Ref[]; teams: Ref[] }> {
+  const [orgs, users, teams] = await Promise.all([
+    apiFetch("/admin/organizations"),
+    apiFetch("/admin/users?role=viriyastaff"),
+    organizationId ? apiFetch(`/admin/organizations/${organizationId}/teams`) : Promise.resolve(null),
+  ]);
+
+  const attached = (teams as { attached?: Ref[] } | null)?.attached ?? list<Ref>(teams);
+
+  return {
+    organizations: list<Ref>(orgs).map((o) => ({ id: o.id, name: o.name })),
+    staff: list<Ref & { master_role_id?: number }>(users)
+      .filter((u) => u.master_role_id === undefined || [1, 2].includes(Number(u.master_role_id)))
+      .map((u) => ({ id: u.id, name: u.name })),
+    teams: attached.map((t) => ({ id: t.id, name: t.name })),
+  };
+}
+
+export async function getDistribution(): Promise<Distribution> {
+  const res = await apiFetch<{ data?: Distribution }>("/portal/distribution");
+  return res?.data ?? { waiting: [], done_today: [] };
+}
+
+export async function distributeTicket(ticketId: number, teamGroupId: number) {
+  return apiFetch<{ message: string; data: { pic: Ref | null; team: Ref | null; note: string | null } }>(
+    `/portal/tickets/${ticketId}/distribute`,
+    { method: "POST", body: JSON.stringify({ team_group_id: teamGroupId }) }
+  );
+}

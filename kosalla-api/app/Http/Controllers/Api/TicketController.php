@@ -11,6 +11,7 @@ use App\Models\TicketComment;
 use App\Models\User;
 use App\Notifications\TicketCreatedNotification;
 use App\Services\NotificationRecipientService;
+use App\Services\Assignment\TicketAssignmentService;
 use App\Services\TicketSlaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -238,10 +239,12 @@ class TicketController extends Controller
         }
 
         // ✅ buat ticket di transaction, tapi kirim email setelah commit
-        $ticket = DB::transaction(function () use ($request, $user) {
+        $assignment = app(TicketAssignmentService::class);
+
+        $ticket = DB::transaction(function () use ($request, $user, $assignment) {
             $ticketNumber = $this->generateTicketNumber($user->organization_id);
 
-            return Ticket::create([
+            $ticket = Ticket::create([
                 'organization_id' => $user->organization_id,
                 'location_id' => $user->location_id,
                 'created_by' => $user->id,
@@ -261,20 +264,16 @@ class TicketController extends Controller
 
                 'status' => 'open',
             ]);
+
+            // Riwayat + divisi dari produk + PIC otomatis (paket penugasan).
+            $assignment->assignOnCreate($ticket, $user);
+
+            return $ticket;
         });
 
-        // EMAIL NOTIF: kirim ke member tim yang di-attach ke organisasi tiket,
-        // plus creator. (organisation_attach_teams — tidak lagi pakai routing service.)
+        // EMAIL NOTIF: sama dengan portal (PIC saja di sisi Viriya).
         $service = app(NotificationRecipientService::class);
-        $ticket->loadMissing(['assignee:id,name,email']);
-
-        $recipients = $service
-            ->getRecipientsForTicket($ticket) // broadcast org + team
-            ->push($user)              // creator
-            ->push($ticket->assignee)  // handler/assigned_to (eksplisit)
-            ->filter(fn ($u) => $u && !empty($u->email))
-            ->unique('id')
-            ->values();
+        $recipients = $service->newTicketRecipients($ticket, $user);
 
         $service->logDispatch(TicketCreatedNotification::class, $ticket, $recipients, 'ticket.create');
         Notification::send($recipients, new TicketCreatedNotification($ticket));

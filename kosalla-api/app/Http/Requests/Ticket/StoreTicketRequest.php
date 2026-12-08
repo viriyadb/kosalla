@@ -44,6 +44,8 @@ class StoreTicketRequest extends FormRequest
 
             'severity' => ['nullable', 'string', 'max:50'],
             'project' => ['nullable', 'string', 'max:150'],
+            // Routing via PM (fitur 12): proyek aktif organisasi pelapor (dicek di controller).
+            'project_id' => ['nullable', 'integer'],
             'customer' => ['nullable', 'string', 'max:150'],
 
             'complete_ps' => ['nullable', 'boolean'],

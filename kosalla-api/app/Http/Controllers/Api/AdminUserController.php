@@ -5,7 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AdminUser\StoreUserRequest;
 use App\Http\Requests\AdminUser\UpdateUserRequest;
+use App\Models\Ticket;
+use App\Models\TicketComment;
 use App\Models\User;
+use App\Services\Assignment\PicPicker;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -49,6 +53,7 @@ class AdminUserController extends Controller
             'organization_id' => $data['organization_id'],
             'location_id' => $data['location_id'] ?? null,
             'master_role_id' => $data['master_role_id'],
+            'is_ceo' => (int) $data['master_role_id'] === 2 && (bool) ($data['is_ceo'] ?? false),
         ]);
 
         return response()->json(
@@ -73,6 +78,9 @@ class AdminUserController extends Controller
             'location_id' => array_key_exists('location_id', $data) ? $data['location_id'] : $user->location_id,
             'master_role_id' => $data['master_role_id'] ?? $user->master_role_id,
         ];
+        // Role CEO (fitur 15): hanya untuk viriyastaff; ganti role lain → lepas.
+        $payload['is_ceo'] = (int) $payload['master_role_id'] === 2
+            && (bool) ($data['is_ceo'] ?? $user->is_ceo);
 
         if (!empty($data['password'])) {
             $payload['password'] = Hash::make($data['password']);
@@ -85,8 +93,61 @@ class AdminUserController extends Controller
 
     public function destroy(User $user)
     {
-        // optional: larang hapus superadmin terakhir
+        // Nonaktifkan akun (fitur 17): hapus permanen hanya tanpa jejak tiket.
+        if ($this->hasTicketTrace($user)) {
+            return response()->json(['message' => 'Akun ini punya jejak tiket. Nonaktifkan saja.'], 422);
+        }
+
         $user->delete();
         return response()->json(['message' => 'User deleted']);
+    }
+
+    /** POST /api/admin/users/{user}/deactivate { reason } (fitur 17) */
+    public function deactivate(Request $request, User $user)
+    {
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ], [
+            'reason.required' => 'Alasan wajib diisi.',
+        ]);
+
+        if ((int) $user->id === (int) $request->user()->id) {
+            return response()->json(['message' => 'Tidak bisa menonaktifkan akun sendiri.'], 422);
+        }
+
+        $active = Ticket::where('assigned_to', $user->id)
+            ->whereNotIn('status', PicPicker::CLOSED_STATUSES)
+            ->count();
+        if ($active > 0) {
+            return response()->json(['message' => "Masih memegang {$active} tiket aktif. Alihkan dulu lewat Ketersediaan PIC."], 422);
+        }
+
+        DB::transaction(function () use ($user, $request, $data) {
+            $user->forceFill([
+                'deactivated_at'      => now(),
+                'deactivated_by'      => $request->user()->id,
+                'deactivation_reason' => trim($data['reason']),
+            ])->save();
+            // Keluar dari semua perangkat.
+            $user->tokens()->delete();
+        });
+
+        return response()->json(['data' => $user->fresh()->load(['organization', 'location', 'masterRole'])]);
+    }
+
+    /** POST /api/admin/users/{user}/activate (fitur 17) */
+    public function activate(User $user)
+    {
+        $user->forceFill(['deactivated_at' => null, 'deactivated_by' => null, 'deactivation_reason' => null])->save();
+
+        return response()->json(['data' => $user->fresh()->load(['organization', 'location', 'masterRole'])]);
+    }
+
+    /** Pembuat tiket, PIC (pernah/sekarang), atau pernah membalas. */
+    private function hasTicketTrace(User $user): bool
+    {
+        return Ticket::where('created_by', $user->id)->orWhere('assigned_to', $user->id)->exists()
+            || TicketComment::where('user_id', $user->id)->exists()
+            || DB::table('ticket_events')->where('actor_id', $user->id)->orWhere('to_user_id', $user->id)->orWhere('from_user_id', $user->id)->exists();
     }
 }

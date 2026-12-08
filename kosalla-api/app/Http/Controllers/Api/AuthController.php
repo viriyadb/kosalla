@@ -24,6 +24,12 @@ class AuthController extends Controller
             return response()->json(['message' => 'Invalid credentials'], 422);
         }
 
+        // Nonaktifkan akun (fitur 17): dicek setelah password benar, supaya
+        // tidak membocorkan email mana yang terdaftar.
+        if (!$user->isActive()) {
+            return response()->json(['message' => \App\Http\Middleware\EnsureUserIsActive::MESSAGE], 403);
+        }
+
         // Generate token for the user
         $token = $user->createToken($request->device_name ?? 'api')->plainTextToken;
 
@@ -150,6 +156,15 @@ class AuthController extends Controller
             'can_review'  => (bool) $user->can_review,
             'can_publish' => (bool) $user->can_publish,
             'organization_id' => $user->organization_id,
+
+            // Paket penugasan: menu Ketersediaan PIC (fitur 10)
+            'is_team_lead' => !empty(app(\App\Services\Assignment\TeamLeadScope::class)->ledTeamIds($user)),
+            // Routing via PM (fitur 12): menu Distribusi Tiket
+            'is_pm' => \App\Models\Project::where('pm_user_id', $user->id)->where('is_active', true)->exists(),
+            // Role CEO (fitur 15)
+            'is_ceo' => $user->isCeo(),
+            // SLA dua arah (fitur 18): menu Penilaian SLA
+            'can_see_sla' => app(\App\Services\Sla\SlaReportService::class)->canSee($user),
 
             // optional (kalau nanti pakai spatie lagi)
             'roles' => $user->getRoleNames(),

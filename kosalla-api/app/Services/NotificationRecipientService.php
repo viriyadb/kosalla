@@ -29,6 +29,11 @@ class NotificationRecipientService
      */
     public function mayReceive(User $user, int $organizationId): bool
     {
+        // Nonaktifkan akun (fitur 17): akun nonaktif tidak pernah menerima.
+        if (!$user->isActive()) {
+            return false;
+        }
+
         $role = (int) $user->master_role_id;
         if ($role === 1 || $role === 2) {
             return true;
@@ -46,10 +51,10 @@ class NotificationRecipientService
      */
     public function getRecipientsForTicket(Ticket $ticket, bool $includeOrganizationUsers = true): Collection
     {
-        $team = $this->getTeamRecipientsForTicket($ticket);
+        $team = $this->getTeamRecipientsForTicket($ticket)->merge($this->ceos());
 
         if (!$includeOrganizationUsers) {
-            return $team->values();
+            return $team->filter(fn ($u) => $u && $u->isActive())->unique('id')->values();
         }
 
         // Broadcast org: semua user satu organisasi + internal handler/vendor tim.
@@ -57,8 +62,75 @@ class NotificationRecipientService
         // team users sudah lolos mayReceive() (role 1/2 lintas-org, selain itu se-org).
         return $team
             ->merge($this->getOrganizationUsers($ticket))
-            ->filter(fn ($u) => $u && !empty($u->email))
+            ->filter(fn ($u) => $u && !empty($u->email) && $u->isActive())
             ->unique('id')
+            ->values();
+    }
+
+    /**
+     * Penerima email TIKET BARU (paket penugasan, fitur 9):
+     * - sisi customer tidak berubah: semua user organisasi tiket + pembuat;
+     * - sisi Viriya: hanya PIC; tiket menunggu PIC → Team Lead aktif divisi
+     *   (divisi tanpa Team Lead aktif → perilaku lama); tiket tanpa divisi →
+     *   perilaku lama (anggota tim yang di-attach ke org).
+     *
+     * @return Collection<int, User>
+     */
+    public function newTicketRecipients(Ticket $ticket, User $creator): Collection
+    {
+        $pmId = $ticket->project_id && !$ticket->team_group_id && !$ticket->assigned_to
+            ? \App\Models\Project::whereKey($ticket->project_id)->value('pm_user_id')
+            : null;
+
+        if ($ticket->assigned_to) {
+            $staff = User::whereKey($ticket->assigned_to)->get();
+        } elseif ($pmId) {
+            // Routing via PM (fitur 12): tiket di antrean PM → sisi Viriya cukup PM.
+            $staff = User::whereKey($pmId)->get();
+        } elseif ($ticket->team_group_id) {
+            $staff = $this->divisionLeads((int) $ticket->team_group_id, (int) $ticket->organization_id);
+            if ($staff->isEmpty()) {
+                // Divisi tanpa Team Lead aktif → perilaku lama, supaya tetap
+                // ada staf yang tahu tiket ini.
+                $staff = $this->getTeamRecipientsForTicket($ticket);
+            }
+        } else {
+            $staff = $this->getTeamRecipientsForTicket($ticket);
+        }
+
+        return $staff
+            ->merge($this->ceos())
+            ->merge($this->getOrganizationUsers($ticket))
+            ->push($creator)
+            ->filter(fn ($u) => $u && !empty($u->email) && $u->isActive())
+            ->unique('id')
+            ->values();
+    }
+
+    /**
+     * CEO (fitur 15): menerima email tiket semua organisasi seperti engineer.
+     *
+     * @return Collection<int, User>
+     */
+    public function ceos(): Collection
+    {
+        return User::where('master_role_id', 2)->where('is_ceo', true)->active()->get();
+    }
+
+    /**
+     * Team Lead aktif sebuah divisi yang sah menerima notifikasi tiket org ini.
+     *
+     * @return Collection<int, User>
+     */
+    public function divisionLeads(int $teamGroupId, int $organizationId): Collection
+    {
+        return User::whereHas('teamGroups', function ($q) use ($teamGroupId) {
+            $q->where('team_groups.id', $teamGroupId)
+                ->where('team_group_user.role', 'team-lead')
+                ->where('team_group_user.is_active', true);
+        })
+            ->get()
+            ->filter(fn ($u) => $this->mayReceive($u, $organizationId))
             ->values();
     }
 
@@ -100,7 +172,7 @@ class NotificationRecipientService
         }
 
         // Fallback: org belum attach tim → kirim ke semua viriyastaff (vendor).
-        return User::where('master_role_id', 2)->get();
+        return User::where('master_role_id', 2)->active()->get();
     }
 
     /**
@@ -116,6 +188,7 @@ class NotificationRecipientService
 
         return User::query()
             ->where('organization_id', $orgId)
+            ->active()
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->get();

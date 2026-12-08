@@ -19,6 +19,9 @@ import RichTextEditor from "@/components/portal/RichTextEditor";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
 import { useUploadQueue } from "@/hooks/useUploadQueue";
 import { missingUploadIds } from "@/lib/uploads";
+
+import ProjectSelect from "@/components/portal/ProjectSelect";
+import { getPortalProjects, type PortalProject } from "@/lib/projects";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { KbSuggestions } from "@/components/portal/KbSuggestions";
@@ -179,7 +182,9 @@ export default function CreateTicketPage() {
   const [patchNo, setPatchNo] = useState("");
   const [moduleName, setModuleName] = useState("");
   const [errorCode, setErrorCode] = useState("");
-  const [project, setProject] = useState("");
+  // Proyek dipilih dari data proyek organisasi (paket penugasan, fitur 12).
+  const [projects, setProjects] = useState<PortalProject[]>([]);
+  const [projectId, setProjectId] = useState<number | null>(null);
   const [severity, setSeverity] = useState("N/A");
   const [expectedDate, setExpectedDate] = useState("");
 
@@ -193,9 +198,9 @@ export default function CreateTicketPage() {
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
 
-  // Handler (Team Lead) — diturunkan dari produk terpilih (team PIC master product)
+  // Divisi (team PIC master product) dari produk terpilih — hanya untuk ditampilkan;
+  // PIC dipilih server saat tiket dibuat (paket penugasan).
   const [handlerLoading, setHandlerLoading] = useState(false);
-  const [resolvedHandler, setResolvedHandler] = useState<TeamLead | null>(null);
   const [handlerTeamName, setHandlerTeamName] = useState<string>("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -244,6 +249,16 @@ export default function CreateTicketPage() {
   }, [router]);
 
   useEffect(() => {
+    let alive = true;
+    getPortalProjects()
+      .then((rows) => alive && setProjects(rows))
+      .catch(() => alive && setProjects([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
     async function loadProducts() {
       try {
         setLoadingProducts(true);
@@ -258,10 +273,9 @@ export default function CreateTicketPage() {
     loadProducts();
   }, []);
 
-  // Handler REAKTIF ke Produk: resolve Team Lead dari team PIC produk terpilih.
+  // Divisi REAKTIF ke Produk: resolve team PIC produk terpilih.
   // Reset tiap Produk berubah. Produk kosong → tidak fetch.
   useEffect(() => {
-    setResolvedHandler(null);
     setHandlerTeamName("");
 
     if (!inventoryItemId) {
@@ -279,11 +293,9 @@ export default function CreateTicketPage() {
         if (!alive) return;
         const data = res?.data ?? null;
         setHandlerTeamName(data?.team_group_name ?? "");
-        setResolvedHandler(data?.lead ?? null);
       } catch (e: any) {
         if (!alive) return;
-        console.error("Gagal resolve handler", e?.message);
-        setResolvedHandler(null);
+        console.error("Gagal resolve divisi", e?.message);
         setHandlerTeamName("");
       } finally {
         if (alive) setHandlerLoading(false);
@@ -342,9 +354,9 @@ export default function CreateTicketPage() {
       fd.append("patch_no", patchNo);
       fd.append("module", moduleName);
       fd.append("error_code", errorCode);
-      fd.append("project", project);
+      if (projectId) fd.append("project_id", String(projectId));
       fd.append("severity", severity);
-      if (resolvedHandler) fd.append("assigned_to", String(resolvedHandler.id));
+      // PIC dipilih server (paket penugasan) — assigned_to tidak dikirim lagi.
       fd.append("description_html", descriptionHtml);
 
       uploads.uploadIds.forEach((id) => fd.append("upload_ids[]", String(id)));
@@ -607,48 +619,32 @@ export default function CreateTicketPage() {
                   </div>
                 </Field>
 
-                {/* Handler (Team Lead) — otomatis dari team PIC produk terpilih */}
-                <Field label="Handler">
+                {/* Divisi dari produk terpilih; PIC dipilih otomatis oleh server (fitur 9) */}
+                <Field label="Divisi">
                   {!inventoryItemId ? (
                     <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-400">
                       Pilih produk dulu
                     </div>
                   ) : handlerLoading ? (
                     <div className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-400">
-                      <Loader2 className="size-4 animate-spin" /> Menentukan Handler…
+                      <Loader2 className="size-4 animate-spin" /> Menentukan divisi…
                     </div>
-                  ) : resolvedHandler ? (
+                  ) : handlerTeamName ? (
                     <div className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3">
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
-                        {initials(resolvedHandler.name)}
+                      <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-600">
+                        {handlerTeamName}
                       </span>
-                      <span className="truncate text-sm font-medium text-slate-800">
-                        {resolvedHandler.name}
-                      </span>
-                      {handlerTeamName && (
-                        <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600">
-                          {handlerTeamName}
-                        </span>
-                      )}
-                      <span className="text-xs text-slate-400">· otomatis</span>
+                      <span className="truncate text-xs text-slate-500">PIC dipilih otomatis setelah tiket dikirim</span>
                     </div>
                   ) : (
-                    <div
-                      className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-400"
-                      title="Produk ini belum punya Team Lead PIC untuk organisasi Anda"
-                    >
-                      Belum ada Team Lead untuk produk ini
+                    <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-400">
+                      Produk ini belum terhubung ke divisi
                     </div>
                   )}
                 </Field>
 
-                <Field label="Project">
-                  <input
-                    className={inputCls}
-                    value={project}
-                    onChange={(e) => setProject(e.target.value)}
-                    placeholder="Masukkan nama project"
-                  />
+                <Field label="Proyek">
+                  <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} className={inputCls} />
                 </Field>
               </div>
             </SectionCard>

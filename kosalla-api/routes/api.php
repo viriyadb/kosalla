@@ -71,7 +71,7 @@ Route::prefix('auth')->group(function () {
  * PROTECTED (auth:sanctum)
  * =========================
  */
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
 
     /**
      * =========================
@@ -99,6 +99,47 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('tickets', [PortalTicketController::class, 'index']);
             Route::post('tickets', [PortalTicketController::class, 'store'])->middleware('active_contract');
             Route::get('tickets/{ticket}', [PortalTicketController::class, 'show']);
+
+            // Paket penugasan: riwayat tiket (fitur 11)
+            Route::get('tickets/{ticket}/history', [\App\Http\Controllers\Api\PortalTicketHistoryController::class, 'index']);
+
+            // Paket penugasan: ganti PIC oleh Team Lead divisi (fitur 9; otorisasi di controller)
+            Route::get('tickets/{ticket}/pic-candidates', [\App\Http\Controllers\Api\PortalTicketPicController::class, 'candidates']);
+            Route::patch('tickets/{ticket}/pic', [\App\Http\Controllers\Api\PortalTicketPicController::class, 'update']);
+
+            // Paket penugasan: pilihan proyek di tiket baru + Distribusi Tiket oleh PM (fitur 12)
+            Route::get('projects', [\App\Http\Controllers\Api\PortalProjectController::class, 'index']);
+            Route::get('distribution', [\App\Http\Controllers\Api\PortalDistributionController::class, 'index']);
+            Route::post('tickets/{ticket}/distribute', [\App\Http\Controllers\Api\PortalDistributionController::class, 'distribute']);
+
+            // Paket penugasan: Tiket Saya (fitur 13, staf Viriya)
+            Route::get('my-tickets', [\App\Http\Controllers\Api\PortalMyTicketsController::class, 'index']);
+
+            // SLA dua arah (fitur 18): otorisasi di controller (superadmin + CEO)
+            Route::get('sla/settings', [\App\Http\Controllers\Api\PortalSlaController::class, 'settings']);
+            Route::put('sla/settings', [\App\Http\Controllers\Api\PortalSlaController::class, 'updateSettings']);
+            Route::get('sla/assessment', [\App\Http\Controllers\Api\PortalSlaController::class, 'assessment']);
+            Route::get('sla/overdue', [\App\Http\Controllers\Api\PortalSlaController::class, 'overdue']);
+            Route::get('tickets/{ticket}/sla', [\App\Http\Controllers\Api\PortalSlaController::class, 'ticket']);
+
+            // Sisipkan artikel KB di balasan (fitur 21): kandidat untuk staf
+            Route::get('tickets/{ticket}/kb-candidates', [\App\Http\Controllers\Api\TicketArticleController::class, 'candidates']);
+
+            // Lonceng notifikasi (fitur 16): hanya milik sendiri
+            Route::get('inbox', [\App\Http\Controllers\Api\PortalInboxController::class, 'index']);
+            Route::get('inbox/count', [\App\Http\Controllers\Api\PortalInboxController::class, 'count']);
+            Route::post('inbox/read-all', [\App\Http\Controllers\Api\PortalInboxController::class, 'readAll']);
+            Route::post('inbox/{id}/read', [\App\Http\Controllers\Api\PortalInboxController::class, 'read']);
+
+            // Paket penugasan: kandidat mention rekan di catatan internal (fitur 14)
+            Route::get('tickets/{ticket}/mention-candidates', [\App\Http\Controllers\Api\PortalMentionController::class, 'candidates']);
+
+            // Paket penugasan: ketersediaan PIC (fitur 10; otorisasi Team Lead di controller)
+            Route::get('availability', [\App\Http\Controllers\Api\PortalAvailabilityController::class, 'index']);
+            Route::post('availability/{user}', [\App\Http\Controllers\Api\PortalAvailabilityController::class, 'store']);
+            Route::delete('availability/{user}', [\App\Http\Controllers\Api\PortalAvailabilityController::class, 'destroy']);
+            Route::get('teams/{team}/members/{user}/tickets', [\App\Http\Controllers\Api\PortalReassignController::class, 'tickets']);
+            Route::post('teams/{team}/members/{user}/reassign', [\App\Http\Controllers\Api\PortalReassignController::class, 'reassign']);
 
             // Transfer/lempar tiket ke team group lain (otorisasi team-lead dicek di controller)
             Route::get('transfer-targets/{ticket}', [PortalTicketTransferController::class, 'targets']);
@@ -183,6 +224,11 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('organizations/{id}/restore', [OrganizationController::class, 'restore']);
             Route::delete('organizations/{id}/force', [OrganizationController::class, 'forceDelete']);
 
+            // Paket penugasan: data Proyek (fitur 12, routing via PM)
+            Route::get('projects', [\App\Http\Controllers\Api\AdminProjectController::class, 'index']);
+            Route::post('projects', [\App\Http\Controllers\Api\AdminProjectController::class, 'store']);
+            Route::put('projects/{project}', [\App\Http\Controllers\Api\AdminProjectController::class, 'update']);
+
             // Organizations CRUD
             Route::apiResource('organizations', OrganizationController::class);
             Route::apiResource('organizations.locations', LocationController::class)->shallow();
@@ -209,6 +255,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
             // Users CRUD
             Route::apiResource('users', AdminUserController::class);
+            // Nonaktifkan akun (fitur 17)
+            Route::post('users/{user}/deactivate', [AdminUserController::class, 'deactivate']);
+            Route::post('users/{user}/activate', [AdminUserController::class, 'activate']);
 
             // Admin: ticket overview per organisasi (dashboard SLA, cross-org)
             Route::get('organizations/{organization}/tickets', [TicketController::class, 'adminIndex']);
@@ -293,6 +342,9 @@ Route::middleware('auth:sanctum')->group(function () {
         // ditautkan saat Kirim lewat upload_ids[].
         Route::post('uploads', [PendingUploadController::class, 'store'])->middleware('throttle:60,1');
         Route::delete('uploads/{id}', [PendingUploadController::class, 'destroy'])->whereNumber('id');
+
+        // Sisipkan artikel KB (fitur 21): baca artikel yang disisipkan di tiket ini
+        Route::get('tickets/{ticket}/articles/{article}', [\App\Http\Controllers\Api\TicketArticleController::class, 'show'])->whereNumber('article');
     });
 });
 

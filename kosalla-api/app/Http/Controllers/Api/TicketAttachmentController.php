@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
+use App\Services\TicketAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -33,7 +34,8 @@ class TicketAttachmentController extends Controller
 
     /**
      * Tenant guard:
-     * - superadmin/viriyastaff boleh cross-org
+     * - superadmin/viriyastaff: aturan yang sama dengan daftar/detail tiket
+     *   (TicketAccessService::canView; viriyastaff hanya org yang timnya di-attach)
      * - custstaff wajib 1 org
      */
     private function guardTenant(Request $request, Ticket $ticket)
@@ -46,8 +48,11 @@ class TicketAttachmentController extends Controller
         $role = $this->roleName($user);
         $isInternal = $this->isInternalStaffById($user) || $this->isInternalStaffByName($role);
 
-        // ✅ internal staff boleh akses lintas org
-        if ($isInternal) return null;
+        if ($isInternal) {
+            return app(TicketAccessService::class)->canView($user, $ticket)
+                ? null
+                : response()->json(['message' => 'Forbidden'], 403);
+        }
 
         if (!$user?->organization_id || (int)$ticket->organization_id !== (int)$user->organization_id) {
             return response()->json(['message' => 'Forbidden'], 403);

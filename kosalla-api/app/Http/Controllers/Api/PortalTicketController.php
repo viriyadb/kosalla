@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\Notification;
 use App\Services\NotificationRecipientService;
 use App\Services\PendingUploadService;
 
+use App\Services\Assignment\TicketAssignmentService;
+use App\Services\TicketAccessService;
+
 class PortalTicketController extends Controller
 {
     // GET /api/portal/tickets
@@ -83,19 +86,15 @@ class PortalTicketController extends Controller
 
         // STEP 6 — Scoped ticket list (organisation_attach_teams):
         // viriyastaff (role 2) hanya melihat tiket dari ORGANISASI yang
-        // timnya di-attach. Tanpa tim → fallback lihat semua. Superadmin (1)
-        // & custstaff (3) memakai behaviour org existing (tidak dibatasi di sini).
-        if ($roleId === 2) {
-            $userTeamIds = $user->teamGroups()
-                ->wherePivot('is_active', true)
-                ->pluck('team_groups.id');
-
-            if ($userTeamIds->isNotEmpty()) {
-                $orgIds = DB::table('organization_team_groups')
-                    ->whereIn('team_group_id', $userTeamIds)
-                    ->pluck('organization_id');
-
-                $q->whereIn('organization_id', $orgIds);
+        // timnya di-attach. Tanpa tim aktif → TIDAK ada tiket (paket penugasan,
+        // ACC 2026-11-25 (b)). Superadmin (1) & custstaff (3) memakai behaviour
+        // org existing (tidak dibatasi di sini).
+        $staffOrgIds = app(TicketAccessService::class)->staffOrgIds($user);
+        if ($staffOrgIds !== null) {
+            if (empty($staffOrgIds)) {
+                $q->whereRaw('1 = 0');
+            } else {
+                $q->whereIn('organization_id', $staffOrgIds);
             }
         }
 
@@ -124,7 +123,12 @@ class PortalTicketController extends Controller
             }
         }
 
-        $tickets->getCollection()->transform(function ($t) use ($firstByTicket) {
+        $isStaffList = in_array((int) $roleId, [1, 2], true);
+        $tickets->getCollection()->transform(function ($t) use ($firstByTicket, $isStaffList) {
+            if (!$isStaffList) {
+                // Kolom penugasan internal tidak untuk customer.
+                $t->makeHidden(['team_group_id', 'assigned_at', 'assignment_waiting_since']);
+            }
             $c = $firstByTicket[$t->id] ?? null;
             $responder = $c
                 ? ($c->user?->name ?: ($c->user_id ? "User #{$c->user_id}" : null))
@@ -200,26 +204,28 @@ class PortalTicketController extends Controller
             ], 403);
         }
 
-        // Handler (Team Lead) — guard di application layer (pengganti rule `exists`).
-        // Jika assigned_to dikirim, pastikan user tsb benar Team Lead aktif dari
-        // team PIC produk yang dipilih, DAN org reporter ter-attach ke team itu.
-        // Mencegah manipulasi payload.
-        $assignedTo = $payload['assigned_to'] ?? null;
-        if ($assignedTo !== null) {
-            $inventoryItemId = (int) ($payload['inventory_item_id'] ?? 0);
-            $isValidHandler = $inventoryItemId > 0
-                && app(\App\Services\ProductHandlerService::class)
-                    ->isValidHandlerForProduct((int) $assignedTo, $inventoryItemId, (int) $user->organization_id);
+        // Routing via PM (fitur 12): proyek harus aktif dan milik organisasi pelapor.
+        $project = null;
+        if (!empty($payload['project_id'])) {
+            $project = \App\Models\Project::query()
+                ->whereKey((int) $payload['project_id'])
+                ->where('organization_id', $user->organization_id)
+                ->where('is_active', true)
+                ->first();
 
-            if (!$isValidHandler) {
+            if (!$project) {
                 return response()->json([
-                    'message' => 'Handler tidak valid. Handler harus Team Lead dari team PIC produk yang dipilih.',
-                    'errors' => ['assigned_to' => ['Handler tidak valid.']],
+                    'message' => 'Proyek tidak ditemukan atau sudah tidak aktif.',
+                    'errors'  => ['project_id' => ['Proyek tidak ditemukan atau sudah tidak aktif.']],
                 ], 422);
             }
         }
 
-        $ticket = DB::transaction(function () use ($user, $payload, $assignedTo) {
+        // PIC dipilih sistem (paket penugasan, fitur 9). Field assigned_to dari
+        // klien lama tetap diterima validasi tapi DIABAIKAN.
+        $assignment = app(TicketAssignmentService::class);
+
+        $ticket = DB::transaction(function () use ($user, $payload, $assignment, $project) {
             // ticket_number unik per organisasi: TCK-{ORGID}-{YYYYMMDD}-{NNNN}
             $date = now()->format('Ymd');
             $prefix = "TCK-{$user->organization_id}-{$date}-";
@@ -246,9 +252,6 @@ class PortalTicketController extends Controller
                 'created_by' => $user->id,
                 'ticket_number' => $ticketNumber,
 
-                // Handler terpilih (Team Lead) — null jika tidak dipilih.
-                'assigned_to' => $assignedTo,
-
                 'subject' => $payload['subject'],
                 'category' => $payload['category'] ?? null,
                 'inventory_item_id' => $payload['inventory_item_id'] ?? null,
@@ -271,7 +274,8 @@ class PortalTicketController extends Controller
                 'module' => $payload['module'] ?? null,
                 'error_code' => $payload['error_code'] ?? null,
                 'severity' => $payload['severity'] ?? null,
-                'project' => $payload['project'] ?? null,
+                'project' => $project?->name ?? ($payload['project'] ?? null),
+                'project_id' => $project?->id,
                 'customer' => $payload['customer'] ?? null,
                 'complete_ps' => $payload['complete_ps'] ?? null,
                 'schedule_comment' => $payload['schedule_comment'] ?? null,
@@ -279,6 +283,9 @@ class PortalTicketController extends Controller
 
             // Lampiran sementara milik user ini -> lampiran tiket (422 + rollback kalau tidak valid)
             app(PendingUploadService::class)->attach($user, $payload['upload_ids'] ?? [], $ticket);
+
+            // Riwayat "dibuat" + divisi dari produk + PIC otomatis (satu transaksi).
+            $assignment->assignOnCreate($ticket, $user);
 
             return $ticket;
         });
@@ -294,18 +301,11 @@ class PortalTicketController extends Controller
             ]);
         }
 
-        // EMAIL NOTIF: kirim ke member tim yang di-attach ke organisasi tiket,
-        // plus creator. (organisation_attach_teams — tidak lagi pakai routing service.)
+        // EMAIL NOTIF: sisi Viriya cukup PIC (menunggu → Team Lead divisi; tanpa
+        // divisi → tim yang di-attach, perilaku lama); sisi customer tetap
+        // semua user organisasi + pembuat.
         $service = app(NotificationRecipientService::class);
-        $ticket->loadMissing(['assignee:id,name,email']);
-
-        $recipients = $service
-            ->getRecipientsForTicket($ticket) // broadcast org + team
-            ->push($user)              // creator
-            ->push($ticket->assignee)  // handler/assigned_to (eksplisit)
-            ->filter(fn ($u) => $u && !empty($u->email))
-            ->unique('id')
-            ->values();
+        $recipients = $service->newTicketRecipients($ticket, $user);
 
         $ticket->loadMissing([
             'location:id,name,organization_id,branch_id',
@@ -340,33 +340,12 @@ class PortalTicketController extends Controller
     {
         $user = $request->user();
 
-        $roleId = (int) $user->master_role_id;
-        $isInternal = in_array($roleId, [1, 2], true);
-
-        if (!$isInternal) {
-            if (!$user?->organization_id || (int) $ticket->organization_id !== (int) $user->organization_id) {
-                return response()->json(['message' => 'Forbidden'], 403);
-            }
+        // Penjaga akses bersama (detail, riwayat, kandidat PIC).
+        $access = app(TicketAccessService::class);
+        if (!$access->canView($user, $ticket)) {
+            return response()->json(['message' => 'Forbidden'], 403);
         }
-
-        // STEP 6 — Guard scoped (organisation_attach_teams): viriyastaff yang
-        // punya tim hanya boleh buka tiket dari organisasi yang timnya di-attach.
-        // Tanpa tim → fallback boleh (tidak dibatasi). Superadmin tetap bebas.
-        if ($roleId === 2) {
-            $userTeamIds = $user->teamGroups()
-                ->wherePivot('is_active', true)
-                ->pluck('team_groups.id');
-
-            if ($userTeamIds->isNotEmpty()) {
-                $orgIds = DB::table('organization_team_groups')
-                    ->whereIn('team_group_id', $userTeamIds)
-                    ->pluck('organization_id');
-
-                if (!$orgIds->contains((int) $ticket->organization_id)) {
-                    return response()->json(['message' => 'Forbidden'], 403);
-                }
-            }
-        }
+        $isInternal = $access->isStaff($user);
 
         $ticket->load([
             'location:id,name,organization_id,branch_id',
@@ -419,6 +398,24 @@ class PortalTicketController extends Controller
         // Flag untuk FE: apakah user login berwenang melempar tiket ini.
         $data['can_transfer'] = app(\App\Services\TicketTransferService::class)
             ->canTransfer($user, $ticket);
+
+        // Paket penugasan: info PIC + izin. Divisi, alasan, dan kandidat hanya
+        // untuk staf Viriya; customer tetap hanya melihat nama assignee.
+        $data['team_group'] = null;
+        $data['assignment'] = null;
+        $data['can_change_pic'] = false;
+        $data['can_close'] = false;
+        if ($isInternal) {
+            $assignment = app(TicketAssignmentService::class);
+            $summary = $assignment->summary($ticket);
+            $data['team_group'] = $summary['team'];
+            $data['assignment'] = $summary;
+            $data['can_change_pic'] = $assignment->canChangePic($user, $ticket);
+            $data['can_close'] = $assignment->canClose($user, $ticket);
+        } else {
+            // Kolom penugasan internal tidak untuk customer.
+            unset($data['team_group_id'], $data['assigned_at'], $data['assignment_waiting_since']);
+        }
 
         return response()->json(['data' => $data]);
     }

@@ -1,0 +1,69 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
+import DistributionBoard from "./DistributionBoard";
+import { distributeTicket, type Distribution } from "@/lib/projects";
+
+vi.mock("@/lib/projects", async (orig) => {
+  const real = await orig<typeof import("@/lib/projects")>();
+  return { ...real, distributeTicket: vi.fn() };
+});
+
+const data: Distribution = {
+  waiting: [
+    {
+      id: 11,
+      ticket_number: "TCK-11",
+      subject: "Integrasi API timeout",
+      priority: "high",
+      created_at: "2026-12-01T01:00:00Z",
+      organization: "PT A",
+      project: "Migrasi Data Gudang",
+      team_groups: [
+        { id: 4, name: "Divisi Aplikasi" },
+        { id: 3, name: "Divisi Database" },
+      ],
+    },
+  ],
+  done_today: [{ ticket_id: 9, ticket_number: "TCK-9", team: "Divisi Database", pic: "Sari Wulandari" }],
+};
+
+beforeEach(() => {
+  vi.mocked(distributeTicket).mockReset();
+});
+afterEach(() => cleanup());
+
+describe("DistributionBoard", () => {
+  it("lists waiting tickets with project divisions and what was distributed today", () => {
+    render(<DistributionBoard data={data} onChanged={vi.fn()} now={new Date("2026-12-01T03:00:00Z")} />);
+
+    const row = screen.getByText("Integrasi API timeout").closest("tr") as HTMLElement;
+    expect(within(row).getByText("Migrasi Data Gudang")).toBeTruthy();
+    expect(within(row).getByText("2 jam")).toBeTruthy();
+    const select = within(row).getByLabelText("Divisi untuk TCK-11") as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.text)).toEqual(["Pilih divisi…", "Divisi Aplikasi", "Divisi Database"]);
+    expect(screen.getByText("Sari Wulandari")).toBeTruthy();
+    expect(screen.getByText(/Proyek tanpa PM tetap/)).toBeTruthy();
+  });
+
+  it("asks for a division first, then distributes and reports the PIC", async () => {
+    vi.mocked(distributeTicket).mockResolvedValue({ message: "ok", data: { pic: { id: 2, name: "Sari Wulandari" }, team: { id: 3, name: "Divisi Database" }, note: null } });
+    const onChanged = vi.fn();
+    render(<DistributionBoard data={data} onChanged={onChanged} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Distribusikan" }));
+    expect(screen.getByText("Pilih divisi dulu.")).toBeTruthy();
+    expect(distributeTicket).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Divisi untuk TCK-11"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Distribusikan" }));
+
+    await waitFor(() => expect(distributeTicket).toHaveBeenCalledWith(11, 3));
+    expect(await screen.findByText("TCK-11 ke Divisi Database. PIC otomatis: Sari Wulandari.")).toBeTruthy();
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("shows an empty queue", () => {
+    render(<DistributionBoard data={{ waiting: [], done_today: [] }} onChanged={vi.fn()} />);
+    expect(screen.getByText("Semua tiket sudah didistribusikan.")).toBeTruthy();
+  });
+});

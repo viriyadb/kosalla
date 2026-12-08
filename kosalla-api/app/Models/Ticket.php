@@ -35,6 +35,7 @@ class Ticket extends Model
         'error_code',
         'severity',
         'project',
+        'project_id',
         'customer',
         'complete_ps',
         'schedule_comment',
@@ -42,6 +43,8 @@ class Ticket extends Model
         'resolved_at',
         'closed_at',
         'closed_by',
+        'assigned_at',
+        'assignment_waiting_since',
     ];
 
     protected $casts = [
@@ -51,6 +54,8 @@ class Ticket extends Model
         'resolved_at' => 'datetime',
         'closed_at' => 'datetime',
         'last_activity_at' => 'datetime',
+        'assigned_at' => 'datetime',
+        'assignment_waiting_since' => 'datetime',
     ];
 
     public function organization(): BelongsTo
@@ -86,6 +91,12 @@ class Ticket extends Model
     public function inventoryItem(): BelongsTo
     {
         return $this->belongsTo(InventoryItem::class, 'inventory_item_id');
+    }
+
+    /** Riwayat tiket (fitur 11), urut kronologis. */
+    public function events(): HasMany
+    {
+        return $this->hasMany(TicketEvent::class)->orderBy('created_at')->orderBy('id');
     }
 
     public function attachments(): HasMany

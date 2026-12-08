@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\SlaSetting;
+use App\Models\Ticket;
+use App\Services\Sla\SlaReportService;
+use App\Services\TicketAccessService;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * SLA dua arah (fitur 18 fase 2).
+ *  - GET  /api/portal/sla/settings      (superadmin + CEO)
+ *  - PUT  /api/portal/sla/settings      (superadmin)
+ *  - GET  /api/portal/sla/assessment    (superadmin + CEO) ?days=30
+ *  - GET  /api/portal/sla/overdue       (superadmin + CEO)
+ *  - GET  /api/portal/tickets/{id}/sla  (staf yang boleh melihat tiket)
+ */
+class PortalSlaController extends Controller
+{
+    public function __construct(private SlaReportService $report) {}
+
+    public function settings(Request $request)
+    {
+        if (!$this->report->canSee($request->user())) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        return response()->json(['data' => $this->settingsPayload(SlaSetting::current(), $request)]);
+    }
+
+    public function updateSettings(Request $request)
+    {
+        if ((int) $request->user()->master_role_id !== 1) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $data = $request->validate([
+            'viriya_value'   => ['required', 'integer', 'min:1', 'max:999'],
+            'viriya_unit'    => ['required', Rule::in(SlaSetting::UNITS)],
+            'customer_value' => ['required', 'integer', 'min:1', 'max:999'],
+            'customer_unit'  => ['required', Rule::in(SlaSetting::UNITS)],
+            'business_hours' => ['required', 'boolean'],
+        ], [
+            'viriya_value.min' => 'Target minimal 1.',
+            'customer_value.min' => 'Target minimal 1.',
+            'viriya_unit.in' => 'Satuan harus jam atau hari.',
+            'customer_unit.in' => 'Satuan harus jam atau hari.',
+        ]);
+
+        $set = SlaSetting::query()->orderBy('id')->first() ?? new SlaSetting();
+        $set->fill($data + ['updated_by' => $request->user()->id])->save();
+
+        return response()->json(['data' => $this->settingsPayload($set->fresh(), $request)]);
+    }
+
+    public function assessment(Request $request)
+    {
+        if (!$this->report->canSee($request->user())) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+        $days = max(1, min(366, (int) $request->query('days', 30)));
+
+        return response()->json(['data' => $this->report->assessment($days), 'days' => $days]);
+    }
+
+    public function overdue(Request $request)
+    {
+        if (!$this->report->canSee($request->user())) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        return response()->json(['data' => $this->report->overdue()]);
+    }
+
+    public function ticket(Request $request, Ticket $ticket, TicketAccessService $access)
+    {
+        $user = $request->user();
+        if (!$access->isStaff($user) || !$access->canView($user, $ticket)) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+        $set = SlaSetting::current();
+
+        return response()->json(['data' => [
+            'turns'   => $this->report->ticketTurns($ticket, $set),
+            'targets' => ['viriya' => $set->targetLabel('viriya'), 'customer' => $set->targetLabel('customer')],
+        ]]);
+    }
+
+    private function settingsPayload(SlaSetting $set, Request $request): array
+    {
+        return [
+            'viriya_value'   => (int) $set->viriya_value,
+            'viriya_unit'    => $set->viriya_unit,
+            'customer_value' => (int) $set->customer_value,
+            'customer_unit'  => $set->customer_unit,
+            'business_hours' => (bool) $set->business_hours,
+            'updated_at'     => $set->updated_at?->toISOString(),
+            'can_edit'       => (int) $request->user()->master_role_id === 1,
+        ];
+    }
+}

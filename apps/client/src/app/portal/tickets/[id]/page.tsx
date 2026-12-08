@@ -16,6 +16,7 @@ import {
   XCircle,
   Share2,
   Loader2,
+  Timer,
 } from "lucide-react";
 import { apiFetch, apiUpload, downloadWithAuth } from "@/lib/api";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
@@ -23,6 +24,13 @@ import { useUploadQueue } from "@/hooks/useUploadQueue";
 import { missingUploadIds } from "@/lib/uploads";
 import { TicketPdfButton } from "@/components/portal/TicketPdfButton";
 import RichTextEditor from "@/components/portal/RichTextEditor";
+import TicketAssignmentCard from "@/components/portal/TicketAssignmentCard";
+import TicketHistory from "@/components/portal/TicketHistory";
+import TicketSlaCard from "@/components/portal/TicketSlaCard";
+import KbInsertPicker from "@/components/portal/KbInsertPicker";
+import KbArticleCard from "@/components/portal/KbArticleCard";
+import { appendArticles, type KbCandidate, type KbCardArticle } from "@/lib/kb-insert";
+import type { TicketAssignment } from "@/lib/ticket-assignment";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +43,8 @@ import { countInternal, visibleComments, type CommentTab } from "@/lib/comment-t
 import { ConversationTabs } from "@/components/portal/ConversationTabs";
 import { ticketFacts } from "@/lib/ticket-facts";
 import { TicketFacts } from "@/components/portal/TicketFacts";
+import MentionPicker from "@/components/portal/MentionPicker";
+import { appendMentions, mentionLine, type MentionUser } from "@/lib/mentions";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -81,6 +91,11 @@ type Ticket = {
   attachments_count?: number;
   team_group_id?: number | null;
   can_transfer?: boolean;
+  // Paket penugasan (staf saja; customer = null/false)
+  team_group?: { id: number; name: string } | null;
+  assignment?: TicketAssignment | null;
+  can_change_pic?: boolean;
+  can_close?: boolean;
 };
 
 type TransferTarget = {
@@ -126,6 +141,10 @@ type Comment = {
   created_at: string;
   user: UserLite;
   attachments: CommentAttachment[];
+  /** Rekan yang disebut (fitur 14), hanya di catatan internal. */
+  mentions?: MentionUser[];
+  /** Artikel KB yang disisipkan (fitur 21), hanya di balasan publik. */
+  articles?: KbCardArticle[];
 };
 
 /* ─── Helpers ────────────────────────────────────────────────────────────── */
@@ -336,10 +355,19 @@ export default function TicketDetailPage() {
   const [chatBody, setChatBody] = useState<string>("<p></p>");
   // Lampiran balasan diunggah begitu dipilih (fitur 8 Persentase upload).
   const chatUploads = useUploadQueue();
+  // Mention rekan (fitur 14): hanya dikirim dari tab Catatan internal.
+  const [mentions, setMentions] = useState<MentionUser[]>([]);
+  // SLA dua arah (fitur 18): balasan publik staf "masih kami kerjakan".
+  const [slaHold, setSlaHold] = useState(false);
+  // Sisipkan artikel KB (fitur 21): hanya balasan ke customer dari staf.
+  const [kbArticles, setKbArticles] = useState<KbCandidate[]>([]);
+  const [slaKey, setSlaKey] = useState(0);
   const [chatError, setChatError] = useState("");
   const [sending, setSending] = useState(false);
 
   const [closing, setClosing] = useState(false);
+  // Naikkan untuk memuat ulang riwayat setelah tutup / lempar / ganti PIC.
+  const [historyKey, setHistoryKey] = useState(0);
   const [closeError, setCloseError] = useState("");
 
   // Transfer / lempar tiket ke team lain
@@ -428,6 +456,7 @@ export default function TicketDetailPage() {
   }
 
   async function loadAll() {
+    setHistoryKey((k) => k + 1);
     await Promise.all([loadMe(), loadTicket(), loadComments()]);
   }
 
@@ -446,7 +475,7 @@ export default function TicketDetailPage() {
       { label: "Category", value: ticket.category ?? "-" },
       { label: "Inventory", value: ticket.inventory_item?.name ?? ticket.inventory_item_name ?? "-" },
       { label: "Reporter", value: ticket.reporter_name ?? ticket.user?.name ?? ticket.creator?.name ?? "-" },
-      { label: "Handler", value: ticket.assignee?.name ?? "-" },
+      { label: "PIC", value: ticket.assignee?.name ?? "-" },
       { label: "Organization", value: ticket.organization?.name ?? "-" },
       { label: "Tagging Word", value: ticket.tagging_word || "-" },
       { label: "Requested Date", value: fmtDateShort(ticket.requested_resolution_date ?? undefined) },
@@ -496,7 +525,13 @@ export default function TicketDetailPage() {
     try {
       const fd = new FormData();
       fd.append("body", chatBody);
-      if (internalTab) fd.append("is_internal", "1");
+      if (internalTab) {
+        fd.append("is_internal", "1");
+        appendMentions(fd, mentions);
+      } else if (internal) {
+        if (slaHold) fd.append("sla_hold", "1");
+        appendArticles(fd, kbArticles);
+      }
       for (const id of chatUploads.uploadIds) fd.append("upload_ids[]", String(id));
       // Lampiran sedang ditautkan: jangan dihapus kalau halaman ditinggal.
       chatUploads.hold(true);
@@ -504,6 +539,12 @@ export default function TicketDetailPage() {
       chatUploads.clear();
       await loadComments();
       setChatBody("<p></p>");
+      if (internalTab) setMentions([]);
+      else {
+        setSlaHold(false);
+        setKbArticles([]);
+      }
+      setSlaKey((k) => k + 1);
     } catch (e: any) {
       chatUploads.hold(false);
       // Lampiran kedaluwarsa di server: tandai gagal supaya Coba lagi mengunggah ulang.
@@ -527,6 +568,7 @@ export default function TicketDetailPage() {
       await apiFetch<any>(`/tickets/${ticketId}/close`, { method: "PATCH" });
       await loadTicket();
       await loadComments();
+      setHistoryKey((k) => k + 1);
     } catch (e: any) {
       setCloseError(e?.message ?? "Gagal close ticket.");
     } finally {
@@ -576,6 +618,7 @@ export default function TicketDetailPage() {
       });
       setTransferOpen(false);
       await Promise.all([loadTicket(), loadComments()]);
+      setHistoryKey((k) => k + 1);
     } catch (e: any) {
       setTransferError(e?.message ?? "Gagal transfer ticket.");
     } finally {
@@ -659,7 +702,8 @@ export default function TicketDetailPage() {
               Back
             </button>
 
-            {!meLoading && internal && (
+            {/* Tutup hanya PIC / Team Lead divisi / superadmin (can_close dari server). */}
+            {!meLoading && internal && (closed || ticket?.can_close) && (
               <button
                 type="button"
                 onClick={closeTicket}
@@ -716,6 +760,29 @@ export default function TicketDetailPage() {
                 ))}
               </div>
             </SectionCard>
+
+            {/* ── PENUGASAN (staf Viriya) ── */}
+            {internal && ticket.assignment && (
+              <TicketAssignmentCard
+                ticketId={ticket.id}
+                assignment={ticket.assignment}
+                canChangePic={!!ticket.can_change_pic}
+                onChanged={() => {
+                  setHistoryKey((k) => k + 1);
+                  loadTicket();
+                }}
+              />
+            )}
+
+            {/* ── SLA DUA ARAH (staf Viriya, fitur 18) ── */}
+            {internal && (
+              <SectionCard icon={<Timer className="size-4" />} iconBg="bg-indigo-100" iconColor="text-indigo-600" title="SLA tiket ini">
+                <TicketSlaCard ticketId={ticket.id} refreshKey={slaKey + historyKey} />
+              </SectionCard>
+            )}
+
+            {/* ── RIWAYAT ── */}
+            <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
 
             {/* ── ADDITIONAL INFORMATION ── */}
             <SectionCard
@@ -798,8 +865,9 @@ export default function TicketDetailPage() {
                   <ConversationTabs tab={tab} onChange={setTab} internalCount={countInternal(comments)} />
                 )}
                 {internalTab && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                    Hanya terlihat oleh staf Viriya. Customer tidak melihat dan tidak menerima email catatan ini.
+                  <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                    <p>Hanya terlihat oleh staf Viriya. Customer tidak melihat dan tidak menerima email catatan ini. Rekan yang disebut mendapat email dan tiketnya muncul di Tiket Saya.</p>
+                    {ticketId && <MentionPicker ticketId={ticketId} selected={mentions} onChange={setMentions} />}
                   </div>
                 )}
 
@@ -823,6 +891,19 @@ export default function TicketDetailPage() {
                   >
                     <RichTextEditor value={chatBody} onChange={setChatBody} />
                   </div>
+
+                  {internal && !internalTab && ticketId && (
+                    <KbInsertPicker ticketId={ticketId} selected={kbArticles} onChange={setKbArticles} />
+                  )}
+
+                  {internal && !internalTab && (
+                    <label className="flex items-start gap-2 text-xs text-slate-600">
+                      <input type="checkbox" className="mt-0.5" checked={slaHold} onChange={(e) => setSlaHold(e.target.checked)} />
+                      <span>
+                        <span className="font-semibold text-slate-800">Masih kami kerjakan</span> — balasan seperti &quot;kami cek dulu&quot;. Giliran belum pindah ke customer, jadi jam SLA customer belum berjalan.
+                      </span>
+                    </label>
+                  )}
 
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex-1">
@@ -919,11 +1000,24 @@ export default function TicketDetailPage() {
                               </span>
                             </div>
 
+                            {c.mentions && c.mentions.length > 0 && (
+                              <p className="mb-2 text-xs font-medium text-amber-700">Menyebut: {mentionLine(c.mentions)}</p>
+                            )}
+
                             {/* Message body */}
                             <div
                               className={PROSE}
                               dangerouslySetInnerHTML={{ __html: c.body || "<p></p>" }}
                             />
+
+                            {/* Artikel KB yang disisipkan (fitur 21) */}
+                            {c.articles && c.articles.length > 0 && (
+                              <div className="mt-3 space-y-2">
+                                {c.articles.map((a) => (
+                                  <KbArticleCard key={a.id} ticketId={c.ticket_id} article={a} />
+                                ))}
+                              </div>
+                            )}
 
                             {/* Comment attachments */}
                             {c.attachments?.length > 0 && (
@@ -985,7 +1079,7 @@ export default function TicketDetailPage() {
           <DialogHeader>
             <DialogTitle>Lempar Tiket ke Team Lain</DialogTitle>
             <DialogDescription>
-              Tiket akan ditugaskan ke Team Lead dari team tujuan. Semua member team tujuan akan dapat email.
+              PIC dipilih otomatis di divisi tujuan (tiket aktif paling sedikit). Email dikirim ke PIC baru. Pemindahan dan alasannya masuk ke riwayat tiket.
             </DialogDescription>
           </DialogHeader>
 

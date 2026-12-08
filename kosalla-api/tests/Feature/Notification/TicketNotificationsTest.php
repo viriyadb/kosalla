@@ -5,6 +5,7 @@ namespace Tests\Feature\Notification;
 use App\Models\Ticket;
 use App\Models\TicketComment;
 use App\Models\User;
+use App\Notifications\TicketAssignedNotification;
 use App\Notifications\TicketChatNotification;
 use App\Notifications\TicketClosedNotification;
 use App\Notifications\TicketCommentNotification;
@@ -70,5 +71,25 @@ class TicketNotificationsTest extends ApiTestCase
         $n = new TicketTransferredNotification($this->ticket(), 'Team A', 'Team B', 'Admin', 'Alasan transfer');
         $this->assertSame(['mail'], $n->via($this->notifiable()));
         $this->assertMail($n->toMail($this->notifiable()));
+    }
+
+    public function test_ticket_assigned_notification_for_new_and_old_pic(): void
+    {
+        $new = new TicketAssignedNotification($this->ticket(), 'new', 'Budi Santoso', 'Cuti');
+        $this->assertSame(['mail'], $new->via($this->notifiable()));
+        $mail = $new->toMail($this->notifiable());
+        $this->assertMail($mail);
+        $this->assertStringContainsString('DITUGASKAN KE ANDA', $mail->subject);
+        $html = view($mail->view, $mail->viewData)->render();
+        $this->assertStringContainsString('ditugaskan ke Anda', $html);
+        $this->assertStringContainsString('Budi Santoso', $html);
+
+        $old = (new TicketAssignedNotification($this->ticket(), 'old', 'Budi Santoso', 'Cuti', 'Andi Pratama'))
+            ->toMail($this->notifiable());
+        $this->assertStringContainsString('PIC DIALIHKAN', $old->subject);
+        $this->assertStringContainsString('Andi Pratama', view($old->view, $old->viewData)->render());
+
+        $sweep = (new TicketAssignedNotification($this->ticket(), 'new'))->toMail($this->notifiable());
+        $this->assertStringContainsString('Dipilih otomatis oleh sistem', view($sweep->view, $sweep->viewData)->render());
     }
 }

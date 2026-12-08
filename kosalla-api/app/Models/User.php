@@ -23,6 +23,9 @@ class User extends Authenticatable
         'location_id',
         'master_role_id',
 
+        // Role CEO (fitur 15 fase 2): hanya berlaku untuk viriyastaff
+        'is_ceo',
+
         // ✅ User Article access flags
         'can_create',
         'can_review',
@@ -44,7 +47,43 @@ class User extends Authenticatable
         'can_create' => 'boolean',
         'can_review' => 'boolean',
         'can_publish' => 'boolean',
+        'is_ceo' => 'boolean',
+        'deactivated_at' => 'datetime',
     ];
+
+    /** Nonaktifkan akun (fitur 17): ikut di payload Admin Users. */
+    protected $appends = ['is_active'];
+
+    public function isActive(): bool
+    {
+        return $this->deactivated_at === null;
+    }
+
+    public function getIsActiveAttribute(): bool
+    {
+        return $this->isActive();
+    }
+
+    /** Hanya akun aktif. */
+    public function scopeActive($query)
+    {
+        return $query->whereNull($query->getModel()->getTable() . '.deactivated_at');
+    }
+
+    /**
+     * Akun nonaktif tidak pernah dikirimi email (fitur 17). MailChannel
+     * melewati notifiable tanpa alamat, jadi ini menjaga semua jalur kirim.
+     */
+    public function routeNotificationForMail($notification = null): ?string
+    {
+        return $this->isActive() ? $this->email : null;
+    }
+
+    /** CEO (fitur 15): viriyastaff yang melihat dan membalas semua tiket. */
+    public function isCeo(): bool
+    {
+        return (int) $this->master_role_id === 2 && (bool) $this->is_ceo;
+    }
 
     public function masterRole()
     {

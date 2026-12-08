@@ -1,0 +1,40 @@
+// Paket penugasan (fase 2): Tiket Saya (fitur 13).
+import { apiFetch } from "@/lib/api";
+
+export type MyTicket = {
+  id: number;
+  ticket_number: string | null;
+  subject: string;
+  priority: string;
+  status: string;
+  organization: string | null;
+  waiting_since: string | null;
+  last_public_from: "customer" | "viriya" | null;
+  /** Hanya di daftar "Disebut di tiket" (fitur 14): penyebut terbaru. */
+  mentioned_by?: string | null;
+  mentioned_at?: string | null;
+};
+
+export type MyTicketLists = { held: MyTicket[]; mentioned: MyTicket[] };
+
+/** Sudah diurut server: prioritas tertinggi, lalu paling lama menunggu. */
+export async function getMyTickets(): Promise<MyTicketLists> {
+  const res = await apiFetch<{ data?: MyTicket[]; mentioned?: MyTicket[] }>("/portal/my-tickets");
+  return { held: res?.data ?? [], mentioned: res?.mentioned ?? [] };
+}
+
+/** "35 menit", "5 jam", "3 hari" sejak $iso sampai $now. */
+export function waitingLabel(iso: string | null, now: Date = new Date()): string {
+  if (!iso) return "–";
+  const mins = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60000));
+  if (mins < 60) return `${mins} menit`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} jam`;
+  return `${Math.floor(hours / 24)} hari`;
+}
+
+export function lastSenderLabel(from: MyTicket["last_public_from"]): string {
+  if (from === "customer") return "Customer";
+  if (from === "viriya") return "Viriya";
+  return "Belum ada balasan";
+}

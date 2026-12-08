@@ -42,6 +42,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
             // Captcha klik (Cloudflare Turnstile) di login dan lupa password
             'turnstile' => VerifyTurnstile::class,
+
+            // Nonaktifkan akun (fitur 17)
+            'active_user' => \App\Http\Middleware\EnsureUserIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

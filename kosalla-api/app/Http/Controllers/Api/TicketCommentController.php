@@ -6,10 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
 use App\Models\TicketComment;
+use App\Models\TicketMention;
 use App\Models\User;
 use App\Notifications\TicketChatNotification;
+use App\Notifications\TicketMentionNotification;
 use App\Services\NotificationRecipientService;
 use App\Services\PendingUploadService;
+
+use App\Services\Mention\MentionService;
+use App\Services\TicketAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -38,7 +43,8 @@ class TicketCommentController extends Controller
 
     /**
      * Tenant guard:
-     * - superadmin/viriyastaff boleh cross-org
+     * - superadmin/viriyastaff: aturan yang sama dengan daftar/detail tiket
+     *   (TicketAccessService::canView; viriyastaff hanya org yang timnya di-attach)
      * - custstaff wajib 1 org
      */
     private function guardTenant(Request $request, Ticket $ticket)
@@ -51,8 +57,11 @@ class TicketCommentController extends Controller
         $role = $this->roleName($user);
         $isInternal = $this->isInternalStaffById($user) || $this->isInternalStaffByName($role);
 
-        // internal staff boleh lintas org
-        if ($isInternal) return null;
+        if ($isInternal) {
+            return app(TicketAccessService::class)->canView($user, $ticket)
+                ? null
+                : response()->json(['message' => 'Forbidden'], 403);
+        }
 
         // non-internal wajib match org
         if (!$user?->organization_id) {
@@ -124,6 +133,8 @@ class TicketCommentController extends Controller
             'user.masterRole:id,name',
             'user.organization:id,name',
             'attachments.uploader:id,name,email',
+            'mentions.user:id,name',
+            'articles.product:id,name',
         ]);
 
         return [
@@ -131,6 +142,7 @@ class TicketCommentController extends Controller
             'ticket_id' => $c->ticket_id,
             'user_id' => $c->user_id,
             'is_internal' => (bool) $c->is_internal,
+            'sla_hold' => (bool) $c->sla_hold,
             'body' => $c->body,
             'created_at' => $c->created_at?->toISOString(),
             'user' => $c->user ? [
@@ -146,6 +158,17 @@ class TicketCommentController extends Controller
                 ->sortBy('created_at')
                 ->values()
                 ->map(fn ($a) => $this->formatAttachment($ticket, $a))
+                ->all(),
+            // Mention rekan (fitur 14): hanya ada di catatan internal.
+            'mentions' => ($c->mentions ?? collect())
+                ->filter(fn ($m) => $m->user)
+                ->map(fn ($m) => ['id' => (int) $m->user->id, 'name' => $m->user->name])
+                ->values()
+                ->all(),
+            // Kartu artikel KB (fitur 21): hanya di balasan publik staf.
+            'articles' => ($c->articles ?? collect())
+                ->map(fn ($a) => ['id' => (int) $a->id, 'title' => $a->title, 'slug' => $a->slug, 'product_name' => $a->product?->name])
+                ->values()
                 ->all(),
         ];
     }
@@ -168,6 +191,8 @@ class TicketCommentController extends Controller
                 'user.organization:id,name',
                 'attachments' => fn ($qq) => $qq->orderBy('created_at', 'asc'),
                 'attachments.uploader:id,name,email',
+                'mentions.user:id,name',
+                'articles.product:id,name',
             ])
             ->orderByDesc('created_at');
 
@@ -208,6 +233,12 @@ class TicketCommentController extends Controller
             // Lampiran yang sudah terunggah lebih dulu (fitur 8 Persentase upload)
             'upload_ids' => ['nullable', 'array', 'max:' . self::MAX_FILES_PER_MESSAGE],
             'upload_ids.*' => ['integer', 'distinct'],
+
+            'mention_ids' => ['nullable', 'array', 'max:' . TicketMention::MAX_PER_NOTE],
+            'mention_ids.*' => ['integer'],
+            'sla_hold' => ['nullable', 'boolean'],
+            'kb_article_ids' => ['nullable', 'array', 'max:' . \App\Services\Kb\KbInsertService::MAX_PER_REPLY],
+            'kb_article_ids.*' => ['integer'],
         ]);
 
         // is_internal hanya internal staff
@@ -227,13 +258,26 @@ class TicketCommentController extends Controller
         // ✅ sanitize body before save
         $cleanBody = $this->sanitizeRichText($validated['body']);
 
+        // Mention rekan (fitur 14): hanya catatan internal dari staf.
+        $mentionIds = $isInternal ? ($validated['mention_ids'] ?? []) : [];
+
+        // SLA dua arah (fitur 18): "masih kami kerjakan" hanya untuk balasan publik staf.
+        $isStaffSender = $this->isInternalStaffById($user) || $this->isInternalStaffByName($role);
+        $slaHold = $isStaffSender && !$isInternal && (bool) ($validated['sla_hold'] ?? false);
+
+        // Sisipkan artikel KB (fitur 21): hanya balasan publik staf, artikel sah untuk org tiket.
+        $kb = app(\App\Services\Kb\KbInsertService::class);
+        $articleIds = $isStaffSender && !$isInternal ? $kb->validIds($ticket, $validated['kb_article_ids'] ?? []) : [];
+        $mentioned = collect();
+
         // ✅ create comment + attachments in transaction
-        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files, $uploadIds) {
+        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files, $uploadIds, $mentionIds, $slaHold, $kb, $articleIds, &$mentioned) {
             $comment = TicketComment::create([
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
                 'is_internal' => $isInternal,
                 'body' => $cleanBody,
+                'sla_hold' => $slaHold,
             ]);
 
             // chat attachments (files[])
@@ -258,10 +302,21 @@ class TicketCommentController extends Controller
                 $ticket->update(['last_activity_at' => now()]);
             }
 
+            if (!empty($mentionIds)) {
+                $mentioned = app(MentionService::class)->record($ticket, $comment, $user, $mentionIds);
+            }
+
+            if (!empty($articleIds)) {
+                $kb->attach($ticket, $comment, $articleIds);
+            }
+
             return $comment;
         });
 
-        $comment->load(['user:id,name,email', 'attachments.uploader:id,name,email']);
+        $comment->load(['user:id,name,email', 'attachments.uploader:id,name,email', 'mentions.user:id,name', 'articles.product:id,name']);
+
+        // Lonceng (fitur 16): pihak seberang untuk balasan publik, yang disebut untuk catatan internal.
+        app(\App\Services\Bell\BellService::class)->fromComment($ticket->fresh(), $comment, $user, $mentioned);
 
         // ===========================
         // EMAIL NOTIFICATION (CHAT)
@@ -322,6 +377,14 @@ class TicketCommentController extends Controller
                     ->values();
             }
 
+            // Yang disebut mendapat email mention, bukan email catatan biasa.
+            $mentionedIds = $mentioned->pluck('id')->map(fn ($id) => (int) $id)->all();
+            if (!empty($mentionedIds)) {
+                $recipients = $recipients
+                    ->reject(fn ($u) => in_array((int) $u->id, $mentionedIds, true))
+                    ->values();
+            }
+
             if ($recipients->isNotEmpty()) {
                 $service->logDispatch(
                     TicketChatNotification::class,
@@ -332,6 +395,15 @@ class TicketCommentController extends Controller
                 Notification::send(
                     $recipients,
                     new TicketChatNotification($ticket, $comment, (string) $user->name)
+                );
+            }
+
+            $mentionRecipients = $mentioned->filter(fn ($u) => !empty($u->email))->values();
+            if ($mentionRecipients->isNotEmpty()) {
+                $service->logDispatch(TicketMentionNotification::class, $ticket, $mentionRecipients, 'ticket.comment.mention');
+                Notification::send(
+                    $mentionRecipients,
+                    new TicketMentionNotification($ticket, $comment, (string) $user->name)
                 );
             }
         } catch (\Throwable $e) {
