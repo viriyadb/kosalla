@@ -63,19 +63,25 @@ class SlaReportService
                 if (!$endedInRange && !$turn['running']) {
                     continue;
                 }
-                $org = $t->organization?->name ?? "Organisasi #{$t->organization_id}";
-                $byOrg[$org][$turn['side']][] = $turn;
+                $byOrg[(int) $t->organization_id][$turn['side']][] = $turn;
             }
-            $byOrg[$t->organization?->name ?? "Organisasi #{$t->organization_id}"] ??= [];
+            $byOrg[(int) $t->organization_id]['name'] ??= $t->organization?->name ?? "Organisasi #{$t->organization_id}";
         }
 
-        ksort($byOrg);
+        // Organisasi aktif tanpa tiket tetap tampil, supaya bisa dipilih di filter.
+        foreach (\App\Models\Organization::where('is_active', true)->get(['id', 'name']) as $o) {
+            $byOrg[(int) $o->id]['name'] ??= $o->name;
+        }
 
-        return collect($byOrg)->map(fn ($sides, $org) => [
-            'organization' => $org,
-            'viriya'       => $this->summary($sides['viriya'] ?? []),
-            'customer'     => $this->summary($sides['customer'] ?? []),
-        ])->values()->all();
+        return collect($byOrg)
+            ->map(fn ($sides, $id) => [
+                'organization_id' => $id,
+                'organization'    => $sides['name'],
+                'viriya'          => $this->summary($sides['viriya'] ?? []),
+                'customer'        => $this->summary($sides['customer'] ?? []),
+            ])
+            ->sortBy('organization', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values()->all();
     }
 
     /**
@@ -105,6 +111,7 @@ class SlaReportService
                     'ticket_id'      => $t->id,
                     'ticket_number'  => $t->ticket_number,
                     'subject'        => $t->subject,
+                    'organization_id' => (int) $t->organization_id,
                     'organization'   => $t->organization?->name,
                     'side'           => $last['side'],
                     'since'          => $last['start'],

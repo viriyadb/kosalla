@@ -61,7 +61,7 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
   );
 
   return (
-    <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+    <div className="space-y-4">
       {row("viriya", "SLA Viriya", "Jam berjalan sejak pesan customer sampai Viriya membalas.")}
       {row("customer", "SLA customer", "Jam berjalan sejak balasan Viriya sampai customer membalas.")}
       <fieldset className="space-y-1 text-sm" disabled={ro}>

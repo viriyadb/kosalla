@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 
 import { apiFetch } from "@/lib/api";
-import { durationLabel, getSlaAssessment, getSlaOverdue, getSlaSettings, getTicketSla, saveSlaSettings, sideLabel } from "./sla";
+import { durationLabel, getSlaAssessment, getSlaOverdue, getSlaSettings, getTicketSla, saveSlaSettings, sideLabel, slaTotals } from "./sla";
 
 const mocked = vi.mocked(apiFetch);
 
@@ -41,5 +41,22 @@ describe("lib/sla", () => {
     expect(sideLabel("viriya")).toBe("Menunggu Viriya");
     expect(sideLabel("customer")).toBe("Menunggu customer");
     expect(sideLabel("work")).toBe("Dikerjakan Viriya");
+  });
+});
+
+describe("slaTotals", () => {
+  const side = (turns: number, on_time: number, avg_minutes: number | null) => ({ turns, on_time, pct: turns ? Math.round((on_time / turns) * 100) : null, avg_minutes });
+  const rows = [
+    { organization_id: 1, organization: "A", viriya: side(2, 2, 10), customer: side(0, 0, null) },
+    { organization_id: 2, organization: "B", viriya: side(2, 0, 30), customer: side(1, 1, 60) },
+  ];
+
+  it("adds organisations up, weighting the average by turns", () => {
+    expect(slaTotals(rows, "viriya")).toEqual({ turns: 4, on_time: 2, pct: 50, avg_minutes: 20 });
+    expect(slaTotals(rows, "customer")).toEqual({ turns: 1, on_time: 1, pct: 100, avg_minutes: 60 });
+  });
+
+  it("has no percentage without turns", () => {
+    expect(slaTotals([], "viriya")).toEqual({ turns: 0, on_time: 0, pct: null, avg_minutes: null });
   });
 });
