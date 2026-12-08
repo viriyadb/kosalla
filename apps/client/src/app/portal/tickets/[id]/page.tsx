@@ -33,6 +33,8 @@ import {
 import { cn } from "@/lib/utils";
 import { countInternal, visibleComments, type CommentTab } from "@/lib/comment-tabs";
 import { ConversationTabs } from "@/components/portal/ConversationTabs";
+import MentionPicker from "@/components/portal/MentionPicker";
+import { appendMentions, mentionLine, type MentionUser } from "@/lib/mentions";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -127,6 +129,8 @@ type Comment = {
   created_at: string;
   user: UserLite;
   attachments: CommentAttachment[];
+  /** Rekan yang disebut (fitur 14), hanya di catatan internal. */
+  mentions?: MentionUser[];
 };
 
 /* ─── Helpers ────────────────────────────────────────────────────────────── */
@@ -336,6 +340,8 @@ export default function TicketDetailPage() {
   const [tab, setTab] = useState<CommentTab>("public");
   const [chatBody, setChatBody] = useState<string>("<p></p>");
   const [chatFiles, setChatFiles] = useState<File[]>([]);
+  // Mention rekan (fitur 14): hanya dikirim dari tab Catatan internal.
+  const [mentions, setMentions] = useState<MentionUser[]>([]);
   const [chatError, setChatError] = useState("");
   const [chatFileError, setChatFileError] = useState("");
   const [sending, setSending] = useState(false);
@@ -480,12 +486,16 @@ export default function TicketDetailPage() {
     try {
       const fd = new FormData();
       fd.append("body", chatBody);
-      if (internalTab) fd.append("is_internal", "1");
+      if (internalTab) {
+        fd.append("is_internal", "1");
+        appendMentions(fd, mentions);
+      }
       for (const f of chatFiles) fd.append("files[]", f);
       await apiUpload<Comment>(`/tickets/${ticketId}/comments`, fd);
       await loadComments();
       setChatBody("<p></p>");
       setChatFiles([]);
+      if (internalTab) setMentions([]);
     } catch (e: any) {
       setChatError(e?.message ?? "Gagal kirim message.");
     } finally {
@@ -784,8 +794,9 @@ export default function TicketDetailPage() {
                   <ConversationTabs tab={tab} onChange={setTab} internalCount={countInternal(comments)} />
                 )}
                 {internalTab && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                    Hanya terlihat oleh staf Viriya. Customer tidak melihat dan tidak menerima email catatan ini.
+                  <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                    <p>Hanya terlihat oleh staf Viriya. Customer tidak melihat dan tidak menerima email catatan ini. Rekan yang disebut mendapat email dan tiketnya muncul di Tiket Saya.</p>
+                    {ticketId && <MentionPicker ticketId={ticketId} selected={mentions} onChange={setMentions} />}
                   </div>
                 )}
 
@@ -908,6 +919,10 @@ export default function TicketDetailPage() {
                                 {fmtDate(c.created_at)}
                               </span>
                             </div>
+
+                            {c.mentions && c.mentions.length > 0 && (
+                              <p className="mb-2 text-xs font-medium text-amber-700">Menyebut: {mentionLine(c.mentions)}</p>
+                            )}
 
                             {/* Message body */}
                             <div

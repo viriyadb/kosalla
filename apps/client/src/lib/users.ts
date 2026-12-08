@@ -29,6 +29,7 @@ export type AdminUser = {
   organization_id: number | null;
   location_id: number | null;
   master_role_id: number | null;
+  is_ceo?: boolean;
   organization?: any;
   location?: any;
   master_role?: any;
@@ -50,6 +51,8 @@ export async function createUser(payload: {
   organization_id: number;
   location_id?: number | null;
   master_role_id: number;
+  /** Role CEO (fitur 15), hanya berlaku untuk viriyastaff. */
+  is_ceo?: boolean;
 }) {
   return apiFetch("/api/admin/users", { method: "POST", body: JSON.stringify(payload) });
 }

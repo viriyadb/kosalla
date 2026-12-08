@@ -10,12 +10,17 @@ export type MyTicket = {
   organization: string | null;
   waiting_since: string | null;
   last_public_from: "customer" | "viriya" | null;
+  /** Hanya di daftar "Disebut di tiket" (fitur 14): penyebut terbaru. */
+  mentioned_by?: string | null;
+  mentioned_at?: string | null;
 };
 
+export type MyTicketLists = { held: MyTicket[]; mentioned: MyTicket[] };
+
 /** Sudah diurut server: prioritas tertinggi, lalu paling lama menunggu. */
-export async function getMyTickets(): Promise<MyTicket[]> {
-  const res = await apiFetch<{ data?: MyTicket[] }>("/portal/my-tickets");
-  return res?.data ?? [];
+export async function getMyTickets(): Promise<MyTicketLists> {
+  const res = await apiFetch<{ data?: MyTicket[]; mentioned?: MyTicket[] }>("/portal/my-tickets");
+  return { held: res?.data ?? [], mentioned: res?.mentioned ?? [] };
 }
 
 /** "35 menit", "5 jam", "3 hari" sejak $iso sampai $now. */

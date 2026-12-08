@@ -15,10 +15,18 @@ const SENDER_CLS: Record<string, string> = {
   viriya: "bg-teal-50 text-teal-700 border-teal-200",
 };
 
-/** Tabel Tiket Saya (fitur 13). Urutan dari server: prioritas, lalu paling lama menunggu. */
-export default function MyTicketsTable({ rows, now }: { rows: MyTicket[]; now?: Date }) {
+/**
+ * Tabel Tiket Saya (fitur 13). Urutan dari server: prioritas, lalu paling lama menunggu.
+ * mode "mentioned" (fitur 14): kolom terakhir = siapa yang menyebut.
+ */
+export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyTicket[]; now?: Date; mode?: "held" | "mentioned" }) {
+  const mentioned = mode === "mentioned";
   if (rows.length === 0) {
-    return <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">Tidak ada tiket aktif yang Anda pegang.</p>;
+    return (
+      <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+        {mentioned ? "Belum ada tiket yang menyebut Anda." : "Tidak ada tiket aktif yang Anda pegang."}
+      </p>
+    );
   }
 
   return (
@@ -30,7 +38,7 @@ export default function MyTicketsTable({ rows, now }: { rows: MyTicket[]; now?: 
             <th className="px-4 py-3 font-semibold">Organisasi</th>
             <th className="px-4 py-3 font-semibold">Prioritas</th>
             <th className="px-4 py-3 font-semibold">Menunggu</th>
-            <th className="px-4 py-3 font-semibold">Terakhir</th>
+            <th className="px-4 py-3 font-semibold">{mentioned ? "Disebut oleh" : "Terakhir"}</th>
           </tr>
         </thead>
         <tbody>
@@ -50,9 +58,15 @@ export default function MyTicketsTable({ rows, now }: { rows: MyTicket[]; now?: 
               </td>
               <td className="px-4 py-3 tabular-nums text-slate-700">{waitingLabel(t.waiting_since, now)}</td>
               <td className="px-4 py-3">
-                <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold", SENDER_CLS[t.last_public_from ?? ""] ?? "border-slate-200 bg-slate-50 text-slate-500")}>
-                  {lastSenderLabel(t.last_public_from)}
-                </span>
+                {mentioned ? (
+                  <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
+                    {t.mentioned_by ?? "–"}
+                  </span>
+                ) : (
+                  <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold", SENDER_CLS[t.last_public_from ?? ""] ?? "border-slate-200 bg-slate-50 text-slate-500")}>
+                    {lastSenderLabel(t.last_public_from)}
+                  </span>
+                )}
               </td>
             </tr>
           ))}

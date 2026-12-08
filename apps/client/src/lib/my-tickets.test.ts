@@ -12,10 +12,17 @@ beforeEach(() => {
 });
 
 describe("lib/my-tickets", () => {
-  it("GETs my tickets and keeps the server order", async () => {
-    mocked.mockResolvedValue({ data: [{ id: 2 }, { id: 1 }] });
-    expect((await getMyTickets()).map((t) => t.id)).toEqual([2, 1]);
+  it("GETs held and mentioned tickets and keeps the server order", async () => {
+    mocked.mockResolvedValue({ data: [{ id: 2 }, { id: 1 }], mentioned: [{ id: 5, mentioned_by: "Sari" }] });
+    const res = await getMyTickets();
+    expect(res.held.map((t) => t.id)).toEqual([2, 1]);
+    expect(res.mentioned.map((t) => t.mentioned_by)).toEqual(["Sari"]);
     expect(mocked).toHaveBeenCalledWith("/portal/my-tickets");
+  });
+
+  it("treats a missing mentioned list as empty", async () => {
+    mocked.mockResolvedValue({ data: [] });
+    expect(await getMyTickets()).toEqual({ held: [], mentioned: [] });
   });
 
   it("formats waiting time in minutes, hours, days", () => {

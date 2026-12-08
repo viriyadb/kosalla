@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { getOrganizations } from "@/lib/organizations";
 import { getLocations } from "@/lib/locations";
-import { createUser, deleteUser, getMasterRoles, getUsers, updateUser } from "@/lib/users";
+import { createUser, deleteUser, getMasterRoles, getUsers, updateUser, type AdminUser } from "@/lib/users";
 import { PageHead, StatCard, SectionCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
 import {
   Dialog,
@@ -31,6 +31,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import CeoToggle from "@/components/admin/CeoToggle";
 
 type Org = { id: number; name: string };
 type Loc = { id: number; name: string; organization_id: number };
@@ -90,6 +91,8 @@ export default function AdminUsersPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Role CEO (fitur 15): penanda untuk Viriya Staff.
+  const [isCeo, setIsCeo] = useState(false);
 
   // hidden location_id (auto)
   const [locationId, setLocationId] = useState<number | "">("");
@@ -100,6 +103,16 @@ export default function AdminUsersPage() {
     () => orgs.find((o) => o.id === selectedOrgId),
     [orgs, selectedOrgId]
   );
+
+  const staffRoleSelected = useMemo(
+    () => roles.find((r) => r.id === masterRoleId)?.name.toLowerCase() === "viriyastaff",
+    [roles, masterRoleId]
+  );
+
+  function patchUser(saved: AdminUser) {
+    setDetailUser((d: typeof detailUser) => (d && d.id === saved?.id ? { ...d, ...saved } : d));
+    setUsers((list) => list.map((u) => (u.id === saved?.id ? { ...u, ...saved } : u)));
+  }
 
   const autoLocation = useMemo(() => {
     if (!selectedOrgId) return null;
@@ -230,6 +243,7 @@ export default function AdminUsersPage() {
         organization_id: Number(selectedOrgId),
         location_id: resolvedLocationId, // tetap terisi walau UI disembunyikan
         master_role_id: Number(masterRoleId),
+        is_ceo: staffRoleSelected && isCeo,
       });
 
       // reset field yang user input saja
@@ -406,6 +420,15 @@ export default function AdminUsersPage() {
             </select>
           </Field>
 
+          {staffRoleSelected && (
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" className="mt-0.5" checked={isCeo} onChange={(e) => setIsCeo(e.target.checked)} />
+              <span>
+                <span className="font-semibold">CEO</span> — lihat dan balas semua tiket dari semua organisasi
+              </span>
+            </label>
+          )}
+
           <Field label="Name">
             <input
               className={adminInput}
@@ -512,6 +535,11 @@ export default function AdminUsersPage() {
                         <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", rb.cls)}>
                           {rb.label}
                         </span>
+                        {u.is_ceo && (
+                          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                            CEO
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 truncate text-xs text-slate-500">
                         <span className="text-teal-600">{u.email}</span> · ID: {u.id} · Org:{" "}
@@ -615,6 +643,15 @@ export default function AdminUsersPage() {
                   <DetailField icon={<Building2 className="size-4" />} label="Organisasi" value={fieldVal(detailUser.organization?.name)} />
                   <DetailField icon={<MapPin className="size-4" />} label="Lokasi" value={fieldVal(detailUser.location?.name)} />
                 </section>
+
+                {userRoleName(detailUser) === "viriyastaff" && (
+                  <section className="space-y-3">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                      Role tambahan
+                    </h3>
+                    <CeoToggle user={detailUser} onSaved={patchUser} />
+                  </section>
+                )}
 
                 {/* Kontak */}
                 <section className="space-y-3">

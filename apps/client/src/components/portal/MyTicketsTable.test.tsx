@@ -35,4 +35,17 @@ describe("MyTicketsTable", () => {
     render(<MyTicketsTable rows={[]} />);
     expect(screen.getByText("Tidak ada tiket aktif yang Anda pegang.")).toBeTruthy();
   });
+
+  it("mentioned mode shows who mentioned me instead of the last sender", () => {
+    render(<MyTicketsTable mode="mentioned" rows={[{ ...rows[0], mentioned_by: "Sari", mentioned_at: "2026-11-30T03:00:00Z" }]} now={new Date("2026-12-01T03:00:00Z")} />);
+
+    expect(screen.getByRole("columnheader", { name: "Disebut oleh" })).toBeTruthy();
+    expect(screen.getByText("Sari")).toBeTruthy();
+    expect(screen.queryByText("Customer")).toBeNull();
+  });
+
+  it("mentioned mode has its own empty state", () => {
+    render(<MyTicketsTable mode="mentioned" rows={[]} />);
+    expect(screen.getByText("Belum ada tiket yang menyebut Anda.")).toBeTruthy();
+  });
 });
