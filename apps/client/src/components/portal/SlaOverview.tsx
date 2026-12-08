@@ -24,7 +24,7 @@ function pctValue(s: SlaSideSummary) {
 }
 
 function pctLabel(prefix: string, s: SlaSideSummary): string {
-  return s.turns === 0 ? `${prefix} · belum ada giliran` : `${prefix} · ${s.on_time}/${s.turns} giliran tepat waktu`;
+  return s.turns === 0 ? `${prefix} · belum ada giliran` : `${prefix} · ${s.on_time}/${s.turns} giliran`;
 }
 
 /**
