@@ -89,6 +89,10 @@ class SlaTwoWayTest extends ApiTestCase
 
         $this->putJson('/api/portal/sla/settings', ['viriya_value' => 0, 'viriya_unit' => 'menit', 'customer_value' => 1, 'customer_unit' => 'hari', 'business_hours' => true])
             ->assertStatus(422)->assertJsonValidationErrors(['viriya_value', 'viriya_unit']);
+        $this->putJson('/api/portal/sla/settings', ['viriya_unit' => 'jam', 'customer_value' => 'x', 'customer_unit' => 'hari', 'business_hours' => true])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.viriya_value.0', 'Target Viriya wajib diisi.')
+            ->assertJsonPath('errors.customer_value.0', 'Target customer harus berupa angka bulat.');
     }
 
     public function test_staff_may_mark_a_public_reply_as_still_working(): void

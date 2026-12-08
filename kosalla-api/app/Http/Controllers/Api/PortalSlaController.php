@@ -44,8 +44,14 @@ class PortalSlaController extends Controller
             'customer_unit'  => ['required', Rule::in(SlaSetting::UNITS)],
             'business_hours' => ['required', 'boolean'],
         ], [
+            'viriya_value.required' => 'Target Viriya wajib diisi.',
+            'viriya_value.integer' => 'Target Viriya harus berupa angka bulat.',
             'viriya_value.min' => 'Target minimal 1.',
+            'viriya_value.max' => 'Target maksimal 999.',
+            'customer_value.required' => 'Target customer wajib diisi.',
+            'customer_value.integer' => 'Target customer harus berupa angka bulat.',
             'customer_value.min' => 'Target minimal 1.',
+            'customer_value.max' => 'Target maksimal 999.',
             'viriya_unit.in' => 'Satuan harus jam atau hari.',
             'customer_unit.in' => 'Satuan harus jam atau hari.',
         ]);
