@@ -24,6 +24,9 @@ import RichTextEditor from "@/components/portal/RichTextEditor";
 import TicketAssignmentCard from "@/components/portal/TicketAssignmentCard";
 import TicketHistory from "@/components/portal/TicketHistory";
 import TicketSlaCard from "@/components/portal/TicketSlaCard";
+import KbInsertPicker from "@/components/portal/KbInsertPicker";
+import KbArticleCard from "@/components/portal/KbArticleCard";
+import { appendArticles, type KbCandidate, type KbCardArticle } from "@/lib/kb-insert";
 import type { TicketAssignment } from "@/lib/ticket-assignment";
 import {
   Dialog,
@@ -133,6 +136,8 @@ type Comment = {
   attachments: CommentAttachment[];
   /** Rekan yang disebut (fitur 14), hanya di catatan internal. */
   mentions?: MentionUser[];
+  /** Artikel KB yang disisipkan (fitur 21), hanya di balasan publik. */
+  articles?: KbCardArticle[];
 };
 
 /* ─── Helpers ────────────────────────────────────────────────────────────── */
@@ -346,6 +351,8 @@ export default function TicketDetailPage() {
   const [mentions, setMentions] = useState<MentionUser[]>([]);
   // SLA dua arah (fitur 18): balasan publik staf "masih kami kerjakan".
   const [slaHold, setSlaHold] = useState(false);
+  // Sisipkan artikel KB (fitur 21): hanya balasan ke customer dari staf.
+  const [kbArticles, setKbArticles] = useState<KbCandidate[]>([]);
   const [slaKey, setSlaKey] = useState(0);
   const [chatError, setChatError] = useState("");
   const [chatFileError, setChatFileError] = useState("");
@@ -494,8 +501,9 @@ export default function TicketDetailPage() {
       if (internalTab) {
         fd.append("is_internal", "1");
         appendMentions(fd, mentions);
-      } else if (internal && slaHold) {
-        fd.append("sla_hold", "1");
+      } else if (internal) {
+        if (slaHold) fd.append("sla_hold", "1");
+        appendArticles(fd, kbArticles);
       }
       for (const f of chatFiles) fd.append("files[]", f);
       await apiUpload<Comment>(`/tickets/${ticketId}/comments`, fd);
@@ -503,7 +511,10 @@ export default function TicketDetailPage() {
       setChatBody("<p></p>");
       setChatFiles([]);
       if (internalTab) setMentions([]);
-      else setSlaHold(false);
+      else {
+        setSlaHold(false);
+        setKbArticles([]);
+      }
       setSlaKey((k) => k + 1);
     } catch (e: any) {
       setChatError(e?.message ?? "Gagal kirim message.");
@@ -837,6 +848,10 @@ export default function TicketDetailPage() {
                     <RichTextEditor value={chatBody} onChange={setChatBody} />
                   </div>
 
+                  {internal && !internalTab && ticketId && (
+                    <KbInsertPicker ticketId={ticketId} selected={kbArticles} onChange={setKbArticles} />
+                  )}
+
                   {internal && !internalTab && (
                     <label className="flex items-start gap-2 text-xs text-slate-600">
                       <input type="checkbox" className="mt-0.5" checked={slaHold} onChange={(e) => setSlaHold(e.target.checked)} />
@@ -954,6 +969,15 @@ export default function TicketDetailPage() {
                               className={PROSE}
                               dangerouslySetInnerHTML={{ __html: c.body || "<p></p>" }}
                             />
+
+                            {/* Artikel KB yang disisipkan (fitur 21) */}
+                            {c.articles && c.articles.length > 0 && (
+                              <div className="mt-3 space-y-2">
+                                {c.articles.map((a) => (
+                                  <KbArticleCard key={a.id} ticketId={c.ticket_id} article={a} />
+                                ))}
+                              </div>
+                            )}
 
                             {/* Comment attachments */}
                             {c.attachments?.length > 0 && (
