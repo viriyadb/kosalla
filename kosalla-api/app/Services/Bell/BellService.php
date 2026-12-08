@@ -92,6 +92,17 @@ class BellService
                 }
                 break;
 
+            case TicketEvent::TRANSFERRED:
+                // Dilempar ke divisi lain: PIC lama diberi tahu (PIC baru dapat dari pic_auto).
+                if ($event->from_user_id) {
+                    $team = $event->to_team_group_id ? \App\Models\TeamGroup::whereKey($event->to_team_group_id)->value('name') : null;
+                    $to = $team ? " · dilempar ke {$team}" : '';
+                    $by = $actorName ? " oleh {$actorName}" : '';
+                    $why = $event->note ? " · alasan: {$event->note}" : '';
+                    $this->push([User::find($event->from_user_id)], 'pic_moved', $ticket, 'Tiket dialihkan dari Anda', "{$ref}{$to}{$by}{$why}", $actorId);
+                }
+                break;
+
             case TicketEvent::PM_QUEUED:
                 $this->push([User::find($event->to_user_id)], 'pm_queued', $ticket, 'Tiket baru menunggu distribusi', "{$ref} · {$ticket->subject}", $actorId);
                 break;

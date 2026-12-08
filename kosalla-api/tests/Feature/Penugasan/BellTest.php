@@ -119,6 +119,23 @@ class BellTest extends ApiTestCase
         $this->assertSame([], $this->titles($this->s['lead']));
     }
 
+    public function test_transfer_rings_the_previous_pic_and_the_new_pic(): void
+    {
+        $t = $this->createTicket();
+        $other = $this->division($this->s['org'], 'Divisi Jaringan');
+        $dina = $this->member($other, 'team-lead', ['name' => 'Dina Jaringan']);
+        Sanctum::actingAs($this->s['lead']);
+
+        $this->patchJson("/api/portal/tickets/{$t->id}/transfer", ['to_team_group_id' => $other->id, 'note' => 'Masalah jaringan'])->assertOk();
+
+        $this->assertSame('Tiket dialihkan dari Anda', $this->titles($this->s['sari'])[0]);
+        $msg = $this->s['sari']->fresh()->notifications()->reorder()->orderByDesc('seq')->first()->data['message'];
+        $this->assertStringContainsString('Divisi Jaringan', $msg);
+        $this->assertStringContainsString('Masalah jaringan', $msg);
+        $this->assertSame(['Tiket ditugaskan ke Anda'], $this->titles($dina));
+        $this->assertSame([], $this->titles($this->s['lead']));
+    }
+
     public function test_closing_rings_the_reporter_and_not_the_closer(): void
     {
         $t = $this->createTicket();
