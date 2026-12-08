@@ -107,4 +107,15 @@ class PortalKbSuggestTest extends ApiTestCase
         $this->assertStringEndsWith('…', $excerpt);
         $this->assertLessThanOrEqual(141, mb_strlen($excerpt));
     }
+
+    public function test_excerpt_is_taken_around_a_body_match_far_in_the_text(): void
+    {
+        $this->article(['title' => 'Koneksi terputus', 'body_html' => '<p>' . str_repeat('Pembuka panjang. ', 20) . 'Lalu restart service listener.</p>']);
+
+        $excerpt = $this->suggest('restart')->json('data.0.excerpt');
+
+        $this->assertStringStartsWith('…', $excerpt);
+        $this->assertStringContainsString('restart service listener.', $excerpt);
+        $this->assertLessThanOrEqual(142, mb_strlen($excerpt));
+    }
 }

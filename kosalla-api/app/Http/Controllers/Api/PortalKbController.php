@@ -113,7 +113,7 @@ class PortalKbController extends Controller
                     if (str_contains($title, $w)) $score += 3;
                     if (str_contains($body, $w)) $score += 1;
                 }
-                $excerpt = mb_strlen($text) > 140 ? rtrim(mb_substr($text, 0, 140)) . '…' : $text;
+                $excerpt = $this->excerptAround($text, $body, $keywords);
 
                 return ['score' => $score, 'published_at' => $a->published_at, 'item' => [
                     'id' => $a->id,
@@ -317,5 +317,33 @@ class PortalKbController extends Controller
             ->setOption('defaultFont', 'DejaVu Sans');
 
         return $pdf->download($filename);
+    }
+
+    /**
+     * Cuplikan isi artikel maks 140 huruf. Kalau kata yang cocok baru muncul
+     * jauh di dalam isi, cuplikan diambil di sekitar kata itu (diawali "…")
+     * supaya customer melihat kenapa artikel ini disarankan.
+     *
+     * @param  array<int,string>  $keywords
+     */
+    private function excerptAround(string $text, string $lower, array $keywords): string
+    {
+        $len = mb_strlen($text);
+        if ($len <= 140) {
+            return $text;
+        }
+
+        $hit = null;
+        foreach ($keywords as $w) {
+            $pos = mb_strpos($lower, $w);
+            if ($pos !== false && ($hit === null || $pos < $hit)) {
+                $hit = $pos;
+            }
+        }
+
+        $start = ($hit === null || $hit < 100) ? 0 : max(0, min($hit - 40, $len - 140));
+        $piece = trim(mb_substr($text, $start, 140));
+
+        return ($start > 0 ? '…' : '') . $piece . ($start + 140 < $len ? '…' : '');
     }
 }
