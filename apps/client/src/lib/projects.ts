@@ -82,8 +82,10 @@ export async function getProjectFormOptions(organizationId?: number | null): Pro
 
   return {
     organizations: list<Ref>(orgs).map((o) => ({ id: o.id, name: o.name })),
-    staff: list<Ref & { master_role_id?: number }>(users)
+    staff: list<Ref & { master_role_id?: number; is_active?: boolean }>(users)
       .filter((u) => u.master_role_id === undefined || [1, 2].includes(Number(u.master_role_id)))
+      // Akun nonaktif tidak bisa jadi PM (tiketnya akan menggantung).
+      .filter((u) => u.is_active !== false)
       .map((u) => ({ id: u.id, name: u.name })),
     teams: attached.map((t) => ({ id: t.id, name: t.name })),
   };

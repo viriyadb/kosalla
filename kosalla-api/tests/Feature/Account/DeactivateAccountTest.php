@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
+use App\Models\Project;
 use Tests\Feature\ApiTestCase;
 use Tests\Feature\Penugasan\PenugasanFixtures;
 
@@ -119,6 +120,25 @@ class DeactivateAccountTest extends ApiTestCase
         $this->deactivate($staff)->assertStatus(422)
             ->assertJsonPath('message', 'Masih memegang 2 tiket aktif. Alihkan dulu lewat Ketersediaan PIC.');
         $this->assertTrue($staff->fresh()->isActive());
+    }
+
+    public function test_project_pm_must_be_replaced_first(): void
+    {
+        $pm = $this->userWithRole('viriyastaff');
+        $org = Organization::factory()->create();
+        $active = Project::create(['organization_id' => $org->id, 'name' => 'Migrasi Data Gudang', 'pm_user_id' => $pm->id, 'is_active' => true]);
+        $old = Project::create(['organization_id' => $org->id, 'name' => 'Proyek Lama', 'pm_user_id' => $pm->id, 'is_active' => false]);
+        // Tiket yang masih menunggu di antrean Distribusi (proyek nonaktif tetap dihitung).
+        Ticket::factory()->create(['organization_id' => $org->id, 'project_id' => $old->id, 'team_group_id' => null, 'assigned_to' => null, 'status' => 'open']);
+        Ticket::factory()->create(['organization_id' => $org->id, 'project_id' => $old->id, 'team_group_id' => null, 'assigned_to' => null, 'status' => 'closed']);
+
+        $this->deactivate($pm)->assertStatus(422)
+            ->assertJsonPath('message', 'Masih menjadi PM proyek Migrasi Data Gudang, Proyek Lama (1 tiket menunggu distribusi). Ganti PM dulu di Admin → Projects.');
+        $this->assertTrue($pm->fresh()->isActive());
+
+        $active->update(['pm_user_id' => null]);
+        $old->update(['pm_user_id' => null]);
+        $this->deactivate($pm)->assertOk();
     }
 
     public function test_activate_restores_login(): void

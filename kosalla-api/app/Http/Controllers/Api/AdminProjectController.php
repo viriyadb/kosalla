@@ -81,6 +81,8 @@ class AdminProjectController extends Controller
             $pm = User::find($data['pm_user_id']);
             if (!$pm || !in_array((int) $pm->master_role_id, [1, 2], true)) {
                 $errors['pm_user_id'] = ['PM harus staf Viriya.'];
+            } elseif (!$pm->isActive()) {
+                $errors['pm_user_id'] = ['Akun ini nonaktif, jadi tidak bisa menjadi PM.'];
             }
         }
 

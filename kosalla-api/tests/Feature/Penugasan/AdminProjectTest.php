@@ -70,6 +70,9 @@ class AdminProjectTest extends ApiTestCase
 
         $this->postJson('/api/admin/projects', $this->payload(['pm_user_id' => $customer->id]))
             ->assertStatus(422)->assertJsonValidationErrors('pm_user_id');
+        $gone = $this->userWithRole('viriyastaff', ['deactivated_at' => now()]);
+        $this->postJson('/api/admin/projects', $this->payload(['pm_user_id' => $gone->id]))
+            ->assertStatus(422)->assertJsonPath('errors.pm_user_id.0', 'Akun ini nonaktif, jadi tidak bisa menjadi PM.');
         $this->postJson('/api/admin/projects', $this->payload(['team_group_ids' => [$notAttached->id]]))
             ->assertStatus(422)->assertJsonValidationErrors('team_group_ids');
         $this->postJson('/api/admin/projects', $this->payload(['team_group_ids' => [$inactive->id]]))
