@@ -37,7 +37,7 @@ export default function AdminProjectsManager() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard icon={<FolderKanban className="size-5" />} tone="teal" value={s ? s.total : "…"} label="Total proyek" />
         <StatCard icon={<UserRound className="size-5" />} tone="sky" value={s ? s.withPm : "…"} label="Dengan PM" />
         <StatCard icon={<UsersRound className="size-5" />} tone="slate" value={s ? s.withoutPm : "…"} label="Tanpa PM" />

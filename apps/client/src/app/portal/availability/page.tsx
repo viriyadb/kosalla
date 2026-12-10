@@ -27,12 +27,15 @@ export default function AvailabilityPage() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard icon={<UsersRound className="size-5" />} tone="teal" value={s ? s.members : "…"} label="Anggota divisi" />
-        <StatCard icon={<CircleCheck className="size-5" />} tone="emerald" value={s ? s.available : "…"} label="Tersedia" />
-        <StatCard icon={<CircleSlash className="size-5" />} tone="amber" value={s ? s.away : "…"} label="Tidak tersedia" />
-        <StatCard icon={<Ticket className="size-5" />} tone="sky" value={s ? s.active : "…"} label="Tiket aktif" />
-      </div>
+      {/* Kartu angka hanya untuk yang memimpin divisi (revisi T2); akun lain mendapat daftar kosong. */}
+      {s && teams && teams.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <StatCard icon={<UsersRound className="size-5" />} tone="teal" value={s.members} label="Anggota divisi" />
+          <StatCard icon={<CircleCheck className="size-5" />} tone="emerald" value={s.available} label="Tersedia" />
+          <StatCard icon={<CircleSlash className="size-5" />} tone="amber" value={s.away} label="Tidak tersedia" />
+          <StatCard icon={<Ticket className="size-5" />} tone="sky" value={s.active} label="Tiket aktif" />
+        </div>
+      )}
       {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
       {teams === null && !error ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : teams && <AvailabilityBoard teams={teams} onChanged={load} />}
     </div>

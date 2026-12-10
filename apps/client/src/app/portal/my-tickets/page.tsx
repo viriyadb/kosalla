@@ -33,7 +33,7 @@ export default function MyTicketsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard icon={<Ticket className="size-5" />} tone="teal" value={s ? s.held : "…"} label="Dipegang" />
         <StatCard icon={<Flag className="size-5" />} tone="rose" value={s ? s.high : "…"} label="Prioritas tinggi" />
         <StatCard icon={<Clock className="size-5" />} tone="amber" value={s ? s.waitingOverDay : "…"} label="Menunggu lebih dari 1 hari" />

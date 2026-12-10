@@ -27,7 +27,7 @@ export default function DistributionPage() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard icon={<Inbox className="size-5" />} tone="amber" value={s ? s.waiting : "…"} label="Menunggu distribusi" />
         <StatCard icon={<Send className="size-5" />} tone="teal" value={s ? s.doneToday : "…"} label="Didistribusikan hari ini" />
         <StatCard icon={<FolderKanban className="size-5" />} tone="sky" value={s ? s.projects : "…"} label="Proyek Anda" />
