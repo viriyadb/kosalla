@@ -1,24 +1,19 @@
-<!doctype html>
-<html>
-  <body>
-    <h2>{{ $subjectLine }}</h2>
+@use('App\Support\EmailFormat')
+@use('App\Support\HtmlSanitizer')
+<x-email.layout
+    :preheader="$preheader"
+    :ticket-number="$ticket->ticket_number"
+    :internal="true"
+    :title="$ticket->subject"
+    :reason="$reason">
+    <x-slot:lead><b>{{ $byUserName }}</b> menyebut Anda di catatan internal tiket @if($ticket->organization?->name)<b>{{ $ticket->organization->name }}</b>@else ini @endif. PIC tiket tidak berubah.</x-slot:lead>
 
-    <p><strong>{{ $byUserName }}</strong> menyebut Anda di catatan internal tiket berikut. PIC tiket tidak berubah.</p>
+    <x-email.message :internal="true" :name="$byUserName" :meta="'catatan internal' . (($at = EmailFormat::dateTime($comment->created_at)) ? ' · ' . $at : '')">{!! HtmlSanitizer::cleanForEmail($comment->body) !!}</x-email.message>
 
-    <p>
-      Ticket: <strong>{{ $ticket->ticket_number }}</strong><br>
-      Subject: {{ $ticket->subject }}<br>
-      Organisasi: {{ optional($ticket->organization)->name }}
-    </p>
+    <x-email.data :rows="[
+        'Status' => ['pill' => EmailFormat::statusLabel($ticket->status), 'tone' => EmailFormat::statusTone($ticket->status)],
+        'PIC' => $ticket->assignee?->name,
+    ]" />
 
-    @if ($excerpt !== '')
-      <blockquote style="margin:0 0 16px;padding:8px 12px;border-left:3px solid #f59e0b;background:#fffbeb;">{{ $excerpt }}</blockquote>
-    @endif
-
-    <p style="color:#64748b;font-size:13px;">Catatan internal hanya terlihat oleh staf Viriya.</p>
-
-    <p>
-      <a href="{{ $frontendUrl }}">Buka Ticket</a>
-    </p>
-  </body>
-</html>
+    <x-email.button label="Buka tiket" :url="$frontendUrl" />
+</x-email.layout>

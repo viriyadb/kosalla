@@ -8,7 +8,8 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
-use Illuminate\Support\Str;
+use App\Support\EmailFormat;
+use App\Support\HtmlSanitizer;
 
 /** Email untuk rekan yang disebut di catatan internal (fitur 14 fase 2). */
 class TicketMentionNotification extends Notification implements ShouldQueue
@@ -28,18 +29,19 @@ class TicketMentionNotification extends Notification implements ShouldQueue
 
     public function toMail($notifiable): MailMessage
     {
-        $t = $this->ticket->loadMissing(['organization:id,name']);
+        $t = $this->ticket->loadMissing(['organization:id,name', 'assignee:id,name']);
         $subject = "[Kosalla] {$t->ticket_number} | {$this->byUserName} menyebut Anda di catatan internal";
-        $excerpt = Str::limit(trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags((string) $this->comment->body)))), 300);
 
         return (new MailMessage)
             ->subject($subject)
             ->view('emails.ticket-mention', [
                 'ticket'      => $t,
+                'comment'     => $this->comment,
                 'subjectLine' => $subject,
                 'byUserName'  => $this->byUserName,
-                'excerpt'     => $excerpt,
-                'frontendUrl' => rtrim(config('app.frontend_url', ''), '/') . "/portal/tickets/{$t->id}",
+                'frontendUrl' => EmailFormat::ticketUrl($t),
+                'preheader'   => "{$this->byUserName}: " . EmailFormat::snippet(HtmlSanitizer::cleanForEmail($this->comment->body)),
+                'reason'      => 'Anda menerima email ini karena disebut (@) di tiket ini.',
             ]);
     }
 }
