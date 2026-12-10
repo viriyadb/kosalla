@@ -54,9 +54,13 @@ class PortalMyTicketsController extends Controller
             ->where(fn ($q) => $q->whereNull('assigned_to')->orWhere('assigned_to', '!=', $user->id))
             ->whereNotIn('status', PicPicker::CLOSED_STATUSES)
             ->with('organization:id,name')
-            ->get(self::COLUMNS);
+            ->get(array_merge(self::COLUMNS, ['project_id']))
+            // Disebut tidak memberi akses: tiket yang kini tidak boleh dilihat
+            // (mis. tim dilepas dari organisasinya) tidak ditampilkan.
+            ->filter(fn (Ticket $t) => app(\App\Services\TicketAccessService::class)->canView($user, $t))
+            ->values();
 
-        $last = $this->lastPublicMessages($held->merge($mentioned)->pluck('id')->unique()->values()->all());
+        $last =$this->lastPublicMessages($held->merge($mentioned)->pluck('id')->unique()->values()->all());
 
         return response()->json([
             'data'      => $this->rows($held, $last),

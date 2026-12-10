@@ -191,4 +191,23 @@ class MentionTest extends ApiTestCase
         $this->assertSame('Dian Pratama', $res->json('mentioned.0.mentioned_by'));
         $this->assertNotNull($res->json('mentioned.0.mentioned_at'));
     }
+
+    public function test_mentioned_list_hides_tickets_i_can_no_longer_see(): void
+    {
+        // Disebut dulu, lalu timnya tidak lagi memegang organisasi tiket itu:
+        // subjek dan nama organisasinya tidak boleh tetap tampil.
+        $otherOrg = \App\Models\Organization::factory()->create();
+        $gone = Ticket::factory()->create(['organization_id' => $otherOrg->id, 'status' => 'open', 'subject' => 'Rahasia org lain']);
+        $c = TicketComment::create(['ticket_id' => $gone->id, 'user_id' => $this->s['sari']->id, 'is_internal' => true, 'body' => 'x']);
+        DB::table('ticket_mentions')->insert([
+            'ticket_id' => $gone->id, 'ticket_comment_id' => $c->id, 'user_id' => $this->s['budi']->id,
+            'mentioned_by' => $this->s['sari']->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        Sanctum::actingAs($this->s['budi']);
+
+        $res = $this->getJson('/api/portal/my-tickets')->assertOk();
+
+        $this->assertNotContains($gone->id, array_column($res->json('mentioned'), 'id'));
+        $this->assertStringNotContainsString('Rahasia org lain', $res->getContent());
+    }
 }
