@@ -25,6 +25,7 @@ import { getPortalProjects, type PortalProject } from "@/lib/projects";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { KbSuggestions } from "@/components/portal/KbSuggestions";
+import PicField from "@/components/portal/PicField";
 
 type Me = {
   id: number;
@@ -162,6 +163,7 @@ export default function CreateTicketPage() {
 
   const [checkingRole, setCheckingRole] = useState(true);
   const [roleBlocked, setRoleBlocked] = useState(false);
+  const [isSuperadmin, setIsSuperadmin] = useState(false);
 
   // Logged as
   const [meEmail, setMeEmail] = useState<string>("-");
@@ -227,6 +229,7 @@ export default function CreateTicketPage() {
         const roleId = (me?.master_role_id ?? null) as number | null;
 
         // master_roles: 1 superadmin, 2 viriyastaff, 3 custstaff
+        setIsSuperadmin(roleId === 1);
         if (roleId === 2) {
           setRoleBlocked(true);
           setTimeout(() => {
@@ -619,28 +622,9 @@ export default function CreateTicketPage() {
                   </div>
                 </Field>
 
-                {/* Divisi dari produk terpilih; PIC dipilih otomatis oleh server (fitur 9) */}
-                <Field label="Divisi">
-                  {!inventoryItemId ? (
-                    <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-400">
-                      Pilih produk dulu
-                    </div>
-                  ) : handlerLoading ? (
-                    <div className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-400">
-                      <Loader2 className="size-4 animate-spin" /> Menentukan divisi…
-                    </div>
-                  ) : handlerTeamName ? (
-                    <div className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3">
-                      <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-600">
-                        {handlerTeamName}
-                      </span>
-                      <span className="truncate text-xs text-slate-500">PIC dipilih otomatis setelah tiket dikirim</span>
-                    </div>
-                  ) : (
-                    <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-400">
-                      Produk ini belum terhubung ke divisi
-                    </div>
-                  )}
+                {/* PIC dipilih otomatis oleh server (fitur 9); nama divisi hanya untuk superadmin (revisi B13). */}
+                <Field label="PIC">
+                  <PicField hasProduct={Boolean(inventoryItemId)} loading={handlerLoading} teamName={handlerTeamName} showTeam={isSuperadmin} />
                 </Field>
 
                 <Field label="Proyek">

@@ -236,17 +236,18 @@ function ProjectDialog({ project, onClose, onSaved }: { project: AdminProject | 
             Aktif
           </label>
           {error && <p className="text-rose-700">{error}</p>}
-          <div className="flex gap-2">
+          {/* Urutan & posisi sama dengan dialog lain: Batal lalu Simpan, rata kanan (revisi T11). */}
+          <div className="flex justify-end gap-2">
+            <button type="button" className={adminGhostBtn} onClick={onClose}>
+              Batal
+            </button>
             <button
               type="button"
-              className="rounded-lg bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+              className={adminPrimaryBtn}
               disabled={saving || !form.organization_id || !form.name.trim() || form.team_group_ids.length === 0}
               onClick={save}
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan"}
-            </button>
-            <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50" onClick={onClose}>
-              Batal
             </button>
           </div>
         </div>

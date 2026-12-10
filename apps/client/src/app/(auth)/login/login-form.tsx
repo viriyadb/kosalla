@@ -10,6 +10,7 @@ import React, { useState } from "react";
 import { login } from "@/lib/auth";
 import CaptchaWidget, { captchaSiteKey } from "@/components/CaptchaWidget";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
+import { copyrightLine } from "@/lib/copyright";
 
 const schema = z.object({
   email: z.email("Email tidak valid"),
@@ -160,7 +161,7 @@ export default function LoginForm() {
             </div>
 
             <div className="pt-8 border-t border-slate-700">
-              <p className="text-slate-400 text-sm">Ac 2025 Viriya. Solusi Ticketing Terdepan.</p>
+              <p className="text-slate-400 text-sm">{copyrightLine("Viriya")}. Solusi Ticketing Terdepan.</p>
             </div>
           </div>
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { User, Role } from "@/types";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
+import { copyrightLine } from "@/lib/copyright";
 
 interface MainLayoutProps {
   user: User;
@@ -50,7 +51,7 @@ export function MainLayout({ user, children }: MainLayoutProps) {
 
         {/* Footer (Optional) */}
         <footer className="bg-white border-t border-slate-200 px-6 py-4 text-center text-sm text-slate-500">
-          <p>&copy; 2025 Kosalla. All rights reserved.</p>
+          <p>{copyrightLine("Kosalla")}. Semua hak dilindungi.</p>
         </footer>
       </div>
     </div>

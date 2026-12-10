@@ -79,4 +79,13 @@ describe("AdminProjectsManager", () => {
     const row = (await screen.findByText("Migrasi Data Gudang")).closest("tr") as HTMLElement;
     expectCardsOnPhone(row.closest("table"));
   });
+
+  it("puts Batal then Simpan on the right of the project dialog (revisi T11)", async () => {
+    render(<AdminProjectsManager />);
+    fireEvent.click(await screen.findByRole("button", { name: "Tambah proyek" }));
+    const simpan = await screen.findByRole("button", { name: "Simpan" });
+    const footer = simpan.parentElement as HTMLElement;
+    expect(footer.className.split(/\s+/)).toContain("justify-end");
+    expect(within(footer).getAllByRole("button").map((b) => b.textContent)).toEqual(["Batal", "Simpan"]);
+  });
 });
