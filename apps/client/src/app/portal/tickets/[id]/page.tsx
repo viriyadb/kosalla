@@ -44,6 +44,7 @@ import { shortDateTime, ticketFacts } from "@/lib/ticket-facts";
 import { TicketFacts } from "@/components/portal/TicketFacts";
 import MentionPicker from "@/components/portal/MentionPicker";
 import { MAX_MENTIONS, appendMentions, getMentionCandidates, highlightMentions, mentionLine, mentionsNotInBody, type MentionUser } from "@/lib/mentions";
+import { priorityLabel } from "@/lib/priority";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -472,7 +473,7 @@ export default function TicketDetailPage() {
     return [
       { label: "Ticket Number", value: ticket.ticket_number },
       { label: "Status", value: ticket.status },
-      { label: "Priority", value: ticket.priority ?? "-" },
+      { label: "Priority", value: priorityLabel(ticket.priority) },
       { label: "Category", value: ticket.category ?? "-" },
       { label: "Inventory", value: ticket.inventory_item?.name ?? ticket.inventory_item_name ?? "-" },
       { label: "Reporter", value: ticket.reporter_name ?? ticket.user?.name ?? ticket.creator?.name ?? "-" },

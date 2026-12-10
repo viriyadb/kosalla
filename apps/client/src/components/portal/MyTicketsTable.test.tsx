@@ -26,6 +26,7 @@ describe("MyTicketsTable", () => {
     expect(within(body[0]).getByText("Query lambat").closest("a")?.getAttribute("href")).toBe("/portal/tickets/7");
     expect(within(body[0]).getByText("1 hari")).toBeTruthy();
     expect(within(body[0]).getByText("Customer")).toBeTruthy();
+    expect(within(body[0]).getByText("Tinggi")).toBeTruthy();
     expect(within(body[1]).getByText("Backup gagal")).toBeTruthy();
     expect(within(body[1]).getByText("3 hari")).toBeTruthy();
     expect(within(body[1]).getByText("Belum ada balasan")).toBeTruthy();

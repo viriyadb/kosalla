@@ -6,12 +6,7 @@ import { Inbox, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { distributeTicket, type Distribution } from "@/lib/projects";
 import { waitingLabel } from "@/lib/my-tickets";
-
-const PRIORITY_CLS: Record<string, string> = {
-  high: "bg-rose-50 text-rose-700",
-  normal: "bg-sky-50 text-sky-700",
-  low: "bg-slate-100 text-slate-600",
-};
+import { PRIORITY_CLS, priorityLabel } from "@/lib/priority";
 
 const selectCls =
   "rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30";
@@ -99,7 +94,7 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
                         {t.organization && <span className="block text-xs text-slate-500">{t.organization}</span>}
                       </td>
                       <td className="px-5 py-3 text-slate-700">{t.project}</td>
-                      <td className="px-5 py-3"><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", PRIORITY_CLS[t.priority] ?? PRIORITY_CLS.low)}>{t.priority}</span></td>
+                      <td className="px-5 py-3"><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", PRIORITY_CLS[t.priority] ?? PRIORITY_CLS.low)}>{priorityLabel(t.priority)}</span></td>
                       <td className="px-5 py-3 tabular-nums">{waitingLabel(t.created_at, now)}</td>
                       <td className="px-5 py-3">
                         <select

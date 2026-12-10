@@ -3,12 +3,7 @@
 import Link from "next/link";
 import { lastSenderLabel, waitingLabel, type MyTicket } from "@/lib/my-tickets";
 import { cn } from "@/lib/utils";
-
-const PRIORITY_CLS: Record<string, string> = {
-  high: "bg-rose-50 text-rose-700 border-rose-200",
-  normal: "bg-sky-50 text-sky-700 border-sky-200",
-  low: "bg-slate-50 text-slate-600 border-slate-200",
-};
+import { PRIORITY_CLS, priorityLabel } from "@/lib/priority";
 
 const SENDER_CLS: Record<string, string> = {
   customer: "bg-amber-50 text-amber-700 border-amber-200",
@@ -53,7 +48,7 @@ export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyT
               <td className="px-5 py-3 text-slate-700">{t.organization ?? "–"}</td>
               <td className="px-5 py-3">
                 <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold", PRIORITY_CLS[t.priority] ?? PRIORITY_CLS.low)}>
-                  {t.priority}
+                  {priorityLabel(t.priority)}
                 </span>
               </td>
               <td className="px-5 py-3 tabular-nums text-slate-700">{waitingLabel(t.waiting_since, now)}</td>

@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatDurationShort } from "@/lib/dashboard";
 import { ReportPdfDialog } from "@/components/portal/ReportPdfDialog";
+import { priorityLabel } from "@/lib/priority";
 
 type Ticket = {
   id: number;
@@ -480,7 +481,7 @@ export default function TicketHistoryPage() {
                               : "bg-slate-100 text-slate-600"
                           )}
                         >
-                          {t.priority}
+                          {priorityLabel(t.priority)}
                         </span>
                       ) : (
                         <span className="text-slate-400 italic text-xs">—</span>

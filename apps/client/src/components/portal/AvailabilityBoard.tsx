@@ -18,6 +18,7 @@ import {
   type ReassignPlanItem,
 } from "@/lib/availability";
 import { cn } from "@/lib/utils";
+import { priorityLabel } from "@/lib/priority";
 
 const inputCls =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30";
@@ -314,7 +315,7 @@ function MoveDialog({ target, onClose, onSaved }: { target: Target; onClose: () 
                 <label key={t.id} className="flex items-center gap-2">
                   <input type="checkbox" checked={picked.includes(t.id)} onChange={() => toggle(t.id)} />
                   <span className="font-mono text-xs">{t.ticket_number ?? `#${t.id}`}</span> {t.subject}
-                  <span className="text-xs text-slate-500">· {t.priority}</span>
+                  <span className="text-xs text-slate-500">· {priorityLabel(t.priority)}</span>
                 </label>
               ))
             )}
@@ -371,7 +372,7 @@ function MoveDialog({ target, onClose, onSaved }: { target: Target; onClose: () 
                         <span className="font-mono text-xs">{p.ticket_number ?? `#${p.ticket_id}`}</span>
                         <span className="block text-xs text-slate-500">{p.subject}</span>
                       </td>
-                      <td className="py-2">{p.priority}</td>
+                      <td className="py-2">{priorityLabel(p.priority)}</td>
                       <td className="py-2">
                         {p.to_name}
                         <span className="block text-xs text-slate-500">jadi {p.to_active_after} tiket aktif</span>
