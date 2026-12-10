@@ -59,3 +59,23 @@ Artisan::command('errorlog:prune', function () {
 })->purpose('Hapus log error Admin yang lebih lama dari 30 hari');
 
 \Illuminate\Support\Facades\Schedule::command('errorlog:prune')->dailyAt('02:30')->timezone('Asia/Jakarta');
+
+// Ringkasan harian tiket untuk CEO (revisi pasca-E2E B8b): tiap hari kerja 17.00 WIB,
+// tidak dikirim di akhir pekan / tanggal libur pengaturan SLA. Email per tiket tetap.
+// Butuh cron server: * * * * * php artisan schedule:run.
+Artisan::command('tickets:ceo-digest', function () {
+    $svc = app(\App\Services\CeoDigestService::class);
+    if (!$svc->isWorkDay(now())) {
+        $this->info('Bukan hari kerja.');
+        return;
+    }
+    $to = app(\App\Services\NotificationRecipientService::class)->ceos()->whereNotNull('email')->values();
+    if ($to->isEmpty()) {
+        $this->info('Tidak ada CEO aktif.');
+        return;
+    }
+    \Illuminate\Support\Facades\Notification::send($to, new \App\Notifications\CeoDailyDigestNotification($svc->build(now()), now()));
+    $this->info('Terkirim ke ' . $to->count() . ' CEO.');
+})->purpose('Email ringkasan harian tiket untuk CEO');
+
+Schedule::command('tickets:ceo-digest')->dailyAt('17:00')->timezone('Asia/Jakarta');
