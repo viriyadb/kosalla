@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Ticket;
+use App\Support\EmailFormat;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -32,9 +33,10 @@ class TicketAssignedNotification extends Notification implements ShouldQueue
 
     public function toMail($notifiable): MailMessage
     {
-        $t = $this->ticket->loadMissing(['creator:id,name,email', 'organization:id,name']);
+        $t = $this->ticket->loadMissing(['creator:id,name,email', 'organization:id,name', 'teamGroup:id,name']);
 
-        $label = $this->audience === 'old' ? 'PIC DIALIHKAN' : 'DITUGASKAN KE ANDA';
+        $isOld = $this->audience === 'old';
+        $label = $isOld ? 'PIC DIALIHKAN' : 'DITUGASKAN KE ANDA';
         $subject = "[Kosalla] {$t->ticket_number} | {$label} | subject : {$t->subject}";
 
         return (new MailMessage)
@@ -42,11 +44,18 @@ class TicketAssignedNotification extends Notification implements ShouldQueue
             ->view('emails.ticket-assigned', [
                 'ticket'      => $t,
                 'subjectLine' => $subject,
-                'frontendUrl' => rtrim(config('app.frontend_url', ''), '/') . "/portal/tickets/{$t->id}",
+                'frontendUrl' => EmailFormat::ticketUrl($t),
                 'audience'    => $this->audience,
                 'byUserName'  => $this->byUserName,
                 'reason'      => $this->reason,
                 'newPicName'  => $this->newPicName,
+                'preheader'   => $isOld
+                    ? "Tiket {$t->ticket_number} dialihkan ke " . ($this->newPicName ?: 'PIC lain') . '.'
+                    : "Tiket {$t->ticket_number} sekarang Anda pegang.",
+                // `reason` sudah dipakai untuk alasan ganti PIC.
+                'reasonLine'  => $isOld
+                    ? 'Anda menerima email ini karena sebelumnya Anda PIC tiket ini.'
+                    : 'Anda menerima email ini karena ditugaskan sebagai PIC tiket ini.',
             ]);
     }
 }
