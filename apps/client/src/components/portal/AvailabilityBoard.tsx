@@ -18,6 +18,7 @@ import {
   type ReassignPlanItem,
 } from "@/lib/availability";
 import { cn } from "@/lib/utils";
+import { RT } from "@/lib/responsive-table";
 import { priorityLabel } from "@/lib/priority";
 
 const inputCls =
@@ -87,8 +88,8 @@ export default function AvailabilityBoard({ teams, onChanged }: { teams: Availab
               </div>
             </header>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
+              <table className={RT.table}>
+                <thead className={RT.head}>
                   <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
                     <th className="px-5 py-3 font-semibold">Anggota</th>
                     <th className="px-5 py-3 font-semibold">Ketersediaan</th>
@@ -97,10 +98,10 @@ export default function AvailabilityBoard({ teams, onChanged }: { teams: Availab
                     <th className="px-5 py-3 font-semibold">Aksi</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className={RT.body}>
                   {team.members.map((m) => (
-                    <tr key={m.user_id} className="border-t border-slate-100 hover:bg-slate-50/60 align-top">
-                      <td className="px-5 py-3">
+                    <tr key={m.user_id} className={cn(RT.row, "md:align-top")}>
+                      <td className={RT.main}>
                         <div className="flex items-center gap-3">
                           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">{initials(m.name)}</span>
                           <span className="min-w-0">
@@ -109,7 +110,7 @@ export default function AvailabilityBoard({ teams, onChanged }: { teams: Availab
                           </span>
                         </div>
                       </td>
-                      <td className="px-5 py-3">
+                      <td className={RT.cell}>
                         <span
                           className={cn(
                             "inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold",
@@ -120,7 +121,7 @@ export default function AvailabilityBoard({ teams, onChanged }: { teams: Availab
                         </span>
                         {!m.available && m.unavailable_note && <span className="mt-1 block text-xs text-slate-500">{m.unavailable_note}</span>}
                       </td>
-                      <td className="px-5 py-3">
+                      <td className={RT.cell}>
                         <div className="flex items-center gap-2">
                           <span className="font-semibold tabular-nums">{m.active_count}</span>
                           <span className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
@@ -128,8 +129,8 @@ export default function AvailabilityBoard({ teams, onChanged }: { teams: Availab
                           </span>
                         </div>
                       </td>
-                      <td className="px-5 py-3 text-slate-700">{lastLabel(m.last_assigned_at)}</td>
-                      <td className="px-5 py-3">
+                      <td className={cn(RT.cell, "text-slate-700")}>{lastLabel(m.last_assigned_at)}</td>
+                      <td className={cn(RT.cell, "w-full md:w-auto")}>
                         <div className="flex flex-wrap gap-2">
                           {m.available ? (
                             // Lebar tetap: tombol "Alihkan tiket aktif" sejajar antarbaris.
@@ -351,14 +352,14 @@ function MoveDialog({ target, onClose, onSaved }: { target: Target; onClose: () 
           <div>
             <p className="font-semibold text-slate-700">Perkiraan hasil</p>
             <table className="mt-1 w-full text-sm">
-              <thead>
+              <thead className={RT.head}>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <th className="py-1">Tiket</th>
                   <th className="py-1">Prioritas</th>
                   <th className="py-1">Ke</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className={RT.body}>
                 {plan.length === 0 ? (
                   <tr>
                     <td colSpan={3} className="py-2 text-slate-500">

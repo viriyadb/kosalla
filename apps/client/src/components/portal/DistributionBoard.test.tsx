@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 import DistributionBoard from "./DistributionBoard";
+import { expectCardsOnPhone } from "@/test/responsive";
 import { distributeTicket, type Distribution } from "@/lib/projects";
 
 vi.mock("@/lib/projects", async (orig) => {
@@ -65,5 +66,12 @@ describe("DistributionBoard", () => {
   it("shows an empty queue", () => {
     render(<DistributionBoard data={{ waiting: [], done_today: [] }} onChanged={vi.fn()} />);
     expect(screen.getByText("Semua tiket sudah didistribusikan.")).toBeTruthy();
+  });
+
+  it("shows the queue and today's list as cards on phones (revisi T6)", () => {
+    const { container } = render(<DistributionBoard data={data} onChanged={vi.fn()} />);
+    const tables = container.querySelectorAll("table");
+    expectCardsOnPhone(tables[0]);
+    expect(tables[0].querySelector("tbody tr select")).not.toBeNull();
   });
 });

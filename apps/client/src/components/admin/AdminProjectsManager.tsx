@@ -15,6 +15,7 @@ import {
   type Ref,
 } from "@/lib/projects";
 import { cn } from "@/lib/utils";
+import { RT } from "@/lib/responsive-table";
 
 const inputCls =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30";
@@ -59,8 +60,8 @@ export default function AdminProjectsManager() {
         !error && <Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" />
       ) : (
         <div className="-mx-5 -my-5 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
+          <table className={RT.table}>
+            <thead className={RT.head}>
               <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
                 <th className="px-5 py-3 font-semibold">Proyek</th>
                 <th className="px-5 py-3 font-semibold">Organisasi</th>
@@ -70,37 +71,37 @@ export default function AdminProjectsManager() {
                 <th className="px-5 py-3" />
               </tr>
             </thead>
-            <tbody>
+            <tbody className={RT.body}>
               {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
+                <tr className={RT.emptyRow}>
+                  <td colSpan={6} className={cn(RT.emptyCell, "px-5 py-8 text-center text-slate-400")}>
                     Belum ada proyek.
                   </td>
                 </tr>
               ) : (
                 rows.map((p) => (
-                  <tr key={p.id} className="border-t border-slate-100 hover:bg-slate-50/60">
-                    <td className="px-5 py-3">
+                  <tr key={p.id} className={RT.row}>
+                    <td className={RT.main}>
                       <div className="flex items-center gap-3">
                         <RowIcon icon={<FolderKanban className="size-4" />} />
                         <span className="font-semibold text-slate-900">{p.name}</span>
                       </div>
                     </td>
-                    <td className="px-5 py-3 text-slate-600">{p.organization?.name ?? "–"}</td>
-                    <td className="px-5 py-3">{p.pm ? <span className="font-semibold text-teal-700">{p.pm.name}</span> : <span className="text-slate-400">Tanpa PM</span>}</td>
-                    <td className="px-5 py-3">
+                    <td className={cn(RT.cell, "text-slate-600")}>{p.organization?.name ?? "–"}</td>
+                    <td className={RT.cell}>{p.pm ? <span className="font-semibold text-teal-700">{p.pm.name}</span> : <span className="text-slate-400">Tanpa PM</span>}</td>
+                    <td className={RT.cell}>
                       {p.team_groups.map((g) => (
                         <span key={g.id} className="mr-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                           {g.name}
                         </span>
                       ))}
                     </td>
-                    <td className="px-5 py-3">
+                    <td className={RT.cell}>
                       <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", p.is_active ? "bg-green-50 text-green-700" : "bg-rose-50 text-rose-600")}>
                         {p.is_active ? "Aktif" : "Nonaktif"}
                       </span>
                     </td>
-                    <td className="px-5 py-3 text-right">
+                    <td className={cn(RT.cell, "ml-auto md:text-right")}>
                       <button type="button" className={adminGhostBtn} onClick={() => setEditing(p)}>
                         Ubah
                       </button>

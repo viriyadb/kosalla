@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { distributeTicket, type Distribution } from "@/lib/projects";
 import { waitingLabel } from "@/lib/my-tickets";
 import { PRIORITY_CLS, priorityLabel } from "@/lib/priority";
+import { RT } from "@/lib/responsive-table";
 
 const selectCls =
   "rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30";
@@ -63,8 +64,8 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">{data.waiting.length}</span>
         </header>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
+          <table className={RT.table}>
+            <thead className={RT.head}>
               <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
                 <th className="px-5 py-3 font-semibold">Tiket</th>
                 <th className="px-5 py-3 font-semibold">Proyek</th>
@@ -74,10 +75,10 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
                 <th className="px-5 py-3" />
               </tr>
             </thead>
-            <tbody>
+            <tbody className={RT.body}>
               {data.waiting.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
+                <tr className={RT.emptyRow}>
+                  <td colSpan={6} className={cn(RT.emptyCell, "px-4 py-6 text-center text-slate-500")}>
                     Semua tiket sudah didistribusikan.
                   </td>
                 </tr>
@@ -85,18 +86,18 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
                 data.waiting.map((t) => {
                   const label = t.ticket_number ?? `#${t.id}`;
                   return (
-                    <tr key={t.id} className="border-t border-slate-100 hover:bg-slate-50/60">
-                      <td className="px-5 py-3">
+                    <tr key={t.id} className={RT.row}>
+                      <td className={RT.main}>
                         <span className="block font-mono text-xs text-teal-700">{label}</span>
                         <Link href={`/portal/tickets/${t.id}`} className="font-semibold text-slate-900 hover:text-teal-700 hover:underline">
                           {t.subject}
                         </Link>
                         {t.organization && <span className="block text-xs text-slate-500">{t.organization}</span>}
                       </td>
-                      <td className="px-5 py-3 text-slate-700">{t.project}</td>
-                      <td className="px-5 py-3"><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", PRIORITY_CLS[t.priority] ?? PRIORITY_CLS.low)}>{priorityLabel(t.priority)}</span></td>
-                      <td className="px-5 py-3 tabular-nums">{waitingLabel(t.created_at, now)}</td>
-                      <td className="px-5 py-3">
+                      <td className={cn(RT.cell, "text-slate-700")}>{t.project}</td>
+                      <td className={RT.cell}><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", PRIORITY_CLS[t.priority] ?? PRIORITY_CLS.low)}>{priorityLabel(t.priority)}</span></td>
+                      <td className={cn(RT.cell, "tabular-nums")}>{waitingLabel(t.created_at, now)}</td>
+                      <td className={cn(RT.cell, "min-w-0 flex-1 md:flex-none")}>
                         <select
                           aria-label={`Divisi untuk ${label}`}
                           className={selectCls}
@@ -111,7 +112,7 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
                           ))}
                         </select>
                       </td>
-                      <td className="px-5 py-3">
+                      <td className={RT.cell}>
                         <button
                           type="button"
                           className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
@@ -137,27 +138,27 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
           </div>
           <h2 className="text-xs font-bold uppercase tracking-widest text-slate-600">Sudah didistribusikan hari ini</h2>
         </header>
-        <table className="w-full text-sm">
-          <thead>
+        <table className={RT.table}>
+          <thead className={RT.head}>
             <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
               <th className="px-5 py-3 font-semibold">Tiket</th>
               <th className="px-5 py-3 font-semibold">Divisi</th>
               <th className="px-5 py-3 font-semibold">PIC otomatis</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className={RT.body}>
             {data.done_today.length === 0 ? (
-              <tr>
-                <td colSpan={3} className="px-4 py-4 text-slate-500">
+              <tr className={RT.emptyRow}>
+                <td colSpan={3} className={cn(RT.emptyCell, "px-4 py-4 text-slate-500")}>
                   Belum ada.
                 </td>
               </tr>
             ) : (
               data.done_today.map((d) => (
-                <tr key={d.ticket_id} className="border-t border-slate-100 hover:bg-slate-50/60">
-                  <td className="px-5 py-3 font-mono text-xs text-teal-700">{d.ticket_number ?? `#${d.ticket_id}`}</td>
-                  <td className="px-5 py-3">{d.team ?? "–"}</td>
-                  <td className="px-5 py-3">{d.pic ?? "Menunggu anggota tersedia"}</td>
+                <tr key={d.ticket_id} className={RT.row}>
+                  <td className={cn(RT.main, "font-mono text-xs text-teal-700")}>{d.ticket_number ?? `#${d.ticket_id}`}</td>
+                  <td className={RT.cell}>{d.team ?? "–"}</td>
+                  <td className={RT.cell}>{d.pic ?? "Menunggu anggota tersedia"}</td>
                 </tr>
               ))
             )}

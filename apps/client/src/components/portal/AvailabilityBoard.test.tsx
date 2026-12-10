@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 import AvailabilityBoard from "./AvailabilityBoard";
+import { expectCardsOnPhone } from "@/test/responsive";
 import {
   getMemberTickets,
   markAvailable,
@@ -146,5 +147,10 @@ describe("AvailabilityBoard", () => {
   it("explains when there is no division to manage", () => {
     render(<AvailabilityBoard teams={[]} onChanged={vi.fn()} />);
     expect(screen.getByText("Anda bukan Team Lead divisi mana pun.")).toBeTruthy();
+  });
+
+  it("shows members as cards on phones (revisi T6)", () => {
+    const { container } = render(<AvailabilityBoard teams={[team]} onChanged={vi.fn()} />);
+    expectCardsOnPhone(container.querySelector("table"));
   });
 });

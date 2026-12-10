@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 import AdminProjectsManager from "./AdminProjectsManager";
+import { expectCardsOnPhone } from "@/test/responsive";
 import { createProject, getAdminProjects, getProjectFormOptions, updateProject, type AdminProject } from "@/lib/projects";
 
 vi.mock("@/lib/projects", async (orig) => {
@@ -71,5 +72,11 @@ describe("AdminProjectsManager", () => {
     await waitFor(() =>
       expect(updateProject).toHaveBeenCalledWith(9, { organization_id: 5, name: "Migrasi Data Gudang", pm_user_id: null, team_group_ids: [3], is_active: false })
     );
+  });
+
+  it("shows projects as cards on phones (revisi T6)", async () => {
+    render(<AdminProjectsManager />);
+    const row = (await screen.findByText("Migrasi Data Gudang")).closest("tr") as HTMLElement;
+    expectCardsOnPhone(row.closest("table"));
   });
 });

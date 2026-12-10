@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import MyTicketsTable from "./MyTicketsTable";
+import { expectCardsOnPhone } from "@/test/responsive";
 import type { MyTicket } from "@/lib/my-tickets";
 
 vi.mock("next/link", () => ({
@@ -48,5 +49,10 @@ describe("MyTicketsTable", () => {
   it("mentioned mode has its own empty state", () => {
     render(<MyTicketsTable mode="mentioned" rows={[]} />);
     expect(screen.getByText("Belum ada tiket yang menyebut Anda.")).toBeTruthy();
+  });
+
+  it("shows each ticket as a card on phones (revisi T4/T6)", () => {
+    const { container } = render(<MyTicketsTable rows={rows} now={new Date("2026-12-01T03:00:00Z")} />);
+    expectCardsOnPhone(container.querySelector("table"));
   });
 });

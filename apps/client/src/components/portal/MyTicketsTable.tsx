@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { lastSenderLabel, waitingLabel, type MyTicket } from "@/lib/my-tickets";
 import { cn } from "@/lib/utils";
+import { RT } from "@/lib/responsive-table";
 import { PRIORITY_CLS, priorityLabel } from "@/lib/priority";
 
 const SENDER_CLS: Record<string, string> = {
@@ -26,8 +27,8 @@ export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyT
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
+      <table className={RT.table}>
+        <thead className={RT.head}>
           <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
             <th className="px-5 py-3 font-semibold">Tiket</th>
             <th className="px-5 py-3 font-semibold">Organisasi</th>
@@ -36,23 +37,23 @@ export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyT
             <th className="px-5 py-3 font-semibold">{mentioned ? "Disebut oleh" : "Terakhir"}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className={RT.body}>
           {rows.map((t) => (
-            <tr key={t.id} className="border-t border-slate-100 hover:bg-slate-50/60">
-              <td className="px-5 py-3">
+            <tr key={t.id} className={RT.row}>
+              <td className={RT.main}>
                 <span className="block font-mono text-xs text-teal-700">{t.ticket_number ?? `#${t.id}`}</span>
                 <Link href={`/portal/tickets/${t.id}`} className="font-semibold text-slate-900 hover:text-teal-700 hover:underline">
                   {t.subject}
                 </Link>
               </td>
-              <td className="px-5 py-3 text-slate-700">{t.organization ?? "–"}</td>
-              <td className="px-5 py-3">
+              <td className={cn(RT.cell, "text-slate-700")}>{t.organization ?? "–"}</td>
+              <td className={RT.cell}>
                 <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold", PRIORITY_CLS[t.priority] ?? PRIORITY_CLS.low)}>
                   {priorityLabel(t.priority)}
                 </span>
               </td>
-              <td className="px-5 py-3 tabular-nums text-slate-700">{waitingLabel(t.waiting_since, now)}</td>
-              <td className="px-5 py-3">
+              <td className={cn(RT.cell, "tabular-nums text-slate-700")}>{waitingLabel(t.waiting_since, now)}</td>
+              <td className={RT.cell}>
                 {mentioned ? (
                   <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
                     {t.mentioned_by ?? "–"}
