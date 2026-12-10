@@ -38,7 +38,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { countInternal, visibleComments, type CommentTab } from "@/lib/comment-tabs";
+import { conversationSubtitle, countInternal, visibleComments, type CommentTab } from "@/lib/comment-tabs";
 import { ConversationTabs } from "@/components/portal/ConversationTabs";
 import { shortDateTime, ticketFacts } from "@/lib/ticket-facts";
 import { TicketFacts } from "@/components/portal/TicketFacts";
@@ -590,7 +590,7 @@ export default function TicketDetailPage() {
       setTransferTargets(res?.data ?? []);
     } catch (e: any) {
       setTransferTargets([]);
-      setTransferError(e?.message ?? "Gagal memuat daftar team tujuan.");
+      setTransferError(e?.message ?? "Gagal memuat daftar divisi tujuan.");
     } finally {
       setLoadingTargets(false);
     }
@@ -601,7 +601,7 @@ export default function TicketDetailPage() {
     setTransferError("");
 
     if (!transferTeamId) {
-      setTransferError("Team tujuan wajib dipilih.");
+      setTransferError("Divisi tujuan wajib dipilih.");
       return;
     }
     if (!transferNote.trim()) {
@@ -689,7 +689,7 @@ export default function TicketDetailPage() {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700 shadow-sm transition-colors hover:bg-indigo-100 disabled:opacity-60"
               >
                 <Share2 className="size-4" />
-                Lempar ke Team Lain
+                Lempar ke Divisi Lain
               </button>
             )}
 
@@ -849,7 +849,7 @@ export default function TicketDetailPage() {
               iconBg="bg-teal-100"
               iconColor="text-teal-600"
               title="Conversation"
-              subtitle={comments.length > 0 ? `${comments.length} balasan` : undefined}
+              subtitle={conversationSubtitle(comments, internal)}
             >
               <div className="space-y-5">
                 {internal && (
@@ -1085,7 +1085,7 @@ export default function TicketDetailPage() {
       <Dialog open={transferOpen} onOpenChange={(o) => !transferring && setTransferOpen(o)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Lempar Tiket ke Team Lain</DialogTitle>
+            <DialogTitle>Lempar Tiket ke Divisi Lain</DialogTitle>
             <DialogDescription>
               PIC dipilih otomatis di divisi tujuan (tiket aktif paling sedikit). Email dikirim ke PIC baru. Pemindahan dan alasannya masuk ke riwayat tiket.
             </DialogDescription>
@@ -1093,17 +1093,17 @@ export default function TicketDetailPage() {
 
           {loadingTargets ? (
             <div className="flex items-center gap-2 py-6 text-sm text-slate-400">
-              <Loader2 className="size-4 animate-spin" /> Memuat daftar team…
+              <Loader2 className="size-4 animate-spin" /> Memuat daftar divisi…
             </div>
           ) : (
             <div className="space-y-4">
               <div>
                 <label htmlFor="transfer-team" className="mb-1.5 block text-sm font-semibold text-slate-700">
-                  Team Tujuan <span className="text-red-500">*</span>
+                  Divisi tujuan <span className="text-red-500">*</span>
                 </label>
                 {transferTargets.length === 0 ? (
                   <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-400">
-                    Tidak ada team tujuan yang tersedia.
+                    Tidak ada divisi tujuan yang tersedia.
                   </p>
                 ) : (
                   <select
@@ -1112,7 +1112,7 @@ export default function TicketDetailPage() {
                     value={transferTeamId}
                     onChange={(e) => setTransferTeamId(e.target.value ? Number(e.target.value) : "")}
                   >
-                    <option value="">— Pilih Team —</option>
+                    <option value="">— Pilih divisi —</option>
                     {transferTargets.map((t) => (
                       <option key={t.id} value={t.id} disabled={!t.has_lead}>
                         {t.name}
@@ -1132,7 +1132,7 @@ export default function TicketDetailPage() {
                   className="min-h-[90px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
                   value={transferNote}
                   onChange={(e) => setTransferNote(e.target.value)}
-                  placeholder="Jelaskan alasan tiket dilempar ke team ini…"
+                  placeholder="Jelaskan alasan tiket dilempar ke divisi ini…"
                   maxLength={1000}
                 />
               </div>

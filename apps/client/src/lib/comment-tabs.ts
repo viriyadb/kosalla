@@ -17,3 +17,14 @@ export function visibleComments<T extends { is_internal: boolean }>(
 export function countInternal(comments: { is_internal: boolean }[]): number {
   return comments.filter((c) => c.is_internal).length;
 }
+
+/**
+ * Subjudul kotak percakapan (revisi T8): hanya balasan publik yang dihitung
+ * "balasan"; catatan internal disebut terpisah, dan hanya untuk staf.
+ */
+export function conversationSubtitle(comments: { is_internal: boolean }[], showInternal: boolean): string | undefined {
+  const notes = countInternal(comments);
+  const replies = comments.length - notes;
+  if (replies === 0 && (!showInternal || notes === 0)) return undefined;
+  return showInternal && notes > 0 ? `${replies} balasan · ${notes} catatan` : `${replies} balasan`;
+}
