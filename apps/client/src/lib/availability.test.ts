@@ -12,6 +12,7 @@ import {
   previewReassign,
   saveReassign,
   todayJakarta,
+  availabilityStats
 } from "./availability";
 
 const mocked = vi.mocked(apiFetch);
@@ -66,5 +67,18 @@ describe("lib/availability", () => {
     expect(UNAVAILABLE_REASONS).toEqual(["Cuti", "Sakit", "Dinas luar", "Lainnya"]);
     // 30 Nov 17.30 UTC = 1 Des 00.30 WIB
     expect(todayJakarta(new Date("2026-11-30T17:30:00Z"))).toBe("2026-12-01");
+  });
+});
+
+describe("availabilityStats", () => {
+  const m = (user_id: number, available: boolean, active_count: number) =>
+    ({ user_id, name: `U${user_id}`, available, active_count, status: available ? "Tersedia" : "Cuti", is_lead: false }) as never;
+
+  it("counts each person once even when they are in two divisions", () => {
+    const teams = [
+      { id: 1, name: "Tim Support", members: [m(1, true, 4), m(2, false, 2)] },
+      { id: 2, name: "Tim Database", members: [m(2, false, 2), m(3, true, 1)] },
+    ];
+    expect(availabilityStats(teams)).toEqual({ members: 3, available: 2, away: 1, active: 7 });
   });
 });

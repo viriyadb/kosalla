@@ -55,6 +55,8 @@ class PortalDistributionController extends Controller
         $pics = User::whereIn('id', $tickets->pluck('assigned_to')->filter())->pluck('name', 'id');
 
         return response()->json(['data' => [
+            // Kartu "Proyek Anda": proyek aktif yang PM-nya user ini.
+            'project_count' => $projects->where('is_active', true)->count(),
             'waiting' => $waiting->map(fn (Ticket $t) => [
                 'id'            => $t->id,
                 'ticket_number' => $t->ticket_number,

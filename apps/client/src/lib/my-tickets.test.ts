@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 
 import { apiFetch } from "@/lib/api";
-import { getMyTickets, lastSenderLabel, waitingLabel } from "./my-tickets";
+import { getMyTickets, lastSenderLabel, waitingLabel, myTicketStats } from "./my-tickets";
 
 const mocked = vi.mocked(apiFetch);
 
@@ -37,5 +37,20 @@ describe("lib/my-tickets", () => {
     expect(lastSenderLabel("customer")).toBe("Customer");
     expect(lastSenderLabel("viriya")).toBe("Viriya");
     expect(lastSenderLabel(null)).toBe("Belum ada balasan");
+  });
+});
+
+describe("myTicketStats", () => {
+  const now = new Date("2026-12-10T10:00:00Z");
+  const t = (priority: string, waiting_since: string | null) => ({
+    id: 1, ticket_number: null, subject: "x", priority, status: "open", organization: null, waiting_since, last_public_from: null,
+  });
+
+  it("counts held, high priority, waiting over a day and mentioned", () => {
+    const lists = {
+      held: [t("high", "2026-12-08T10:00:00Z"), t("high", "2026-12-10T08:00:00Z"), t("normal", "2026-12-09T09:00:00Z"), t("low", null)],
+      mentioned: [t("normal", null)],
+    };
+    expect(myTicketStats(lists, now)).toEqual({ held: 4, high: 2, waitingOverDay: 2, mentioned: 1 });
   });
 });
