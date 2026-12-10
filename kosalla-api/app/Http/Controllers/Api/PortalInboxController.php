@@ -60,6 +60,20 @@ class PortalInboxController extends Controller
         return response()->json(['unread' => $this->unread($request)]);
     }
 
+    /**
+     * Revisi T14: lonceng belum-dibaca milik user untuk satu tiket jadi terbaca
+     * (dipanggil saat detail tiket dibuka). Tiket tanpa lonceng → tetap 200.
+     */
+    public function readTicket(Request $request, int $ticket)
+    {
+        $request->user()->unreadNotifications()
+            ->where('type', BellService::TYPE)
+            ->where('data->ticket_id', $ticket)
+            ->update(['read_at' => now()]);
+
+        return response()->json(['unread' => $this->unread($request)]);
+    }
+
     public function readAll(Request $request)
     {
         $request->user()->unreadNotifications()->where('type', BellService::TYPE)->update(['read_at' => now()]);

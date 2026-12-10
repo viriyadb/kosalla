@@ -45,6 +45,7 @@ import { TicketFacts } from "@/components/portal/TicketFacts";
 import MentionPicker from "@/components/portal/MentionPicker";
 import { MAX_MENTIONS, appendMentions, getMentionCandidates, highlightMentions, mentionLine, mentionsNotInBody, type MentionUser } from "@/lib/mentions";
 import { priorityLabel } from "@/lib/priority";
+import { markTicketRead } from "@/lib/inbox";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -437,6 +438,8 @@ export default function TicketDetailPage() {
       const json = await apiFetch<{ data: Ticket }>(`/portal/tickets/${ticketId}`);
       setTicket(json?.data ?? null);
       if (!json?.data) throw new Error("Ticket tidak ditemukan.");
+      // Lonceng tiket ini terbaca begitu tiketnya dibuka (revisi T14); gagal → abaikan.
+      markTicketRead(json.data.id).catch(() => {});
     } catch (e: any) {
       setError(e?.message ?? "Gagal load ticket");
     } finally {

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, Loader2 } from "lucide-react";
-import { POLL_MS, getInbox, getUnreadCount, markAllRead, markRead, whenLabel, type InboxFilter, type InboxItem } from "@/lib/inbox";
+import { INBOX_CHANGED, POLL_MS, getInbox, getUnreadCount, markAllRead, markRead, whenLabel, type InboxFilter, type InboxItem } from "@/lib/inbox";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,7 +25,12 @@ export default function NotificationBell() {
   useEffect(() => {
     refreshCount();
     const t = setInterval(refreshCount, POLL_MS);
-    return () => clearInterval(t);
+    // Tiket yang dibuka menandai lonceng terbaca (revisi T14): segarkan angka segera.
+    window.addEventListener(INBOX_CHANGED, refreshCount);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener(INBOX_CHANGED, refreshCount);
+    };
   }, [refreshCount]);
 
   const load = useCallback((filter: InboxFilter) => {

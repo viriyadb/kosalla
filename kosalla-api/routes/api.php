@@ -129,6 +129,8 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
             Route::get('inbox', [\App\Http\Controllers\Api\PortalInboxController::class, 'index']);
             Route::get('inbox/count', [\App\Http\Controllers\Api\PortalInboxController::class, 'count']);
             Route::post('inbox/read-all', [\App\Http\Controllers\Api\PortalInboxController::class, 'readAll']);
+            // Revisi T14: buka tiket → lonceng tiket itu terbaca.
+            Route::post('inbox/ticket/{ticket}/read', [\App\Http\Controllers\Api\PortalInboxController::class, 'readTicket'])->whereNumber('ticket');
             Route::post('inbox/{id}/read', [\App\Http\Controllers\Api\PortalInboxController::class, 'read']);
 
             // Paket penugasan: kandidat mention rekan di catatan internal (fitur 14)

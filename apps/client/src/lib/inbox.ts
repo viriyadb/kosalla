@@ -32,6 +32,16 @@ export async function markRead(id: string): Promise<number> {
   return res?.unread ?? 0;
 }
 
+/** Event jendela: hitungan lonceng berubah di luar komponen lonceng (revisi T14). */
+export const INBOX_CHANGED = "kosalla:inbox-changed";
+
+/** Lonceng tiket ini jadi terbaca (saat detail tiket dibuka), lalu lonceng diberi tahu. */
+export async function markTicketRead(ticketId: number): Promise<number> {
+  const res = await apiFetch<{ unread?: number }>(`/portal/inbox/ticket/${ticketId}/read`, { method: "POST" });
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(INBOX_CHANGED));
+  return res?.unread ?? 0;
+}
+
 export async function markAllRead(): Promise<void> {
   await apiFetch("/portal/inbox/read-all", { method: "POST" });
 }

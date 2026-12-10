@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -11,7 +11,7 @@ vi.mock("@/lib/inbox", async (orig) => ({
   markAllRead: vi.fn(),
 }));
 
-import { getInbox, getUnreadCount, markAllRead, markRead, type InboxItem } from "@/lib/inbox";
+import { INBOX_CHANGED, getInbox, getUnreadCount, markAllRead, markRead, type InboxItem } from "@/lib/inbox";
 import NotificationBell from "./NotificationBell";
 
 const items: InboxItem[] = [
@@ -71,5 +71,16 @@ describe("NotificationBell", () => {
     fireEvent.click(screen.getByRole("button", { name: "Notifikasi, tidak ada yang belum dibaca" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Belum dibaca (0)" }));
     expect(await screen.findByText("Tidak ada notifikasi yang belum dibaca.")).toBeTruthy();
+  });
+
+  it("refreshes the count when a ticket marks its bells read (revisi T14)", async () => {
+    render(<NotificationBell />);
+    await waitFor(() => expect(getUnreadCount).toHaveBeenCalledTimes(1));
+
+    vi.mocked(getUnreadCount).mockResolvedValue(0);
+    act(() => {
+      window.dispatchEvent(new Event(INBOX_CHANGED));
+    });
+    await waitFor(() => expect(getUnreadCount).toHaveBeenCalledTimes(2));
   });
 });

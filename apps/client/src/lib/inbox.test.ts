@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 
 import { apiFetch } from "@/lib/api";
-import { getInbox, getUnreadCount, markAllRead, markRead, whenLabel } from "./inbox";
+import { INBOX_CHANGED, getInbox, getUnreadCount, markAllRead, markRead, markTicketRead, whenLabel } from "./inbox";
 
 const mocked = vi.mocked(apiFetch);
 
@@ -42,5 +42,18 @@ describe("lib/inbox", () => {
     expect(whenLabel("2026-12-08T09:00:00+07:00", now)).toBe("1 jam lalu");
     expect(whenLabel("2026-12-07T08:30:00+07:00", now)).toBe("Kemarin 08.30");
     expect(whenLabel("2026-11-21T08:30:00+07:00", now)).toBe("21 Nov");
+  });
+});
+
+describe("markTicketRead (revisi T14)", () => {
+  it("posts to the ticket endpoint and tells the bell to refresh", async () => {
+    mocked.mockResolvedValue({ unread: 2 });
+    const heard = vi.fn();
+    window.addEventListener(INBOX_CHANGED, heard);
+
+    await expect(markTicketRead(10)).resolves.toBe(2);
+    expect(mocked).toHaveBeenCalledWith("/portal/inbox/ticket/10/read", { method: "POST" });
+    expect(heard).toHaveBeenCalledTimes(1);
+    window.removeEventListener(INBOX_CHANGED, heard);
   });
 });
