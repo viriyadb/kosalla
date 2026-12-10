@@ -153,4 +153,13 @@ describe("AvailabilityBoard", () => {
     const { container } = render(<AvailabilityBoard teams={[team]} onChanged={vi.fn()} />);
     expectCardsOnPhone(container.querySelector("table"));
   });
+
+  it("keeps the reassign preview a plain table with headers on phones", async () => {
+    render(<AvailabilityBoard teams={[team]} onChanged={vi.fn()} />);
+    fireEvent.click(within(rowOf("Dimas Akbar")).getByRole("button", { name: "Alihkan tiket aktif" }));
+
+    const preview = (await screen.findByText("Perkiraan hasil")).parentElement!.querySelector("table")!;
+    expect(preview.querySelector("thead")!.className).not.toContain("hidden");
+    expect(preview.querySelector("tbody")!.className).not.toContain("block");
+  });
 });

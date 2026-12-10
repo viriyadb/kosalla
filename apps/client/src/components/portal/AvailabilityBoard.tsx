@@ -352,14 +352,14 @@ function MoveDialog({ target, onClose, onSaved }: { target: Target; onClose: () 
           <div>
             <p className="font-semibold text-slate-700">Perkiraan hasil</p>
             <table className="mt-1 w-full text-sm">
-              <thead className={RT.head}>
+              <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <th className="py-1">Tiket</th>
                   <th className="py-1">Prioritas</th>
                   <th className="py-1">Ke</th>
                 </tr>
               </thead>
-              <tbody className={RT.body}>
+              <tbody>
                 {plan.length === 0 ? (
                   <tr>
                     <td colSpan={3} className="py-2 text-slate-500">
