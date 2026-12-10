@@ -10,17 +10,17 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * Captcha klik (fitur 8 fase 2): token Cloudflare Turnstile dari field `captcha_token`
+ * Captcha klik (fitur 8 fase 2): token Google reCAPTCHA v2 dari field `captcha_token`
  * diverifikasi ke siteverify sebelum controller jalan.
  * Secret kosong = pemeriksaan dilewati (supaya deploy yang lupa mengisi env tidak mengunci semua user).
  */
-class VerifyTurnstile
+class VerifyCaptcha
 {
     public const FAILED_MESSAGE = 'Verifikasi captcha gagal. Muat ulang halaman lalu coba lagi.';
 
     public function handle(Request $request, Closure $next): Response
     {
-        $secret = (string) config('services.turnstile.secret');
+        $secret = (string) config('services.captcha.secret');
         if ($secret === '') {
             Log::warning('captcha.not_configured', ['route' => $request->path()]);
 
@@ -34,8 +34,8 @@ class VerifyTurnstile
 
         try {
             $res = Http::asForm()
-                ->timeout((int) config('services.turnstile.timeout', 5))
-                ->post((string) config('services.turnstile.verify_url'), [
+                ->timeout((int) config('services.captcha.timeout', 5))
+                ->post((string) config('services.captcha.verify_url'), [
                     'secret' => $secret,
                     'response' => $token,
                     'remoteip' => $request->ip(),

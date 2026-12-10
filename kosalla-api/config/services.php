@@ -29,9 +29,9 @@ return [
     ],
 
     // Captcha klik (fitur 8 fase 2). Secret kosong = pemeriksaan dilewati.
-    'turnstile' => [
-        'secret' => env('TURNSTILE_SECRET_KEY', ''),
-        'verify_url' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+    'captcha' => [
+        'secret' => env('RECAPTCHA_SECRET_KEY', ''),
+        'verify_url' => 'https://www.google.com/recaptcha/api/siteverify',
         'timeout' => 5,
     ],
 

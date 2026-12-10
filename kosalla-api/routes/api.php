@@ -56,11 +56,11 @@ Route::options('{any}', function (Request $request) {
  * =========================
  */
 Route::prefix('auth')->group(function () {
-    // Captcha klik (fitur 8 fase 2): token Turnstile dicek sebelum password / email reset
-    Route::post('/login', [AuthController::class, 'login'])->middleware('turnstile');
+    // Captcha klik (fitur 8 fase 2): token reCAPTCHA dicek sebelum password / email reset
+    Route::post('/login', [AuthController::class, 'login'])->middleware('captcha');
 
     // Lupa password (fitur 14 fase 2)
-    Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])->middleware(['throttle:password-reset', 'turnstile']);
+    Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])->middleware(['throttle:password-reset', 'captcha']);
     Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset');
 });
 

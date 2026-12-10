@@ -13,7 +13,7 @@ use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 // Import middleware buatan sendiri
 use App\Http\Middleware\MasterRole;
 use App\Http\Middleware\EnsureActiveContract;
-use App\Http\Middleware\VerifyTurnstile;
+use App\Http\Middleware\VerifyCaptcha;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -40,8 +40,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'master_role' => MasterRole::class,
             'active_contract' => EnsureActiveContract::class,
 
-            // Captcha klik (Cloudflare Turnstile) di login dan lupa password
-            'turnstile' => VerifyTurnstile::class,
+            // Captcha klik (Google reCAPTCHA v2) di login dan lupa password
+            'captcha' => VerifyCaptcha::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

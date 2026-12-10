@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import React, { useState } from "react";
 
 import { login } from "@/lib/auth";
-import TurnstileWidget, { turnstileSiteKey } from "@/components/TurnstileWidget";
+import CaptchaWidget, { captchaSiteKey } from "@/components/CaptchaWidget";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 
 const schema = z.object({
@@ -22,10 +22,10 @@ export default function LoginForm() {
   const next = search.get("next");
 
   const [error, setError] = useState("");
-  // Captcha klik (fitur 8 fase 2): token Turnstile dicek server, hanya bisa dipakai sekali.
+  // Captcha klik (fitur 8 fase 2): token reCAPTCHA dicek server, hanya bisa dipakai sekali.
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
-  const needCaptcha = turnstileSiteKey() !== "";
+  const needCaptcha = captchaSiteKey() !== "";
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -225,7 +225,7 @@ export default function LoginForm() {
                 )}
               </div>
 
-              <TurnstileWidget onToken={setCaptchaToken} resetKey={captchaReset} />
+              <CaptchaWidget onToken={setCaptchaToken} resetKey={captchaReset} />
 
               <button
                 className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold rounded-lg px-4 py-3 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl active:scale-95"

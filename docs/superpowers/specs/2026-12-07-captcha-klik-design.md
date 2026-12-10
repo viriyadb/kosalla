@@ -98,3 +98,16 @@ Captcha di halaman masuk dan Lupa password sekarang berupa kode yang diketik. Ko
   - widget di-reset setelah gagal;
   - tanpa site key, form bisa dikirim tanpa token.
   `TurnstileWidget` di-mock di test form; komponennya sendiri dites dengan `window.turnstile` palsu.
+
+## Revisi 2026-12-10: Google reCAPTCHA v2, bukan Cloudflare
+
+Dari uji gabungan, user minta captcha "sama seperti ITAM, tinggal klik, tapi bukan dari Cloudflare". ITAM memakai
+Google reCAPTCHA v2 (kotak centang "Saya bukan robot"). Alur tidak berubah: kotak di login dan lupa password,
+token di field `captcha_token`, server memverifikasi ke `https://www.google.com/recaptcha/api/siteverify`,
+kunci kosong = pemeriksaan dilewati.
+
+- Web: `components/CaptchaWidget.tsx` (dulu `TurnstileWidget`), env `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`, skrip `api.js?render=explicit&hl=id`.
+- API: middleware `VerifyCaptcha` (alias `captcha`, dulu `turnstile`), env `RECAPTCHA_SECRET_KEY`, config `services.captcha`.
+- Deploy: repository variable `RECAPTCHA_SITE_KEY`, `.env` API `RECAPTCHA_SECRET_KEY`. Kunci dibuat di
+  https://www.google.com/recaptcha/admin (tipe v2 "Saya bukan robot"), daftarkan domain produksi.
+- Uji lokal: kunci uji Google `6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI` (site) / `6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe` (secret), selalu lolos.
