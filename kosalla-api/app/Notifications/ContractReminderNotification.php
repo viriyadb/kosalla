@@ -30,6 +30,8 @@ class ContractReminderNotification extends Notification implements ShouldQueue
                 'subjectLine' => $subject,
                 'rows'        => $this->rows,
                 'counts'      => $this->counts,
+                'preheader'   => "Sudah habis {$this->counts['expired']} · 30 hari lagi atau kurang {$this->counts['soon']} · masa pengingat {$this->counts['reminder']}.",
+                'reason'      => 'Anda menerima email ini karena terdaftar sebagai Admin atau CEO Kosalla. Dikirim tiap Senin pagi, tidak dikirim kalau tidak ada kontrak yang perlu ditindaklanjuti.',
                 // CEO tidak bisa membuka halaman Admin, jadi tanpa tautan.
                 'url'         => (int) $notifiable->master_role_id === 1
                     ? rtrim(config('app.frontend_url', ''), '/') . '/admin/contracts'
