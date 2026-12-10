@@ -62,7 +62,8 @@ class DeactivateAccountTest extends ApiTestCase
         $fresh = $cust->fresh();
         $this->assertNotNull($fresh->deactivated_at);
         $this->assertSame($this->admin->id, (int) $fresh->deactivated_by);
-        $this->assertSame(0, $fresh->tokens()->count());
+        // Revisi T15: token tidak dihapus saat nonaktif (ditolak Sanctum), supaya
+        // sesi yang masih terbuka bisa diberi tahu "akun dinonaktifkan".
 
         $this->app['auth']->forgetGuards();
         $this->login($cust)->assertStatus(403)->assertJsonPath('message', 'Akun Anda dinonaktifkan. Hubungi admin Viriya.');
@@ -85,7 +86,31 @@ class DeactivateAccountTest extends ApiTestCase
         $this->deactivate($cust)->assertOk();
         $this->app['auth']->forgetGuards();
 
-        $this->withHeader('Authorization', "Bearer {$token}")->getJson('/api/auth/me')->assertStatus(401);
+        $this->withHeader('Authorization', "Bearer {$token}")->getJson('/api/auth/me')
+            ->assertStatus(401)
+            ->assertJsonPath('code', 'account_inactive')
+            ->assertJsonPath('message', 'Akun Anda dinonaktifkan. Hubungi admin Viriya.');
+    }
+
+    public function test_reactivation_does_not_revive_old_sessions(): void
+    {
+        $cust = $this->customerWithPassword();
+        $token = $cust->createToken('api')->plainTextToken;
+        $this->deactivate($cust)->assertOk();
+        $this->postJson("/api/admin/users/{$cust->id}/activate")->assertOk();
+        $this->app['auth']->forgetGuards();
+
+        $this->assertSame(0, $cust->fresh()->tokens()->count());
+        $this->withHeader('Authorization', "Bearer {$token}")->getJson('/api/auth/me')
+            ->assertStatus(401)
+            ->assertJsonMissingPath('code');
+    }
+
+    public function test_unknown_token_gets_the_plain_session_message(): void
+    {
+        $this->withHeader('Authorization', 'Bearer 999|tidakada')->getJson('/api/auth/me')
+            ->assertStatus(401)
+            ->assertJsonMissingPath('code');
     }
 
     public function test_inactive_user_with_a_live_session_is_rejected(): void

@@ -134,8 +134,9 @@ class AdminUserController extends Controller
                 'deactivated_by'      => $request->user()->id,
                 'deactivation_reason' => trim($data['reason']),
             ])->save();
-            // Keluar dari semua perangkat.
-            $user->tokens()->delete();
+            // Token TIDAK dihapus (revisi T15): Sanctum sudah menolak token akun
+            // nonaktif, dan token yang masih ada membuat sesi terbuka bisa diberi
+            // tahu "akun dinonaktifkan". Token dihapus saat akun diaktifkan lagi.
         });
 
         return response()->json(['data' => $user->fresh()->load(['organization', 'location', 'masterRole'])]);
@@ -172,7 +173,11 @@ class AdminUserController extends Controller
     /** POST /api/admin/users/{user}/activate (fitur 17) */
     public function activate(User $user)
     {
-        $user->forceFill(['deactivated_at' => null, 'deactivated_by' => null, 'deactivation_reason' => null])->save();
+        DB::transaction(function () use ($user) {
+            $user->forceFill(['deactivated_at' => null, 'deactivated_by' => null, 'deactivation_reason' => null])->save();
+            // Sesi lama tidak hidup lagi setelah diaktifkan (revisi T15).
+            $user->tokens()->delete();
+        });
 
         return response()->json(['data' => $user->fresh()->load(['organization', 'location', 'masterRole'])]);
     }

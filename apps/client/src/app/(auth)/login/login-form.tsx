@@ -11,6 +11,7 @@ import { login } from "@/lib/auth";
 import CaptchaWidget, { captchaSiteKey } from "@/components/CaptchaWidget";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 import { copyrightLine } from "@/lib/copyright";
+import { loginNotice } from "@/lib/session-redirect";
 
 const schema = z.object({
   email: z.email("Email tidak valid"),
@@ -22,7 +23,8 @@ export default function LoginForm() {
   const search = useSearchParams();
   const next = search.get("next");
 
-  const [error, setError] = useState("");
+  // Dikeluarkan karena akun dinonaktifkan → pesan langsung tampil (revisi T15).
+  const [error, setError] = useState(() => loginNotice(search.get("reason")) ?? "");
   // Captcha klik (fitur 8 fase 2): token reCAPTCHA dicek server, hanya bisa dipakai sekali.
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);

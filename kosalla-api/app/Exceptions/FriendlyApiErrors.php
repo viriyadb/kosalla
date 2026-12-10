@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -31,6 +32,8 @@ final class FriendlyApiErrors
     public const SERVER = 'Terjadi gangguan di server. Coba lagi beberapa saat; bila masih terjadi, hubungi admin Viriya.';
     public const NOT_FOUND = 'Data tidak ditemukan atau sudah dihapus.';
     public const UNAUTHENTICATED = 'Sesi Anda sudah berakhir. Silakan masuk lagi.';
+    /** Kode 401 untuk token milik akun nonaktif (revisi T15). */
+    public const INACTIVE_CODE = 'account_inactive';
     public const FORBIDDEN = 'Anda tidak punya akses untuk tindakan ini.';
     public const THROTTLED = 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
     public const TOO_LARGE = 'Ukuran kiriman melebihi batas server. Perkecil file lalu coba lagi.';
@@ -95,6 +98,18 @@ final class FriendlyApiErrors
         });
     }
 
+    /** Token bearer permintaan ini ada, dan pemiliknya akun yang dinonaktifkan. */
+    private static function bearerOfInactiveUser(): bool
+    {
+        $plain = request()->bearerToken();
+        if (!$plain) {
+            return false;
+        }
+        $owner = \Laravel\Sanctum\PersonalAccessToken::findToken($plain)?->tokenable;
+
+        return $owner !== null && method_exists($owner, 'isActive') && !$owner->isActive();
+    }
+
     public static function respond(Throwable $e): ?JsonResponse
     {
         if ($e instanceof ValidationException || $e instanceof HttpResponseException) {
@@ -102,6 +117,12 @@ final class FriendlyApiErrors
         }
 
         if ($e instanceof AuthenticationException) {
+            // Revisi T15: token milik akun yang dinonaktifkan → pesan khusus, supaya
+            // FE bisa menampilkan "akun dinonaktifkan", bukan "sesi berakhir".
+            if (self::bearerOfInactiveUser()) {
+                return response()->json(['message' => EnsureUserIsActive::MESSAGE, 'code' => self::INACTIVE_CODE], 401);
+            }
+
             return response()->json(['message' => self::UNAUTHENTICATED], 401);
         }
 
