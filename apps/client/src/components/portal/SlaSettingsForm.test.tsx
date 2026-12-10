@@ -48,6 +48,26 @@ describe("SlaSettingsForm", () => {
 
     await waitFor(() => expect(screen.getByText("Target minimal 1.")).toBeTruthy());
   });
+  it("clears the error once a value is corrected (revisi T12)", async () => {
+    save.mockRejectedValue(new Error("Target minimal 1."));
+    render(<SlaSettingsForm value={base} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    await waitFor(() => expect(screen.getByText("Target minimal 1.")).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText("Target SLA Viriya"), { target: { value: "2" } });
+    expect(screen.queryByText("Target minimal 1.")).toBeNull();
+  });
+
+  it("shows the mode choice as locked for the CEO (revisi T12)", () => {
+    render(<SlaSettingsForm value={{ ...base, can_edit: false }} onSaved={() => {}} />);
+
+    const radio = screen.getByLabelText("Jam kerja") as HTMLInputElement;
+    expect(radio.disabled).toBe(true);
+    expect((screen.getByLabelText("24 jam") as HTMLInputElement).disabled).toBe(true);
+    expect(radio.closest("fieldset")?.className.split(/\s+/)).toEqual(expect.arrayContaining(["opacity-60", "cursor-not-allowed"]));
+  });
+
   it("sets work days, hours and holidays", async () => {
     save.mockResolvedValue(base);
     render(<SlaSettingsForm value={base} onSaved={() => {}} />);

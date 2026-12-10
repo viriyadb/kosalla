@@ -48,6 +48,8 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
 
   const set = <K extends keyof SlaSettingsInput>(k: K, v: SlaSettingsInput[K]) => {
     setOk(false);
+    // Pesan error lama hilang begitu isian diubah (revisi T12).
+    setError("");
     setForm((f) => ({ ...f, [k]: v }));
   };
 
@@ -101,14 +103,14 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
     <div className="space-y-4">
       {row("viriya", "SLA Viriya", "Jam berjalan sejak pesan customer sampai Viriya membalas.")}
       {row("customer", "SLA customer", "Jam berjalan sejak balasan Viriya sampai customer membalas.")}
-      <fieldset className="space-y-1 text-sm" disabled={ro}>
+      <fieldset className={ro ? "space-y-1 text-sm opacity-60 cursor-not-allowed" : "space-y-1 text-sm"} disabled={ro}>
         <legend className="font-semibold text-slate-800">Cara menghitung</legend>
         <label className="flex items-center gap-2">
-          <input type="radio" name="sla-mode" checked={form.business_hours} onChange={() => set("business_hours", true)} />
+          <input type="radio" name="sla-mode" disabled={ro} checked={form.business_hours} onChange={() => set("business_hours", true)} />
           Jam kerja
         </label>
         <label className="flex items-center gap-2">
-          <input type="radio" name="sla-mode" checked={!form.business_hours} onChange={() => set("business_hours", false)} />
+          <input type="radio" name="sla-mode" disabled={ro} checked={!form.business_hours} onChange={() => set("business_hours", false)} />
           24 jam
         </label>
       </fieldset>
