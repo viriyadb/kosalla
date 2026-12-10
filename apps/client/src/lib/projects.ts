@@ -35,7 +35,7 @@ export type DistributionTicket = {
 
 export type DistributionDone = { ticket_id: number; ticket_number: string | null; team: string | null; pic: string | null };
 
-export type Distribution = { waiting: DistributionTicket[]; done_today: DistributionDone[] };
+export type Distribution = { waiting: DistributionTicket[]; done_today: DistributionDone[]; project_count?: number };
 
 function list<T>(json: unknown): T[] {
   if (Array.isArray(json)) return json as T[];
@@ -99,4 +99,19 @@ export async function distributeTicket(ticketId: number, teamGroupId: number) {
     `/portal/tickets/${ticketId}/distribute`,
     { method: "POST", body: JSON.stringify({ team_group_id: teamGroupId }) }
   );
+}
+
+/** Angka kartu Projects (Admin). */
+export function projectStats(rows: AdminProject[]) {
+  return {
+    total: rows.length,
+    withPm: rows.filter((p) => p.pm).length,
+    withoutPm: rows.filter((p) => !p.pm).length,
+    active: rows.filter((p) => p.is_active).length,
+  };
+}
+
+/** Angka kartu Distribusi Tiket. */
+export function distributionStats(d: Distribution) {
+  return { waiting: d.waiting.length, doneToday: d.done_today.length, projects: d.project_count ?? 0 };
 }

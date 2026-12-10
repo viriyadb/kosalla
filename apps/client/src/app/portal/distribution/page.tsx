@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { FolderKanban, Inbox, Loader2, Send } from "lucide-react";
+import { StatCard } from "@/components/admin/ui";
 import DistributionBoard from "@/components/portal/DistributionBoard";
-import { getDistribution, type Distribution } from "@/lib/projects";
+import { distributionStats, getDistribution, type Distribution } from "@/lib/projects";
 
 /** Distribusi Tiket (fitur 12 fase 2): antrean tiket proyek untuk PM. */
 export default function DistributionPage() {
@@ -21,13 +22,17 @@ export default function DistributionPage() {
 
   useEffect(load, [load]);
 
+  // Judul halaman sudah di topbar (seperti Ticket History); di sini langsung kartu angka.
+  const s = data ? distributionStats(data) : null;
+
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">Distribusi Tiket</h1>
-        <p className="text-sm text-slate-500">Tiket dari proyek yang PM-nya Anda. Pilih divisi, lalu sistem memilih PIC di divisi itu.</p>
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard icon={<Inbox className="size-5" />} tone="amber" value={s ? s.waiting : "…"} label="Menunggu distribusi" />
+        <StatCard icon={<Send className="size-5" />} tone="teal" value={s ? s.doneToday : "…"} label="Didistribusikan hari ini" />
+        <StatCard icon={<FolderKanban className="size-5" />} tone="sky" value={s ? s.projects : "…"} label="Proyek Anda" />
       </div>
-      {error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
       {data === null && !error ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : data && <DistributionBoard data={data} onChanged={load} />}
     </div>
   );

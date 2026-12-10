@@ -38,3 +38,14 @@ export function lastSenderLabel(from: MyTicket["last_public_from"]): string {
   if (from === "viriya") return "Viriya";
   return "Belum ada balasan";
 }
+
+/** Angka kartu Tiket Saya: dipegang, prioritas tinggi, menunggu lebih dari sehari, disebut. */
+export function myTicketStats(lists: MyTicketLists, now: Date = new Date()) {
+  const dayAgo = now.getTime() - 24 * 60 * 60 * 1000;
+  return {
+    held: lists.held.length,
+    high: lists.held.filter((t) => t.priority === "high").length,
+    waitingOverDay: lists.held.filter((t) => t.waiting_since !== null && new Date(t.waiting_since).getTime() <= dayAgo).length,
+    mentioned: lists.mentioned.length,
+  };
+}

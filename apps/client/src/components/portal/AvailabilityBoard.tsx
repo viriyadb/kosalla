@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, UsersRound } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   UNAVAILABLE_REASONS,
@@ -23,6 +23,11 @@ const inputCls =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30";
 const btnCls = "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 const primaryCls = "rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50";
+
+/** "Andi Engineer" → "AE". */
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+}
 
 function lastLabel(iso: string | null) {
   if (!iso) return "Belum pernah";
@@ -70,29 +75,40 @@ export default function AvailabilityBoard({ teams, onChanged }: { teams: Availab
       {teams.map((team) => {
         const max = Math.max(4, ...team.members.map((m) => m.active_count));
         return (
-          <section key={team.id} className="rounded-xl border border-slate-200 bg-white">
-            <header className="border-b border-slate-200 px-4 py-3">
-              <h2 className="text-sm font-semibold text-slate-900">{team.name}</h2>
+          <section key={team.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-600">
+                <UsersRound className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-xs font-bold uppercase tracking-widest text-slate-600">{team.name}</h2>
+                <p className="mt-0.5 text-xs text-slate-400">Tandai anggota yang tidak tersedia, lalu alihkan tiket aktifnya.</p>
+              </div>
             </header>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-                    <th className="px-4 py-3 font-semibold">Anggota</th>
-                    <th className="px-4 py-3 font-semibold">Ketersediaan</th>
-                    <th className="px-4 py-3 font-semibold">Tiket aktif</th>
-                    <th className="px-4 py-3 font-semibold">Terakhir dapat tiket</th>
-                    <th className="px-4 py-3 font-semibold">Aksi</th>
+                  <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
+                    <th className="px-5 py-3 font-semibold">Anggota</th>
+                    <th className="px-5 py-3 font-semibold">Ketersediaan</th>
+                    <th className="px-5 py-3 font-semibold">Tiket aktif</th>
+                    <th className="px-5 py-3 font-semibold">Terakhir dapat tiket</th>
+                    <th className="px-5 py-3 font-semibold">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   {team.members.map((m) => (
-                    <tr key={m.user_id} className="border-b border-slate-100 last:border-0 align-top">
-                      <td className="px-4 py-3">
-                        <span className="block font-medium text-slate-900">{m.name}</span>
-                        <span className="text-xs text-slate-500">{m.is_lead ? "Team Lead" : "Engineer"}</span>
+                    <tr key={m.user_id} className="border-t border-slate-100 hover:bg-slate-50/60 align-top">
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">{initials(m.name)}</span>
+                          <span className="min-w-0">
+                            <span className="block font-semibold text-slate-900">{m.name}</span>
+                            <span className="text-xs text-slate-500">{m.is_lead ? "Team Lead" : "Engineer"}</span>
+                          </span>
+                        </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3">
                         <span
                           className={cn(
                             "inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold",
@@ -103,16 +119,16 @@ export default function AvailabilityBoard({ teams, onChanged }: { teams: Availab
                         </span>
                         {!m.available && m.unavailable_note && <span className="mt-1 block text-xs text-slate-500">{m.unavailable_note}</span>}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3">
                         <div className="flex items-center gap-2">
-                          <span className="tabular-nums">{m.active_count}</span>
+                          <span className="font-semibold tabular-nums">{m.active_count}</span>
                           <span className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
                             <span className="block h-full bg-teal-500" style={{ width: `${(m.active_count / max) * 100}%` }} />
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-slate-700">{lastLabel(m.last_assigned_at)}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3 text-slate-700">{lastLabel(m.last_assigned_at)}</td>
+                      <td className="px-5 py-3">
                         <div className="flex flex-wrap gap-2">
                           {m.available ? (
                             // Lebar tetap: tombol "Alihkan tiket aktif" sejajar antarbaris.
@@ -136,7 +152,7 @@ export default function AvailabilityBoard({ teams, onChanged }: { teams: Availab
                 </tbody>
               </table>
             </div>
-            <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+            <p className="border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-xs text-slate-500">
               Status kembali sendiri. Setelah tanggal &quot;tidak tersedia sampai&quot; lewat, anggota otomatis dihitung lagi oleh PIC otomatis.
             </p>
           </section>

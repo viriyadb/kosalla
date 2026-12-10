@@ -63,6 +63,7 @@ class PmDistributionTest extends ApiTestCase
         $this->assertSame('Migrasi Data Gudang', $row['project']);
         $this->assertSame(['Divisi Aplikasi', 'Divisi Database'], array_column($row['team_groups'], 'name'));
         $this->assertSame([], $res->json('data.done_today'));
+        $this->assertSame(1, $res->json('data.project_count'));
     }
 
     public function test_pm_distributes_then_pic_is_picked_and_emailed(): void

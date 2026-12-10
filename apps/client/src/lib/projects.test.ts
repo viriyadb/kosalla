@@ -11,6 +11,8 @@ import {
   getPortalProjects,
   getProjectFormOptions,
   updateProject,
+  projectStats,
+  distributionStats
 } from "./projects";
 
 const mocked = vi.mocked(apiFetch);
@@ -70,5 +72,20 @@ describe("lib/projects", () => {
     mocked.mockResolvedValueOnce({ message: "ok", data: { pic: { id: 2, name: "Sari" } } });
     await distributeTicket(11, 3);
     expect(mocked).toHaveBeenLastCalledWith("/portal/tickets/11/distribute", { method: "POST", body: JSON.stringify({ team_group_id: 3 }) });
+  });
+});
+
+describe("card numbers", () => {
+  it("summarises projects", () => {
+    const p = (id: number, pm: boolean, active: boolean) =>
+      ({ id, name: `P${id}`, is_active: active, organization: null, pm: pm ? { id: 9, name: "Rina" } : null, team_groups: [] });
+    expect(projectStats([p(1, true, true), p(2, false, true), p(3, false, false)])).toEqual({ total: 3, withPm: 1, withoutPm: 2, active: 2 });
+  });
+
+  it("summarises the distribution queue", () => {
+    const w = { id: 1, ticket_number: null, subject: "x", priority: "high", created_at: null, organization: null, project: "A", team_groups: [] };
+    expect(distributionStats({ waiting: [w, { ...w, id: 2, priority: "normal" }], done_today: [{ ticket_id: 3, ticket_number: null, team: null, pic: null }], project_count: 2 }))
+      .toEqual({ waiting: 2, doneToday: 1, projects: 2 });
+    expect(distributionStats({ waiting: [], done_today: [] }).projects).toBe(0);
   });
 });

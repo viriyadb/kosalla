@@ -91,3 +91,16 @@ export async function saveReassign(teamId: number, userId: number, input: Reassi
 export function todayJakarta(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(now);
 }
+
+/** Angka kartu Ketersediaan PIC. Anggota yang ada di dua divisi dihitung sekali. */
+export function availabilityStats(teams: AvailabilityTeam[]) {
+  const people = new Map<number, AvailabilityMember>();
+  teams.forEach((t) => t.members.forEach((m) => people.set(m.user_id, m)));
+  const all = [...people.values()];
+  return {
+    members: all.length,
+    available: all.filter((m) => m.available).length,
+    away: all.filter((m) => !m.available).length,
+    active: all.reduce((sum, m) => sum + m.active_count, 0),
+  };
+}

@@ -2,8 +2,16 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { Inbox, Send } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { distributeTicket, type Distribution } from "@/lib/projects";
 import { waitingLabel } from "@/lib/my-tickets";
+
+const PRIORITY_CLS: Record<string, string> = {
+  high: "bg-rose-50 text-rose-700",
+  normal: "bg-sky-50 text-sky-700",
+  low: "bg-slate-100 text-slate-600",
+};
 
 const selectCls =
   "rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30";
@@ -48,21 +56,27 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
         </p>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-900">Menunggu distribusi</h2>
-          <span className="text-xs font-semibold text-slate-500">{data.waiting.length}</span>
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+            <Inbox className="size-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xs font-bold uppercase tracking-widest text-slate-600">Menunggu distribusi</h2>
+            <p className="mt-0.5 text-xs text-slate-400">Pilih divisi, lalu sistem memilih PIC di divisi itu.</p>
+          </div>
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">{data.waiting.length}</span>
         </header>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-                <th className="px-4 py-3 font-semibold">Tiket</th>
-                <th className="px-4 py-3 font-semibold">Proyek</th>
-                <th className="px-4 py-3 font-semibold">Prioritas</th>
-                <th className="px-4 py-3 font-semibold">Menunggu</th>
-                <th className="px-4 py-3 font-semibold">Divisi</th>
-                <th className="px-4 py-3" />
+              <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
+                <th className="px-5 py-3 font-semibold">Tiket</th>
+                <th className="px-5 py-3 font-semibold">Proyek</th>
+                <th className="px-5 py-3 font-semibold">Prioritas</th>
+                <th className="px-5 py-3 font-semibold">Menunggu</th>
+                <th className="px-5 py-3 font-semibold">Divisi</th>
+                <th className="px-5 py-3" />
               </tr>
             </thead>
             <tbody>
@@ -76,18 +90,18 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
                 data.waiting.map((t) => {
                   const label = t.ticket_number ?? `#${t.id}`;
                   return (
-                    <tr key={t.id} className="border-b border-slate-100 last:border-0">
-                      <td className="px-4 py-3">
-                        <span className="block font-mono text-xs text-slate-500">{label}</span>
-                        <Link href={`/portal/tickets/${t.id}`} className="font-medium text-slate-900 hover:text-teal-700 hover:underline">
+                    <tr key={t.id} className="border-t border-slate-100 hover:bg-slate-50/60">
+                      <td className="px-5 py-3">
+                        <span className="block font-mono text-xs text-teal-700">{label}</span>
+                        <Link href={`/portal/tickets/${t.id}`} className="font-semibold text-slate-900 hover:text-teal-700 hover:underline">
                           {t.subject}
                         </Link>
                         {t.organization && <span className="block text-xs text-slate-500">{t.organization}</span>}
                       </td>
-                      <td className="px-4 py-3 text-slate-700">{t.project}</td>
-                      <td className="px-4 py-3">{t.priority}</td>
-                      <td className="px-4 py-3 tabular-nums">{waitingLabel(t.created_at, now)}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3 text-slate-700">{t.project}</td>
+                      <td className="px-5 py-3"><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", PRIORITY_CLS[t.priority] ?? PRIORITY_CLS.low)}>{t.priority}</span></td>
+                      <td className="px-5 py-3 tabular-nums">{waitingLabel(t.created_at, now)}</td>
+                      <td className="px-5 py-3">
                         <select
                           aria-label={`Divisi untuk ${label}`}
                           className={selectCls}
@@ -102,7 +116,7 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
                           ))}
                         </select>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3">
                         <button
                           type="button"
                           className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
@@ -121,16 +135,19 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
         </div>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <header className="border-b border-slate-200 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-900">Sudah didistribusikan hari ini</h2>
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-600">
+            <Send className="size-4" />
+          </div>
+          <h2 className="text-xs font-bold uppercase tracking-widest text-slate-600">Sudah didistribusikan hari ini</h2>
         </header>
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-              <th className="px-4 py-3 font-semibold">Tiket</th>
-              <th className="px-4 py-3 font-semibold">Divisi</th>
-              <th className="px-4 py-3 font-semibold">PIC otomatis</th>
+            <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
+              <th className="px-5 py-3 font-semibold">Tiket</th>
+              <th className="px-5 py-3 font-semibold">Divisi</th>
+              <th className="px-5 py-3 font-semibold">PIC otomatis</th>
             </tr>
           </thead>
           <tbody>
@@ -142,10 +159,10 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
               </tr>
             ) : (
               data.done_today.map((d) => (
-                <tr key={d.ticket_id} className="border-b border-slate-100 last:border-0">
-                  <td className="px-4 py-3 font-mono text-xs">{d.ticket_number ?? `#${d.ticket_id}`}</td>
-                  <td className="px-4 py-3">{d.team ?? "–"}</td>
-                  <td className="px-4 py-3">{d.pic ?? "Menunggu anggota tersedia"}</td>
+                <tr key={d.ticket_id} className="border-t border-slate-100 hover:bg-slate-50/60">
+                  <td className="px-5 py-3 font-mono text-xs text-teal-700">{d.ticket_number ?? `#${d.ticket_id}`}</td>
+                  <td className="px-5 py-3">{d.team ?? "–"}</td>
+                  <td className="px-5 py-3">{d.pic ?? "Menunggu anggota tersedia"}</td>
                 </tr>
               ))
             )}

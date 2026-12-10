@@ -1,17 +1,20 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { CircleCheck, FolderKanban, List, Loader2, Plus, UserRound, UsersRound } from "lucide-react";
+import { RowIcon, SectionCard, StatCard, adminGhostBtn, adminPrimaryBtn } from "@/components/admin/ui";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   createProject,
   getAdminProjects,
   getProjectFormOptions,
+  projectStats,
   updateProject,
   type AdminProject,
   type ProjectInput,
   type Ref,
 } from "@/lib/projects";
+import { cn } from "@/lib/utils";
 
 const inputCls =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30";
@@ -30,53 +33,75 @@ export default function AdminProjectsManager() {
 
   useEffect(load, [load]);
 
+  const s = rows ? projectStats(rows) : null;
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-500">Proyek dengan PM: tiketnya masuk ke Distribusi Tiket PM. Tanpa PM: divisi dari produk.</p>
-        <button type="button" className="rounded-lg bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700" onClick={() => setEditing("new")}>
-          Tambah proyek
-        </button>
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon={<FolderKanban className="size-5" />} tone="teal" value={s ? s.total : "…"} label="Total proyek" />
+        <StatCard icon={<UserRound className="size-5" />} tone="sky" value={s ? s.withPm : "…"} label="Dengan PM" />
+        <StatCard icon={<UsersRound className="size-5" />} tone="slate" value={s ? s.withoutPm : "…"} label="Tanpa PM" />
+        <StatCard icon={<CircleCheck className="size-5" />} tone="emerald" value={s ? s.active : "…"} label="Aktif" />
       </div>
-      {error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      <SectionCard
+        icon={<List className="size-4" />}
+        title="Daftar proyek"
+        subtitle={rows ? `${rows.length} entri` : undefined}
+        action={
+          <button type="button" className={adminPrimaryBtn} onClick={() => setEditing("new")}>
+            <Plus className="size-4" />
+            Tambah proyek
+          </button>
+        }
+      >
       {rows === null ? (
-        !error && <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+        !error && <Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="-mx-5 -my-5 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-                <th className="px-4 py-3 font-semibold">Proyek</th>
-                <th className="px-4 py-3 font-semibold">Organisasi</th>
-                <th className="px-4 py-3 font-semibold">PM</th>
-                <th className="px-4 py-3 font-semibold">Divisi</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3" />
+              <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
+                <th className="px-5 py-3 font-semibold">Proyek</th>
+                <th className="px-5 py-3 font-semibold">Organisasi</th>
+                <th className="px-5 py-3 font-semibold">PM</th>
+                <th className="px-5 py-3 font-semibold">Divisi</th>
+                <th className="px-5 py-3 font-semibold">Status</th>
+                <th className="px-5 py-3" />
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
+                  <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
                     Belum ada proyek.
                   </td>
                 </tr>
               ) : (
                 rows.map((p) => (
-                  <tr key={p.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-4 py-3 font-medium text-slate-900">{p.name}</td>
-                    <td className="px-4 py-3">{p.organization?.name ?? "–"}</td>
-                    <td className="px-4 py-3">{p.pm?.name ?? "Tanpa PM"}</td>
-                    <td className="px-4 py-3">
+                  <tr key={p.id} className="border-t border-slate-100 hover:bg-slate-50/60">
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-3">
+                        <RowIcon icon={<FolderKanban className="size-4" />} />
+                        <span className="font-semibold text-slate-900">{p.name}</span>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3 text-slate-600">{p.organization?.name ?? "–"}</td>
+                    <td className="px-5 py-3">{p.pm ? <span className="font-semibold text-teal-700">{p.pm.name}</span> : <span className="text-slate-400">Tanpa PM</span>}</td>
+                    <td className="px-5 py-3">
                       {p.team_groups.map((g) => (
-                        <span key={g.id} className="mr-1 inline-flex rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs">
+                        <span key={g.id} className="mr-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                           {g.name}
                         </span>
                       ))}
                     </td>
-                    <td className="px-4 py-3">{p.is_active ? "Aktif" : "Nonaktif"}</td>
-                    <td className="px-4 py-3">
-                      <button type="button" className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50" onClick={() => setEditing(p)}>
+                    <td className="px-5 py-3">
+                      <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", p.is_active ? "bg-green-50 text-green-700" : "bg-rose-50 text-rose-600")}>
+                        {p.is_active ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 text-right">
+                      <button type="button" className={adminGhostBtn} onClick={() => setEditing(p)}>
                         Ubah
                       </button>
                     </td>
@@ -87,6 +112,7 @@ export default function AdminProjectsManager() {
           </table>
         </div>
       )}
+      </SectionCard>
 
       {editing && (
         <ProjectDialog

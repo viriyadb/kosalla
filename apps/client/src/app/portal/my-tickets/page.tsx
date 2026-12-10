@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { AtSign, Clock, Flag, Loader2, Ticket } from "lucide-react";
+import { StatCard } from "@/components/admin/ui";
 import MyTicketsTable from "@/components/portal/MyTicketsTable";
-import { getMyTickets, type MyTicketLists } from "@/lib/my-tickets";
+import { getMyTickets, myTicketStats, type MyTicketLists } from "@/lib/my-tickets";
 import { cn } from "@/lib/utils";
 
 type Tab = "held" | "mentioned";
@@ -11,6 +12,7 @@ type Tab = "held" | "mentioned";
 /**
  * Tiket Saya (fitur 13 fase 2): tiket aktif yang dipegang staf yang login,
  * dan tab "Disebut di tiket" (fitur 14) untuk tiket tempat ia disebut rekan.
+ * Tampilan mengikuti Ticket History: kartu angka, tab bergaris bawah, tabel di dalam kartu.
  */
 export default function MyTicketsPage() {
   const [lists, setLists] = useState<MyTicketLists | null>(null);
@@ -27,33 +29,56 @@ export default function MyTicketsPage() {
     { key: "held", label: "Dipegang" },
     { key: "mentioned", label: "Disebut di tiket" },
   ];
+  const s = lists ? myTicketStats(lists) : null;
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">Tiket Saya</h1>
-        <p className="text-sm text-slate-500">Urut: prioritas tertinggi dulu, lalu yang paling lama menunggu.</p>
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon={<Ticket className="size-5" />} tone="teal" value={s ? s.held : "…"} label="Dipegang" />
+        <StatCard icon={<Flag className="size-5" />} tone="rose" value={s ? s.high : "…"} label="Prioritas tinggi" />
+        <StatCard icon={<Clock className="size-5" />} tone="amber" value={s ? s.waitingOverDay : "…"} label="Menunggu lebih dari 1 hari" />
+        <StatCard icon={<AtSign className="size-5" />} tone="sky" value={s ? s.mentioned : "…"} label="Disebut di tiket" />
       </div>
-      <div role="tablist" className="flex gap-2 text-sm">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "rounded-lg px-3 py-1.5 font-semibold",
-              tab === t.key ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
-            )}
-          >
-            {t.label}
-            {lists ? ` (${lists[t.key].length})` : ""}
-          </button>
-        ))}
+
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 px-5 pt-3">
+          <div role="tablist" className="flex gap-1">
+            {tabs.map((t) => {
+              const active = tab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(t.key)}
+                  className={cn(
+                    "-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+                    active ? "border-teal-600 text-teal-700" : "border-transparent text-slate-500 hover:text-slate-700"
+                  )}
+                >
+                  {t.label}
+                  {lists && (
+                    <span className={cn("rounded-full px-1.5 py-0.5 text-xs font-semibold", active ? "bg-teal-100 text-teal-700" : "bg-slate-100 text-slate-600")}>
+                      {lists[t.key].length}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <span className="pb-3 text-xs text-slate-400">Prioritas tertinggi dulu, lalu yang paling lama menunggu</span>
+        </div>
+        {lists === null && !error ? (
+          <div className="flex justify-center p-8">
+            <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+          </div>
+        ) : (
+          lists && <MyTicketsTable mode={tab} rows={lists[tab]} />
+        )}
       </div>
-      {error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
-      {lists === null && !error ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : lists && <MyTicketsTable mode={tab} rows={lists[tab]} />}
     </div>
   );
 }

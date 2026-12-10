@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { CircleCheck, CircleSlash, Loader2, Ticket, UsersRound } from "lucide-react";
+import { StatCard } from "@/components/admin/ui";
 import AvailabilityBoard from "@/components/portal/AvailabilityBoard";
-import { getAvailability, type AvailabilityTeam } from "@/lib/availability";
+import { availabilityStats, getAvailability, type AvailabilityTeam } from "@/lib/availability";
 
 /** Ketersediaan PIC (fitur 10 fase 2): untuk Team Lead dan superadmin. */
 export default function AvailabilityPage() {
@@ -21,15 +22,18 @@ export default function AvailabilityPage() {
 
   useEffect(load, [load]);
 
+  // Judul halaman sudah di topbar (seperti Ticket History); di sini langsung kartu angka.
+  const s = teams ? availabilityStats(teams) : null;
+
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">Ketersediaan PIC</h1>
-        <p className="text-sm text-slate-500">
-          Team Lead melihat beban kerja tiap anggota, menandai siapa yang tidak tersedia, dan mengalihkan tiket aktifnya.
-        </p>
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon={<UsersRound className="size-5" />} tone="teal" value={s ? s.members : "…"} label="Anggota divisi" />
+        <StatCard icon={<CircleCheck className="size-5" />} tone="emerald" value={s ? s.available : "…"} label="Tersedia" />
+        <StatCard icon={<CircleSlash className="size-5" />} tone="amber" value={s ? s.away : "…"} label="Tidak tersedia" />
+        <StatCard icon={<Ticket className="size-5" />} tone="sky" value={s ? s.active : "…"} label="Tiket aktif" />
       </div>
-      {error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
       {teams === null && !error ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : teams && <AvailabilityBoard teams={teams} onChanged={load} />}
     </div>
   );
