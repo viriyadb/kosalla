@@ -55,7 +55,7 @@ class AuthController extends Controller
         ]);
 
         if (!$request->user()) {
-            return response()->json(['message' => 'Unauthenticated'], 401);
+            return response()->json(['message' => 'Sesi Anda sudah berakhir. Silakan masuk lagi.'], 401);
         }
 
         return response()->json([
@@ -73,7 +73,7 @@ class AuthController extends Controller
     public function changePassword(Request $request)
     {
         if (!$request->user()) {
-            return response()->json(['message' => 'Unauthenticated'], 401);
+            return response()->json(['message' => 'Sesi Anda sudah berakhir. Silakan masuk lagi.'], 401);
         }
 
         $validated = $request->validate([

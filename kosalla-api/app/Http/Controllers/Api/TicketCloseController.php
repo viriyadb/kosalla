@@ -67,7 +67,7 @@ class TicketCloseController extends Controller
 
         return response()->json([
             'ok' => true,
-            'message' => 'Ticket berhasil di-close.',
+            'message' => 'Tiket berhasil ditutup.',
             'data' => $ticket,
         ]);
     }
