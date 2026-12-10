@@ -7,7 +7,9 @@ use App\Models\Ticket;
 use App\Models\TicketComment;
 use App\Models\User;
 use App\Notifications\TicketChatNotification;
+use App\Models\MasterProduct;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\ApiTestCase;
 
 class TicketChatMailTest extends ApiTestCase
@@ -170,5 +172,68 @@ class TicketChatMailTest extends ApiTestCase
 
             $this->assertMaliciousBodyNeutralised($html, $next);
         }
+    }
+
+    // --- F1 (revisi pasca-E2E): artikel KB yang disisipkan ikut di email balasan ---
+
+    private function attachArticles(TicketComment $c, array $slugs): array
+    {
+        $product = MasterProduct::factory()->create(['name' => 'Oracle Database']);
+        $ids = [];
+        foreach ($slugs as $title => $slug) {
+            $id = DB::table('kb_articles')->insertGetId([
+                'product_id' => $product->id, 'title' => $title, 'slug' => $slug, 'body_html' => '<p>x</p>',
+                'status' => 'published', 'published_at' => now(), 'created_by' => $this->staff->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('ticket_comment_articles')->insert([
+                'ticket_id' => $this->ticket->id, 'ticket_comment_id' => $c->id, 'kb_article_id' => $id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $ids[] = $id;
+        }
+
+        return $ids;
+    }
+
+    public function test_public_reply_lists_attached_articles(): void
+    {
+        $c = $this->comment($this->staff, '<p>Silakan baca panduan berikut.</p>');
+        $this->attachArticles($c, ['Cara membangun ulang indeks' => 'bangun-ulang-indeks', 'Laporan lambat: cek awal' => 'cek-laporan']);
+        $html = (string) $this->mail($c, $this->reporter)->render();
+
+        $this->assertStringContainsString('Artikel yang dilampirkan', $html);
+        $this->assertStringContainsString('Cara membangun ulang indeks', $html);
+        $this->assertStringContainsString('Laporan lambat: cek awal', $html);
+        $this->assertStringContainsString('Knowledge Base · Oracle Database', $html);
+        $this->assertStringContainsString('href="https://kosalla.test/portal/tutorial/bangun-ulang-indeks"', $html);
+        $this->assertStringContainsString('href="https://kosalla.test/portal/tutorial/cek-laporan"', $html);
+    }
+
+    public function test_staff_recipient_link_has_org_id(): void
+    {
+        $c = $this->comment($this->staff, '<p>Panduan.</p>');
+        $this->attachArticles($c, ['Cara membangun ulang indeks' => 'bangun-ulang-indeks']);
+        $html = (string) $this->mail($c, $this->pic)->render();
+
+        $this->assertStringContainsString("portal/tutorial/bangun-ulang-indeks?org_id={$this->ticket->organization_id}", $html);
+    }
+
+    public function test_no_articles_no_box(): void
+    {
+        $c = $this->comment($this->staff, '<p>Tanpa artikel.</p>');
+
+        $this->assertStringNotContainsString('Artikel yang dilampirkan', (string) $this->mail($c, $this->reporter)->render());
+    }
+
+    public function test_deleted_article_skipped(): void
+    {
+        $c = $this->comment($this->staff, '<p>Panduan.</p>');
+        [$id] = $this->attachArticles($c, ['Artikel lama' => 'artikel-lama']);
+        DB::table('kb_articles')->where('id', $id)->delete();
+        $html = (string) $this->mail($c->fresh(), $this->reporter)->render();
+
+        $this->assertStringContainsString('Panduan.', $html);
+        $this->assertStringNotContainsString('Artikel yang dilampirkan', $html);
     }
 }

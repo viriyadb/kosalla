@@ -16,6 +16,8 @@
 
     <x-email.message :name="$authorName" :meta="$meta . ($sentAt ? ' · ' . $sentAt : '')" :internal="$isInternal">{!! HtmlSanitizer::cleanForEmail($comment->body) !!}</x-email.message>
 
+    <x-email.articles :articles="$articles ?? []" />
+
     @if(! $isInternal)
         <x-email.data :rows="$isSelf
             ? ['Status' => $status, 'Pelapor' => $ticket->creator?->name]

@@ -91,6 +91,30 @@ class TicketChatNotification extends Notification implements ShouldQueue
                 'preheader' => $preheader,
                 'reason' => $reason,
                 'frontendUrl' => EmailFormat::ticketUrl($t),
+                'articles' => $isInternal ? [] : $this->articles($t, $c, $notifiable),
             ]);
+    }
+
+    /**
+     * Artikel KB yang disisipkan di balasan publik (revisi F1). Staf Viriya butuh
+     * org_id untuk membaca artikel produk milik customer (sama dengan KbArticleCard).
+     *
+     * @return array<int, array{title:string, product:?string, url:string}>
+     */
+    private function articles(Ticket $t, TicketComment $c, $notifiable): array
+    {
+        $base = rtrim((string) config('app.frontend_url', ''), '/') . '/portal/tutorial/';
+        $orgQuery = in_array((int) ($notifiable?->master_role_id ?? 0), [1, 2], true) && $t->organization_id
+            ? "?org_id={$t->organization_id}"
+            : '';
+
+        return $c->loadMissing('articles.product:id,name')->articles
+            ->map(fn ($a) => [
+                'title'   => (string) $a->title,
+                'product' => $a->product?->name,
+                'url'     => $base . rawurlencode((string) $a->slug) . $orgQuery,
+            ])
+            ->values()
+            ->all();
     }
 }
