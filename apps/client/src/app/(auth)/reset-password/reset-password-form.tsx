@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 
-import { allPasswordChecksPass, passwordChecks } from "@/lib/password-rules";
+import { allPasswordChecksPass, passwordChecks, edgeSpaceWarning } from "@/lib/password-rules";
 import { resetPassword } from "@/lib/password-reset";
 import { AuthAlert, AuthCard, buttonClass, inputClass } from "../auth-card";
 
@@ -92,12 +92,19 @@ export default function ResetPasswordForm() {
     );
   }
 
+  const spaceWarning = edgeSpaceWarning(password);
+
   return (
     <AuthCard title="Buat password baru" subtitle={`Untuk akun ${email}`}>
       {error && <AuthAlert tone="error">{error}</AuthAlert>}
 
       <form className="space-y-5" onSubmit={onSubmit}>
         <PasswordField id="rp-password" label="Password baru" value={password} onChange={setPassword} />
+        {spaceWarning && (
+          <p role="status" className="-mt-3 text-sm text-amber-700">
+            {spaceWarning}
+          </p>
+        )}
 
         <ul className="space-y-1 text-sm" aria-label="Syarat password">
           {checks.map((c) => (

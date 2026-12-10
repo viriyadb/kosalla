@@ -20,3 +20,15 @@ export function passwordChecks(password: string, confirmation: string): Password
 export function allPasswordChecksPass(checks: PasswordCheck[]): boolean {
   return checks.every((c) => c.ok);
 }
+
+/**
+ * Peringatan spasi di awal/akhir password (temuan uji 7). Password TIDAK dipotong:
+ * spasi tetap sah (sama seperti server), pengguna hanya diingatkan kalau mungkin tidak sengaja.
+ */
+export function edgeSpaceWarning(password: string): string | null {
+  const start = /^\s/.test(password);
+  const end = /\s$/.test(password);
+  if (!start && !end) return null;
+  const where = start && end ? "diawali dan diakhiri" : start ? "diawali" : "diakhiri";
+  return `Password ${where} spasi. Spasi ikut menjadi bagian password, pastikan memang disengaja.`;
+}

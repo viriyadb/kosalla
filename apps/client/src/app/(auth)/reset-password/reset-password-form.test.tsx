@@ -58,6 +58,17 @@ describe("ResetPasswordForm", () => {
     expect(repeat.type).toBe("text");
   });
 
+  it("warns about a leading or trailing space but still allows saving it", () => {
+    render(<ResetPasswordForm />);
+
+    type("Kasir#2026");
+    expect(screen.queryByText(/Password diawali spasi/)).toBeNull();
+
+    type(" Kasir#2026");
+    expect(screen.getByText("Password diawali spasi. Spasi ikut menjadi bagian password, pastikan memang disengaja.")).toBeTruthy();
+    expect(saveButton().disabled).toBe(false);
+  });
+
   it("keeps the save button disabled until every rule passes", () => {
     render(<ResetPasswordForm />);
 
