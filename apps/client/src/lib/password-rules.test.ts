@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { passwordChecks, allPasswordChecksPass } from "./password-rules";
+import { passwordChecks, allPasswordChecksPass, edgeSpaceWarning } from "./password-rules";
 
 const byKey = (pw: string, confirm = pw) =>
   Object.fromEntries(passwordChecks(pw, confirm).map((c) => [c.key, c.ok]));
@@ -48,5 +48,16 @@ describe("lib/password-rules passwordChecks", () => {
 
   it("flags different confirmation", () => {
     expect(byKey("Kasir#2026", "Kasir#2025").match).toBe(false);
+  });
+});
+
+describe("lib/password-rules edgeSpaceWarning", () => {
+  it("warns about a space at the start, the end, or both, without changing the password", () => {
+    expect(edgeSpaceWarning("Uji12345!")).toBeNull();
+    expect(edgeSpaceWarning("Uji 12345!")).toBeNull();
+    expect(edgeSpaceWarning(" Uji12345!")).toBe("Password diawali spasi. Spasi ikut menjadi bagian password, pastikan memang disengaja.");
+    expect(edgeSpaceWarning("Uji12345! ")).toBe("Password diakhiri spasi. Spasi ikut menjadi bagian password, pastikan memang disengaja.");
+    expect(edgeSpaceWarning(" Uji12345!\t")).toBe("Password diawali dan diakhiri spasi. Spasi ikut menjadi bagian password, pastikan memang disengaja.");
+    expect(edgeSpaceWarning("")).toBeNull();
   });
 });
