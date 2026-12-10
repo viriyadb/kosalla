@@ -40,7 +40,7 @@ class TicketAttachmentController extends Controller
     {
         $user = $request->user();
         if (!$user) {
-            return response()->json(['message' => 'Unauthorized'], 401);
+            return response()->json(['message' => 'Sesi Anda sudah berakhir. Silakan masuk lagi.'], 401);
         }
 
         $role = $this->roleName($user);
@@ -173,7 +173,7 @@ class TicketAttachmentController extends Controller
         }
 
         if (!Storage::disk('public')->exists($attachment->path)) {
-            return response()->json(['message' => 'File not found'], 404);
+            return response()->json(['message' => 'File tidak ditemukan. Mungkin sudah dihapus.'], 404);
         }
 
         return Storage::disk('public')->download($attachment->path, $attachment->original_name);

@@ -352,7 +352,7 @@ class TicketController extends Controller
         $ticket->forceDelete();
 
         return response()->json([
-            'message' => 'Ticket dihapus permanen',
+            'message' => 'Tiket dihapus permanen.',
             'id' => $ticketId,
         ]);
     }

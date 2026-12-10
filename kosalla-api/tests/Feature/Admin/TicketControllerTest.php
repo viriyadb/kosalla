@@ -145,7 +145,7 @@ class TicketControllerTest extends ApiTestCase
         $this->deleteJson("/api/admin/tickets/{$ticket->id}/force")
             ->assertOk()
             ->assertJsonFragment([
-                'message' => 'Ticket dihapus permanen',
+                'message' => 'Tiket dihapus permanen.',
                 'id'      => $ticket->id,
             ]);
 
