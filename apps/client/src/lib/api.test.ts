@@ -85,6 +85,16 @@ describe("lib/api apiFetch", () => {
     await expect(apiFetch("/oops")).rejects.toThrow("Boom");
   });
 
+  it("attaches status and field errors to the thrown error (revisi F2)", async () => {
+    mockFetch({ ok: false, status: 422, json: async () => ({ message: "Isian salah.", errors: { name: ["Wajib."] } }) });
+
+    const err = (await apiFetch("/x").catch((e) => e)) as Error & { status?: number; errors?: Record<string, string[]> };
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toBe("Isian salah.");
+    expect(err.status).toBe(422);
+    expect(err.errors?.name[0]).toBe("Wajib.");
+  });
+
   it("throws a plain status message when the error body has no message", async () => {
     mockFetch({
       ok: false,

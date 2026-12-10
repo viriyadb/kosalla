@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NETWORK_ERROR, SERVER_ERROR, fetchOrExplain, httpErrorMessage } from "./http-error";
+import { NETWORK_ERROR, SERVER_ERROR, fetchOrExplain, fieldErrors, httpErrorMessage } from "./http-error";
 
 describe("httpErrorMessage", () => {
   it("prefers the server message", () => {
@@ -32,5 +32,18 @@ describe("fetchOrExplain", () => {
     const res = { ok: true } as Response;
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(res));
     await expect(fetchOrExplain("/x")).resolves.toBe(res);
+  });
+});
+
+describe("fieldErrors (revisi F2)", () => {
+  it("returns the first message per field", () => {
+    const e = Object.assign(new Error("x"), { errors: { contract_number: ["Nomor kontrak sudah dipakai."], end_date: ["a", "b"] } });
+    expect(fieldErrors(e)).toEqual({ contract_number: "Nomor kontrak sudah dipakai.", end_date: "a" });
+  });
+
+  it("returns {} when the error has no field errors", () => {
+    expect(fieldErrors(new Error("x"))).toEqual({});
+    expect(fieldErrors("str")).toEqual({});
+    expect(fieldErrors(null)).toEqual({});
   });
 });

@@ -11,6 +11,7 @@ import {
   updateContract,
 } from "@/lib/contracts";
 import { PageHead, StatCard, SectionCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
+import { fieldErrors } from "@/lib/http-error";
 import { cn } from "@/lib/utils";
 import ContractAttentionList from "@/components/admin/ContractAttentionList";
 
@@ -53,6 +54,9 @@ export default function ContractsPage() {
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  // Error form Create (revisi F2): per kolom + pesan umum di dekat tombol.
+  const [createErrs, setCreateErrs] = useState<Record<string, string>>({});
+  const [createErr, setCreateErr] = useState("");
 
   // form
   const [organizationId, setOrganizationId] = useState<number | "">("");
@@ -103,11 +107,15 @@ export default function ContractsPage() {
   async function onCreate(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
+    setCreateErr("");
 
-    if (!organizationId) return setErr("Pilih organization dulu.");
-    if (!contractNumber.trim()) return setErr("Contract number wajib diisi.");
-    if (!startDate) return setErr("Start date wajib diisi.");
-    if (!endDate) return setErr("End date wajib diisi.");
+    const local: Record<string, string> = {};
+    if (!organizationId) local.organization_id = "Pilih organization dulu.";
+    if (!contractNumber.trim()) local.contract_number = "Contract number wajib diisi.";
+    if (!startDate) local.start_date = "Start date wajib diisi.";
+    if (!endDate) local.end_date = "End date wajib diisi.";
+    setCreateErrs(local);
+    if (Object.keys(local).length > 0) return showCreateError();
 
     try {
       await createContract({
@@ -130,8 +138,21 @@ export default function ContractsPage() {
 
       await load();
     } catch (e: any) {
-      setErr(e?.message ?? "Gagal create contract");
+      const byField = fieldErrors(e);
+      setCreateErrs(byField);
+      // Pesan umum hanya bila tidak ada yang bisa ditaruh di kolomnya.
+      setCreateErr(Object.keys(byField).length > 0 ? "" : e?.message ?? "Gagal create contract");
+      showCreateError();
     }
+  }
+
+  /** Gulir ke error pertama form Create (kolom dulu, lalu pesan umum). */
+  function showCreateError() {
+    requestAnimationFrame(() => {
+      const form = document.getElementById("create-contract-form");
+      const target = form?.querySelector("[data-field-error]") ?? document.getElementById("create-contract-error");
+      target?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    });
   }
 
   async function onDelete(id: number) {
@@ -240,8 +261,8 @@ export default function ContractsPage() {
       {/* Create */}
       <div id="create-contract" />
       <SectionCard icon={<Plus className="size-4" />} title="Create Contract">
-        <form className="space-y-4" onSubmit={onCreate}>
-          <Field label="Organization">
+        <form id="create-contract-form" className="space-y-4" onSubmit={onCreate}>
+          <Field label="Organization" error={createErrs.organization_id}>
             <select
               className={adminInput}
               value={organizationId}
@@ -257,7 +278,7 @@ export default function ContractsPage() {
             {selectedOrg ? <p className="mt-1 text-xs text-slate-500">Selected: {selectedOrg.name}</p> : null}
           </Field>
 
-          <Field label="Contract Number">
+          <Field label="Contract Number" error={createErrs.contract_number}>
             <input
               className={adminInput}
               value={contractNumber}
@@ -267,10 +288,10 @@ export default function ContractsPage() {
           </Field>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Field label="Start Date">
+            <Field label="Start Date" error={createErrs.start_date}>
               <input type="date" className={adminInput} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
             </Field>
-            <Field label="End Date">
+            <Field label="End Date" error={createErrs.end_date}>
               <input type="date" className={adminInput} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
             </Field>
           </div>
@@ -283,7 +304,7 @@ export default function ContractsPage() {
                 <option value="terminated">terminated</option>
               </select>
             </Field>
-            <Field label="Reminder Days">
+            <Field label="Reminder Days" error={createErrs.reminder_days_before_end}>
               <input
                 type="number"
                 className={adminInput}
@@ -295,7 +316,7 @@ export default function ContractsPage() {
             </Field>
           </div>
 
-          <Field label="Notes (optional)">
+          <Field label="Notes (optional)" error={createErrs.notes}>
             <textarea
               className={`${adminInput} h-auto py-2`}
               value={notes}
@@ -305,6 +326,11 @@ export default function ContractsPage() {
             />
           </Field>
 
+          {createErr ? (
+            <p id="create-contract-error" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              {createErr}
+            </p>
+          ) : null}
           <button className={adminPrimaryBtn}>
             <Plus className="size-4" /> Create
           </button>

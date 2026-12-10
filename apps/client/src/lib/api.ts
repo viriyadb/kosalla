@@ -75,7 +75,11 @@ export async function apiFetch<T>(
     try {
       data = await res.json();
     } catch {}
-    throw new Error(httpErrorMessage(res.status, data));
+    // status + errors (422 per kolom) ikut, supaya form bisa menaruh pesan di dekat kolomnya.
+    throw Object.assign(new Error(httpErrorMessage(res.status, data)), {
+      status: res.status,
+      errors: (data as { errors?: Record<string, string[]> } | null)?.errors,
+    });
   }
 
   // kalau response 204, jangan json()

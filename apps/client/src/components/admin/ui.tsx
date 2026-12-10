@@ -113,10 +113,13 @@ export function SectionCard({
 export function Field({
   label,
   required,
+  error,
   children,
 }: {
   label: string;
   required?: boolean;
+  /** Pesan error kolom ini (mis. dari 422 server), tampil tepat di bawah isian. */
+  error?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -126,6 +129,11 @@ export function Field({
         {required && <span className="text-red-500"> *</span>}
       </label>
       {children}
+      {error ? (
+        <p data-field-error className="mt-1 text-xs text-rose-700">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

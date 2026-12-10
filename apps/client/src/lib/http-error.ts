@@ -27,6 +27,21 @@ export function httpErrorMessage(status: number, data?: unknown): string {
   return `Permintaan gagal (kode ${status}). Coba lagi.`;
 }
 
+/**
+ * Pesan pertama per kolom dari error 422 Laravel (`errors` ditempel apiFetch).
+ * Error tanpa `errors` → objek kosong.
+ */
+export function fieldErrors(e: unknown): Record<string, string> {
+  const errors = (e as { errors?: unknown } | null | undefined)?.errors;
+  if (!errors || typeof errors !== "object") return {};
+  const out: Record<string, string> = {};
+  for (const [field, msgs] of Object.entries(errors as Record<string, unknown>)) {
+    const first = Array.isArray(msgs) ? msgs[0] : msgs;
+    if (typeof first === "string" && first.trim()) out[field] = first;
+  }
+  return out;
+}
+
 /** `fetch` yang mengganti error jaringan ("Failed to fetch") dengan pesan yang mudah dimengerti. */
 export async function fetchOrExplain(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   try {
