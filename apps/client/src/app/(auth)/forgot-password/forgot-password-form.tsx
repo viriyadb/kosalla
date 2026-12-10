@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { z } from "zod";
 
-import TurnstileWidget, { turnstileSiteKey } from "@/components/TurnstileWidget";
+import CaptchaWidget, { captchaSiteKey } from "@/components/CaptchaWidget";
 import { requestPasswordReset } from "@/lib/password-reset";
 import { AuthAlert, AuthCard, buttonClass, inputClass } from "../auth-card";
 
@@ -17,9 +17,9 @@ export default function ForgotPasswordForm() {
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
   const [busy, setBusy] = useState(false);
-  const needCaptcha = turnstileSiteKey() !== "";
+  const needCaptcha = captchaSiteKey() !== "";
 
-  // Token Turnstile hanya bisa dipakai sekali: setiap percobaan yang gagal minta token baru.
+  // Token reCAPTCHA hanya bisa dipakai sekali: setiap percobaan yang gagal minta token baru.
   function renewCaptcha() {
     setCaptchaToken(null);
     setCaptchaReset((n) => n + 1);
@@ -79,7 +79,7 @@ export default function ForgotPasswordForm() {
           />
         </div>
 
-        <TurnstileWidget onToken={setCaptchaToken} resetKey={captchaReset} />
+        <CaptchaWidget onToken={setCaptchaToken} resetKey={captchaReset} />
 
         <button type="submit" className={buttonClass} disabled={busy || (needCaptcha && !captchaToken)}>
           {busy ? "Memproses..." : "Kirim tautan reset"}

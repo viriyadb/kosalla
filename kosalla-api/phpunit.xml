@@ -32,7 +32,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
-        <!-- Captcha klik: test default tanpa secret (dilewati); TurnstileTest mengisi secret sendiri. "(empty)" karena putenv("X=") di Windows menghapus variabel. -->
-        <env name="TURNSTILE_SECRET_KEY" value="(empty)" force="true"/>
+        <!-- Captcha klik: test default tanpa secret (dilewati); CaptchaTest mengisi secret sendiri. "(empty)" karena putenv("X=") di Windows menghapus variabel. -->
+        <env name="RECAPTCHA_SECRET_KEY" value="(empty)" force="true"/>
     </php>
 </phpunit>

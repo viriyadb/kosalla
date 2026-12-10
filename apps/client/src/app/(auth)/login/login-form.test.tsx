@@ -5,14 +5,14 @@ import { login } from "@/lib/auth";
 
 const captcha = vi.hoisted(() => ({ siteKey: "site-uji" }));
 
-// Widget Cloudflare diganti tombol: klik = Turnstile memberi token. data-reset mencatat permintaan token baru.
-vi.mock("@/components/TurnstileWidget", () => ({
+// Widget Google diganti tombol: klik = reCAPTCHA memberi token. data-reset mencatat permintaan token baru.
+vi.mock("@/components/CaptchaWidget", () => ({
   default: ({ onToken, resetKey }: { onToken: (t: string | null) => void; resetKey?: number }) => (
     <button type="button" data-reset={resetKey ?? 0} onClick={() => onToken("tok-1")}>
       Saya bukan robot
     </button>
   ),
-  turnstileSiteKey: () => captcha.siteKey,
+  captchaSiteKey: () => captcha.siteKey,
 }));
 vi.mock("@/lib/auth", () => ({ login: vi.fn() }));
 vi.mock("@/components/ViriyaLogo", () => ({ ViriyaLogo: () => null }));

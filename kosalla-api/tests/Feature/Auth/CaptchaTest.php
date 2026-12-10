@@ -11,22 +11,22 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Feature\ApiTestCase;
 
-class TurnstileTest extends ApiTestCase
+class CaptchaTest extends ApiTestCase
 {
-    private const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+    private const VERIFY_URL = 'https://www.google.com/recaptcha/api/siteverify';
     private const FAILED = 'Verifikasi captcha gagal. Muat ulang halaman lalu coba lagi.';
 
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.turnstile.secret' => 'secret-uji']);
+        config(['services.captcha.secret' => 'secret-uji']);
         User::factory()->create([
             'email' => 'hendra@mitraagro.co.id',
             'password' => Hash::make('Kasir#2026'),
         ]);
     }
 
-    private function fakeCloudflare(bool $success): void
+    private function fakeGoogle(bool $success): void
     {
         Http::fake([self::VERIFY_URL => Http::response(['success' => $success, 'error-codes' => $success ? [] : ['invalid-input-response']])]);
     }
@@ -38,7 +38,7 @@ class TurnstileTest extends ApiTestCase
 
     public function test_login_with_valid_token_succeeds_and_sends_secret_token_and_ip(): void
     {
-        $this->fakeCloudflare(true);
+        $this->fakeGoogle(true);
 
         $this->login(['captcha_token' => 'tok-1'])->assertOk()->assertJsonStructure(['token', 'user']);
 
@@ -48,7 +48,7 @@ class TurnstileTest extends ApiTestCase
             && $r['remoteip'] === '127.0.0.1');
     }
 
-    public function test_login_without_token_is_rejected_without_calling_cloudflare(): void
+    public function test_login_without_token_is_rejected_without_calling_google(): void
     {
         Http::fake();
 
@@ -57,21 +57,21 @@ class TurnstileTest extends ApiTestCase
         Http::assertNothingSent();
     }
 
-    public function test_login_rejected_by_cloudflare_even_with_correct_password(): void
+    public function test_login_rejected_by_google_even_with_correct_password(): void
     {
-        $this->fakeCloudflare(false);
+        $this->fakeGoogle(false);
 
         $this->login(['captcha_token' => 'tok-palsu'])->assertStatus(422)->assertExactJson(['message' => self::FAILED]);
     }
 
-    public function test_login_rejected_when_cloudflare_is_unreachable(): void
+    public function test_login_rejected_when_google_is_unreachable(): void
     {
         Http::fake(fn () => throw new ConnectionException('timeout'));
 
         $this->login(['captcha_token' => 'tok-1'])->assertStatus(422)->assertExactJson(['message' => self::FAILED]);
     }
 
-    public function test_login_rejected_when_cloudflare_answers_with_non_json(): void
+    public function test_login_rejected_when_google_answers_with_non_json(): void
     {
         Http::fake([self::VERIFY_URL => Http::response('bad gateway', 502)]);
 
@@ -93,7 +93,7 @@ class TurnstileTest extends ApiTestCase
 
     public function test_check_is_skipped_when_secret_is_not_configured(): void
     {
-        config(['services.turnstile.secret' => '']);
+        config(['services.captcha.secret' => '']);
         Http::fake();
 
         $this->login()->assertOk();
