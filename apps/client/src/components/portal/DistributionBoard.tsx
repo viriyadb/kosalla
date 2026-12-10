@@ -19,26 +19,33 @@ const selectCls =
 export default function DistributionBoard({ data, onChanged, now }: { data: Distribution; onChanged: () => void; now?: Date }) {
   const [choice, setChoice] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState<number | null>(null);
-  const [message, setMessage] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  // Error tampil di baris tiket yang gagal, bukan di atas tabel (revisi T13).
+  const [rowError, setRowError] = useState<Record<number, string>>({});
+  const setErrorFor = (id: number, text: string | null) =>
+    setRowError((r) => {
+      const next = { ...r };
+      if (text) next[id] = text;
+      else delete next[id];
+      return next;
+    });
 
   async function distribute(id: number, label: string) {
     const teamId = Number(choice[id] ?? "");
     if (!teamId) {
-      setMessage({ tone: "err", text: "Pilih divisi dulu." });
+      setErrorFor(id, "Pilih divisi dulu.");
       return;
     }
     setBusy(id);
     setMessage(null);
+    setErrorFor(id, null);
     try {
       const res = await distributeTicket(id, teamId);
       const team = res.data.team?.name ?? "divisi";
-      setMessage({
-        tone: "ok",
-        text: res.data.pic ? `${label} ke ${team}. PIC otomatis: ${res.data.pic.name}.` : `${label} ke ${team}. Belum ada anggota yang tersedia, sistem mencoba lagi.`,
-      });
+      setMessage(res.data.pic ? `${label} ke ${team}. PIC otomatis: ${res.data.pic.name}.` : `${label} ke ${team}. Belum ada anggota yang tersedia, sistem mencoba lagi.`);
       onChanged();
     } catch (e) {
-      setMessage({ tone: "err", text: e instanceof Error ? e.message : "Gagal mendistribusikan." });
+      setErrorFor(id, e instanceof Error ? e.message : "Gagal mendistribusikan.");
     } finally {
       setBusy(null);
     }
@@ -47,9 +54,7 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
   return (
     <div className="space-y-6">
       {message && (
-        <p className={message.tone === "ok" ? "rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700" : "rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"}>
-          {message.text}
-        </p>
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{message}</p>
       )}
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -111,6 +116,7 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
                             </option>
                           ))}
                         </select>
+                        {rowError[t.id] && <p className="mt-1 text-xs text-rose-700">{rowError[t.id]}</p>}
                       </td>
                       <td className={RT.cell}>
                         <button
@@ -142,6 +148,7 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
           <thead className={RT.head}>
             <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
               <th className="px-5 py-3 font-semibold">Tiket</th>
+              <th className="px-5 py-3 font-semibold">Subjek</th>
               <th className="px-5 py-3 font-semibold">Divisi</th>
               <th className="px-5 py-3 font-semibold">PIC otomatis</th>
             </tr>
@@ -149,7 +156,7 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
           <tbody className={RT.body}>
             {data.done_today.length === 0 ? (
               <tr className={RT.emptyRow}>
-                <td colSpan={3} className={cn(RT.emptyCell, "px-4 py-4 text-slate-500")}>
+                <td colSpan={4} className={cn(RT.emptyCell, "px-4 py-4 text-slate-500")}>
                   Belum ada.
                 </td>
               </tr>
@@ -157,6 +164,11 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
               data.done_today.map((d) => (
                 <tr key={d.ticket_id} className={RT.row}>
                   <td className={cn(RT.main, "font-mono text-xs text-teal-700")}>{d.ticket_number ?? `#${d.ticket_id}`}</td>
+                  <td className={cn(RT.main, "font-semibold text-slate-900")}>
+                    <Link href={`/portal/tickets/${d.ticket_id}`} className="hover:text-teal-700 hover:underline">
+                      {d.subject ?? "–"}
+                    </Link>
+                  </td>
                   <td className={RT.cell}>{d.team ?? "–"}</td>
                   <td className={RT.cell}>{d.pic ?? "Menunggu anggota tersedia"}</td>
                 </tr>
@@ -166,7 +178,7 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
         </table>
       </section>
 
-      <p className="text-xs text-slate-500">Proyek tanpa PM tetap jalan seperti sekarang: divisi diambil dari produk.</p>
+      <p className="text-xs text-slate-500">Tiket proyek Anda masuk ke sini dulu. Setelah Anda memilih divisi, sistem memilih PIC yang paling sedikit memegang tiket.</p>
     </div>
   );
 }

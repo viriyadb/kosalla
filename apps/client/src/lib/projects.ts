@@ -33,7 +33,7 @@ export type DistributionTicket = {
   team_groups: Ref[];
 };
 
-export type DistributionDone = { ticket_id: number; ticket_number: string | null; team: string | null; pic: string | null };
+export type DistributionDone = { ticket_id: number; ticket_number: string | null; subject?: string | null; team: string | null; pic: string | null };
 
 export type Distribution = { waiting: DistributionTicket[]; done_today: DistributionDone[]; project_count?: number };
 

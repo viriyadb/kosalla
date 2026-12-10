@@ -25,7 +25,7 @@ const data: Distribution = {
       ],
     },
   ],
-  done_today: [{ ticket_id: 9, ticket_number: "TCK-9", team: "Divisi Database", pic: "Sari Wulandari" }],
+  done_today: [{ ticket_id: 9, ticket_number: "TCK-9", subject: "Laporan stok kosong", team: "Divisi Database", pic: "Sari Wulandari" }],
 };
 
 beforeEach(() => {
@@ -43,7 +43,8 @@ describe("DistributionBoard", () => {
     const select = within(row).getByLabelText("Divisi untuk TCK-11") as HTMLSelectElement;
     expect(Array.from(select.options).map((o) => o.text)).toEqual(["Pilih divisi…", "Divisi Aplikasi", "Divisi Database"]);
     expect(screen.getByText("Sari Wulandari")).toBeTruthy();
-    expect(screen.getByText(/Proyek tanpa PM tetap/)).toBeTruthy();
+    expect(screen.getByText("Laporan stok kosong")).toBeTruthy();
+    expect(screen.getByText("Tiket proyek Anda masuk ke sini dulu. Setelah Anda memilih divisi, sistem memilih PIC yang paling sedikit memegang tiket.")).toBeTruthy();
   });
 
   it("asks for a division first, then distributes and reports the PIC", async () => {
@@ -52,7 +53,8 @@ describe("DistributionBoard", () => {
     render(<DistributionBoard data={data} onChanged={onChanged} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Distribusikan" }));
-    expect(screen.getByText("Pilih divisi dulu.")).toBeTruthy();
+    const row = screen.getByText("Integrasi API timeout").closest("tr") as HTMLElement;
+    expect(within(row).getByText("Pilih divisi dulu.")).toBeTruthy();
     expect(distributeTicket).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText("Divisi untuk TCK-11"), { target: { value: "3" } });
@@ -73,5 +75,16 @@ describe("DistributionBoard", () => {
     const tables = container.querySelectorAll("table");
     expectCardsOnPhone(tables[0]);
     expect(tables[0].querySelector("tbody tr select")).not.toBeNull();
+  });
+
+  it("shows a server error inside the ticket's own row (revisi T13)", async () => {
+    vi.mocked(distributeTicket).mockRejectedValue(new Error("Tiket ini sudah didistribusikan."));
+    render(<DistributionBoard data={data} onChanged={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText("Divisi untuk TCK-11"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Distribusikan" }));
+
+    const row = screen.getByText("Integrasi API timeout").closest("tr") as HTMLElement;
+    expect(await within(row).findByText("Tiket ini sudah didistribusikan.")).toBeTruthy();
   });
 });

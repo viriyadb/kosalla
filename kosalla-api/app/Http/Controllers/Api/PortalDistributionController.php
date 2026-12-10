@@ -50,7 +50,7 @@ class PortalDistributionController extends Controller
             ->whereIn('ticket_id', Ticket::whereIn('project_id', $projects->keys())->select('id'))
             ->orderByDesc('id')
             ->get();
-        $tickets = Ticket::whereIn('id', $done->pluck('ticket_id'))->get(['id', 'ticket_number', 'assigned_to'])->keyBy('id');
+        $tickets = Ticket::whereIn('id', $done->pluck('ticket_id'))->get(['id', 'ticket_number', 'subject', 'assigned_to'])->keyBy('id');
         $teams = TeamGroup::whereIn('id', $done->pluck('to_team_group_id'))->pluck('name', 'id');
         $pics = User::whereIn('id', $tickets->pluck('assigned_to')->filter())->pluck('name', 'id');
 
@@ -70,6 +70,7 @@ class PortalDistributionController extends Controller
             'done_today' => $done->map(fn (TicketEvent $e) => [
                 'ticket_id'     => (int) $e->ticket_id,
                 'ticket_number' => $tickets[$e->ticket_id]->ticket_number ?? null,
+                'subject'       => $tickets[$e->ticket_id]->subject ?? null,
                 'team'          => $teams[$e->to_team_group_id] ?? null,
                 'pic'           => isset($tickets[$e->ticket_id]) ? ($pics[$tickets[$e->ticket_id]->assigned_to] ?? null) : null,
             ])->values(),

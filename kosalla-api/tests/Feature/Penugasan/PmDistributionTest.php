@@ -85,6 +85,8 @@ class PmDistributionTest extends ApiTestCase
         $this->assertSame([], $done['waiting']);
         $this->assertSame('Divisi Database', $done['done_today'][0]['team']);
         $this->assertSame('Sari Wulandari', $done['done_today'][0]['pic']);
+        // Revisi T13: tabel "hari ini" menampilkan subjek.
+        $this->assertSame($this->s['ticket']->subject, $done['done_today'][0]['subject']);
     }
 
     public function test_division_outside_project_and_twice_are_rejected(): void
