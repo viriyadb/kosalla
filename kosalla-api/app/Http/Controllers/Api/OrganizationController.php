@@ -117,7 +117,9 @@ class OrganizationController extends Controller
 
                 foreach ($paths as $p) {
                     if (!empty($p)) {
-                        Storage::disk('public')->delete($p);
+                        // Revisi R3: file bisa di disk privat (baru) atau public (lama).
+                        Storage::disk(\App\Models\TicketAttachment::DISK)->delete($p);
+                        Storage::disk(\App\Models\TicketAttachment::LEGACY_DISK)->delete($p);
                     }
                 }
 

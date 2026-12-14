@@ -67,6 +67,7 @@ class TicketAttachmentControllerTest extends ApiTestCase
     public function test_store_uploads_file(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         $user = $this->actingAsRole('superadmin');
         $ticket = $this->makeTicket();
@@ -91,12 +92,15 @@ class TicketAttachmentControllerTest extends ApiTestCase
             ->where('original_name', 'report.pdf')
             ->value('path');
 
-        Storage::disk('public')->assertExists($path);
+        // Revisi R3: lampiran disimpan privat, tidak di disk public.
+        Storage::disk(TicketAttachment::DISK)->assertExists($path);
+        Storage::disk('public')->assertMissing($path);
     }
 
     public function test_store_requires_at_least_one_file(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         $this->actingAsRole('superadmin');
         $ticket = $this->makeTicket();
@@ -109,6 +113,7 @@ class TicketAttachmentControllerTest extends ApiTestCase
     public function test_store_rejects_too_many_files(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         $this->actingAsRole('superadmin');
         $ticket = $this->makeTicket();
@@ -129,12 +134,13 @@ class TicketAttachmentControllerTest extends ApiTestCase
     public function test_download_returns_file(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         $user = $this->actingAsRole('superadmin');
         $ticket = $this->makeTicket();
 
         $path = "tickets/{$ticket->id}/attachments/sample.pdf";
-        Storage::disk('public')->put($path, 'dummy-content');
+        Storage::disk(TicketAttachment::DISK)->put($path, 'dummy-content');
 
         $attachment = $this->makeAttachment($ticket, $user, [
             'path'          => $path,
@@ -148,6 +154,7 @@ class TicketAttachmentControllerTest extends ApiTestCase
     public function test_download_missing_file_returns_404(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         $user = $this->actingAsRole('superadmin');
         $ticket = $this->makeTicket();
@@ -158,5 +165,52 @@ class TicketAttachmentControllerTest extends ApiTestCase
 
         $this->getJson("/api/tickets/{$ticket->id}/attachments/{$attachment->id}/download")
             ->assertStatus(404);
+    }
+
+    public function test_download_still_serves_an_old_public_file(): void
+    {
+        // Revisi R3: file lama sebelum pemindahan tetap bisa diunduh.
+        Storage::fake('public');
+        Storage::fake('local');
+        $user = $this->actingAsRole('superadmin');
+        $ticket = $this->makeTicket();
+        $path = "tickets/{$ticket->id}/attachments/lama.pdf";
+        Storage::disk('public')->put($path, 'isi-lama');
+        $attachment = $this->makeAttachment($ticket, $user, ['path' => $path, 'original_name' => 'lama.pdf']);
+
+        $res = $this->get("/api/tickets/{$ticket->id}/attachments/{$attachment->id}/download")->assertOk();
+        $this->assertSame('isi-lama', $res->streamedContent());
+    }
+
+    public function test_purging_an_organisation_removes_files_on_both_disks(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        $user = $this->actingAsRole('superadmin');
+        $ticket = $this->makeTicket();
+        $new = "tickets/{$ticket->id}/attachments/baru.pdf";
+        $old = "tickets/{$ticket->id}/attachments/lama.pdf";
+        Storage::disk(TicketAttachment::DISK)->put($new, 'x');
+        Storage::disk('public')->put($old, 'y');
+        $this->makeAttachment($ticket, $user, ['path' => $new]);
+        $this->makeAttachment($ticket, $user, ['path' => $old]);
+        Organization::findOrFail($ticket->organization_id)->delete();
+
+        $this->deleteJson("/api/admin/organizations/{$ticket->organization_id}/force")->assertOk();
+
+        Storage::disk(TicketAttachment::DISK)->assertMissing($new);
+        Storage::disk('public')->assertMissing($old);
+    }
+
+    public function test_missing_file_gets_a_friendly_404(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        $user = $this->actingAsRole('superadmin');
+        $ticket = $this->makeTicket();
+        $attachment = $this->makeAttachment($ticket, $user, ['path' => "tickets/{$ticket->id}/attachments/hilang.pdf"]);
+
+        $this->getJson("/api/tickets/{$ticket->id}/attachments/{$attachment->id}/download")
+            ->assertStatus(404)->assertJsonPath('message', 'File tidak ditemukan. Mungkin sudah dihapus.');
     }
 }

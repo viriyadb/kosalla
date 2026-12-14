@@ -93,7 +93,8 @@ class PortalTicketUploadLinkTest extends ApiTestCase
         $this->assertSame('log-aplikasi.zip', $row->original_name);
         $this->assertSame($user->id, (int) $row->uploaded_by);
         $this->assertStringStartsWith("tickets/{$ticketId}/attachments/", $row->path);
-        Storage::disk('public')->assertExists($row->path);
+        // Revisi R3: lampiran disimpan di disk privat.
+        Storage::disk(\App\Models\TicketAttachment::DISK)->assertExists($row->path);
         Storage::disk('local')->assertMissing($p->path);
         $this->assertNull(PendingUpload::find($p->id));
     }

@@ -286,7 +286,7 @@ class TicketCommentController extends Controller
 
             // chat attachments (files[])
             foreach ($files as $file) {
-                $path = $file->store("tickets/{$ticket->id}/comments/{$comment->id}", 'public');
+                $path = $file->store("tickets/{$ticket->id}/comments/{$comment->id}", TicketAttachment::DISK);
 
                 TicketAttachment::create([
                     'ticket_id' => $ticket->id,

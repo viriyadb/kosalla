@@ -124,7 +124,7 @@ class TicketAttachmentController extends Controller
 
             $rows = [];
             foreach ($validated['files'] as $file) {
-                $path = $file->store("tickets/{$ticket->id}/attachments", 'public');
+                $path = $file->store("tickets/{$ticket->id}/attachments", TicketAttachment::DISK);
 
                 $rows[] = TicketAttachment::create([
                     'ticket_id' => $ticket->id,
@@ -177,11 +177,13 @@ class TicketAttachmentController extends Controller
             }
         }
 
-        if (!Storage::disk('public')->exists($attachment->path)) {
+        // Revisi R3: privat dulu, lalu file lama di disk public.
+        $disk = TicketAttachment::diskFor((string) $attachment->path);
+        if ($disk === null) {
             return response()->json(['message' => 'File tidak ditemukan. Mungkin sudah dihapus.'], 404);
         }
 
-        return Storage::disk('public')->download($attachment->path, $attachment->original_name);
+        return Storage::disk($disk)->download($attachment->path, $attachment->original_name);
     }
 
     private function formatAttachment(Ticket $ticket, TicketAttachment $a): array

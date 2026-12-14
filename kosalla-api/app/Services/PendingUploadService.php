@@ -162,7 +162,8 @@ class PendingUploadService
             : "tickets/{$ticket->id}/attachments";
 
         $local = Storage::disk(PendingUpload::DISK);
-        $public = Storage::disk('public');
+        // Revisi R3: lampiran tiket disimpan privat.
+        $public = Storage::disk(TicketAttachment::DISK);
 
         $copied = [];
         $rows = [];

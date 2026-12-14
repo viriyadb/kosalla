@@ -70,7 +70,8 @@ class TicketCommentUploadLinkTest extends ApiTestCase
             $this->assertSame($user->id, (int) $row->uploaded_by);
             $this->assertSame(8, (int) $row->size);
             $this->assertStringStartsWith("tickets/{$ticket->id}/comments/{$commentId}/", $row->path);
-            Storage::disk('public')->assertExists($row->path);
+            // Revisi R3: lampiran disimpan di disk privat.
+            Storage::disk(TicketAttachment::DISK)->assertExists($row->path);
         }
 
         $this->assertSame(0, PendingUpload::count());
