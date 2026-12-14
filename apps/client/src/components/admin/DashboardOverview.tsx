@@ -10,7 +10,6 @@ import {
   Download,
   FileDown,
   Inbox,
-  Info,
   PlusCircle,
   RefreshCw,
   Ticket as TicketIcon,
@@ -29,6 +28,7 @@ import { getOrganizations } from "@/lib/organizations";
 import { downloadPdf, reportFallbackName, reportPdfUrl } from "@/lib/ticket-pdf";
 import { cn } from "@/lib/utils";
 import { StatusDonut } from "./StatusDonut";
+import ResolutionTimeCard from "@/components/admin/ResolutionTimeCard";
 
 const REFRESH_MS = 10_000;
 const ORG_KEY = "kosalla_admin_dash_org";
@@ -276,48 +276,13 @@ export function DashboardOverview() {
 
         {/* SLA + activity */}
         <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-2">
-          <h3 className="text-sm font-bold text-slate-900">Waktu Penyelesaian (SLA)</h3>
-          <div className="mt-2 flex items-end gap-3">
-            <span className="text-3xl font-extrabold leading-none text-slate-900">
-              {formatHours(metrics.avgResolutionMs)}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Rata-rata waktu penyelesaian (dibuat → closed) · target SLA {metrics.targetHours} jam
-          </p>
-
-          {/* SLA progress (proporsi dalam SLA) */}
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-            <div
-              className={cn(
-                "h-full rounded-full transition-all",
-                (metrics.slaPct ?? 0) >= 80 ? "bg-emerald-500" : (metrics.slaPct ?? 0) >= 50 ? "bg-amber-500" : "bg-rose-500"
-              )}
-              style={{ width: `${metrics.slaPct ?? 0}%` }}
-            />
-          </div>
-          <div className="mt-3 flex items-center gap-6">
-            <div>
-              <span className="text-lg font-bold text-emerald-600">
-                {metrics.slaPct != null ? `${metrics.slaPct}%` : "—"}
-              </span>
-              <span className="ml-1.5 text-xs text-slate-500">dalam SLA</span>
-            </div>
-            <div>
-              <span className="text-lg font-bold text-rose-600">{metrics.breachedCount}</span>
-              <span className="ml-1.5 text-xs text-slate-500">melebihi SLA</span>
-            </div>
-          </div>
-
-          {/* penjelasan SLA */}
-          <p className="mt-3 flex items-start gap-1.5 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
-            <Info className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
-            <span>
-              <b className="font-semibold text-slate-600">Lewat SLA</b> = waktu penyelesaian (dibuat → closed) melebihi target{" "}
-              {metrics.targetHours} jam. Tiket yang <b className="font-semibold text-slate-600">belum closed</b> dihitung dari
-              lama berjalan sejak dibuat — jadi tiket lama yang belum selesai otomatis “Lewat SLA”.
-            </span>
-          </p>
+          {/* Revisi B11: tanpa kata SLA (SLA dua arah ada di Penilaian SLA). */}
+          <ResolutionTimeCard
+            avgLabel={formatHours(metrics.avgResolutionMs)}
+            targetHours={metrics.targetHours}
+            pct={metrics.slaPct ?? null}
+            late={metrics.breachedCount}
+          />
 
           {/* real-time activity */}
           <h4 className="mt-5 mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
