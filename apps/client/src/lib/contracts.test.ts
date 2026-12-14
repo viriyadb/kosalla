@@ -87,6 +87,18 @@ describe("lib/contracts", () => {
     await expect(getContracts()).rejects.toThrow("Boom");
   });
 
+  it("keeps the 422 field errors so the form can show them under the field (revisi F2)", async () => {
+    mockFetch({ message: "Nomor kontrak UJI-001 sudah dipakai.", errors: { contract_number: ["Nomor kontrak UJI-001 sudah dipakai."] } }, false, 422);
+
+    const err = (await createContract({ organization_id: 2, contract_number: "UJI-001", start_date: "2026-12-01", end_date: "2027-12-01" }).catch((e) => e)) as Error & {
+      status?: number;
+      errors?: Record<string, string[]>;
+    };
+    expect(err.message).toBe("Nomor kontrak UJI-001 sudah dipakai.");
+    expect(err.status).toBe(422);
+    expect(err.errors?.contract_number[0]).toBe("Nomor kontrak UJI-001 sudah dipakai.");
+  });
+
   it("throws Unauthenticated when there is no token", async () => {
     localStorage.removeItem("kosalla_token");
     mockFetch({ data: [] });

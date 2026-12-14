@@ -22,7 +22,13 @@ async function apiFetch(path: string, init: RequestInit = {}) {
   });
 
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(httpErrorMessage(res.status, json));
+  // status + errors (422 per kolom) ikut, supaya form bisa menaruh pesan di bawah kolomnya (revisi F2).
+  if (!res.ok) {
+    throw Object.assign(new Error(httpErrorMessage(res.status, json)), {
+      status: res.status,
+      errors: (json as { errors?: Record<string, string[]> } | null)?.errors,
+    });
+  }
   return json;
 }
 
