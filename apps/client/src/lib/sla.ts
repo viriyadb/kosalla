@@ -14,6 +14,8 @@ export type SlaSettingsInput = {
   work_end: string;
   /** Tanggal libur "YYYY-MM-DD". */
   holidays: string[];
+  /** Revisi B3: pengingat "Masih kami kerjakan" setelah N hari kerja (1–10). */
+  hold_reminder_days?: number;
 };
 export type SlaSettings = SlaSettingsInput & { work_hours_label: string; updated_at: string | null; can_edit: boolean };
 

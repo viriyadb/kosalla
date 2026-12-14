@@ -79,3 +79,13 @@ Artisan::command('tickets:ceo-digest', function () {
 })->purpose('Email ringkasan harian tiket untuk CEO');
 
 Schedule::command('tickets:ceo-digest')->dailyAt('17:00')->timezone('Asia/Jakarta');
+
+// Revisi pasca-E2E B3: pengingat "Masih kami kerjakan" ke PIC + Team Lead,
+// sekali per giliran, setelah batas hari kerja (diatur Admin). Tidak mengubah SLA.
+// Butuh cron server: * * * * * php artisan schedule:run.
+Artisan::command('tickets:hold-reminder', function () {
+    $n = app(\App\Services\Sla\HoldReminderService::class)->run(now());
+    $this->info("Tiket diingatkan: {$n}");
+})->purpose('Lonceng pengingat tiket "Masih kami kerjakan" yang belum ada kabar');
+
+Schedule::command('tickets:hold-reminder')->everyTenMinutes()->withoutOverlapping(10);

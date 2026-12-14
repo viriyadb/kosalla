@@ -39,6 +39,7 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
     work_start: value.work_start,
     work_end: value.work_end,
     holidays: value.holidays,
+    hold_reminder_days: value.hold_reminder_days ?? 1,
   });
   const [newHoliday, setNewHoliday] = useState("");
   const [saving, setSaving] = useState(false);
@@ -114,6 +115,24 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
           24 jam
         </label>
       </fieldset>
+      {/* Revisi B3: pengingat lonceng, tidak memengaruhi penilaian SLA. */}
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-slate-800">
+          <span className="font-semibold">Pengingat bila belum ada kabar ke customer setelah</span>
+          <input
+            type="number"
+            min={1}
+            max={10}
+            aria-label="Hari pengingat"
+            className={input}
+            disabled={ro}
+            value={form.hold_reminder_days ?? 1}
+            onChange={(e) => set("hold_reminder_days", Number(e.target.value))}
+          />
+          <span>hari kerja</span>
+        </div>
+        <p className="text-xs text-slate-500">Untuk balasan &quot;Masih kami kerjakan&quot;: PIC dan Team Lead mendapat lonceng sekali. Tidak dinilai sebagai SLA.</p>
+      </div>
 
       {form.business_hours && (
         <div className="space-y-4 rounded-xl border border-slate-200 p-4">

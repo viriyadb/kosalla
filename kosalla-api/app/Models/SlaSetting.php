@@ -19,13 +19,14 @@ class SlaSetting extends Model
 
     protected $fillable = [
         'viriya_value', 'viriya_unit', 'customer_value', 'customer_unit', 'business_hours',
-        'work_days', 'work_start', 'work_end', 'holidays', 'updated_by',
+        'work_days', 'work_start', 'work_end', 'holidays', 'updated_by', 'hold_reminder_days',
     ];
 
     protected $casts = [
         'viriya_value'   => 'integer',
         'customer_value' => 'integer',
         'business_hours' => 'boolean',
+        'hold_reminder_days' => 'integer',
         'work_days'      => 'array',
         'holidays'       => 'array',
     ];
@@ -38,7 +39,16 @@ class SlaSetting extends Model
         'business_hours' => true,
         'work_start'     => '08:00',
         'work_end'       => '17:00',
+        'hold_reminder_days' => 1,
     ];
+
+    /** Revisi B3: menit kerja sebelum pengingat "Masih kami kerjakan" dikirim. */
+    public function holdReminderMinutes(): int
+    {
+        $days = max(1, (int) ($this->hold_reminder_days ?: 1));
+
+        return $days * ($this->business_hours ? $this->minutesPerDay() : 1440);
+    }
 
     public static function current(): self
     {

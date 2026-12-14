@@ -19,6 +19,17 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("SlaSettingsForm", () => {
+  it("saves the 'Masih kami kerjakan' reminder limit (revisi B3)", async () => {
+    save.mockResolvedValue({ ...base, hold_reminder_days: 3 });
+    render(<SlaSettingsForm value={{ ...base, hold_reminder_days: 1 }} onSaved={() => {}} />);
+
+    expect(screen.getByText(/Pengingat bila belum ada kabar ke customer setelah/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Hari pengingat"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ hold_reminder_days: 3 })));
+  });
+
   it("saves the edited targets", async () => {
     save.mockResolvedValue({ ...base, viriya_value: 2, business_hours: false });
     const onSaved = vi.fn();
@@ -29,7 +40,7 @@ describe("SlaSettingsForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(save).toHaveBeenCalledWith({ viriya_value: 2, viriya_unit: "jam", customer_value: 3, customer_unit: "hari", business_hours: false, ...hours });
+    expect(save).toHaveBeenCalledWith({ viriya_value: 2, viriya_unit: "jam", customer_value: 3, customer_unit: "hari", business_hours: false, ...hours, hold_reminder_days: 1 });
   });
 
   it("is read-only for the CEO", () => {

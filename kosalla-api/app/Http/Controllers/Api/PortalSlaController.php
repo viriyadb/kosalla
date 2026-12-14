@@ -49,7 +49,13 @@ class PortalSlaController extends Controller
             'work_end'       => ['sometimes', 'required', 'date_format:H:i', 'after:work_start'],
             'holidays'       => ['sometimes', 'array', 'max:366'],
             'holidays.*'     => ['date_format:Y-m-d'],
+            // Revisi B3: pengingat "Masih kami kerjakan" setelah N hari kerja.
+            'hold_reminder_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:10'],
         ], [
+            'hold_reminder_days.required' => 'Batas pengingat wajib diisi.',
+            'hold_reminder_days.integer' => 'Batas pengingat harus berupa angka bulat.',
+            'hold_reminder_days.min' => 'Batas pengingat minimal 1 hari.',
+            'hold_reminder_days.max' => 'Batas pengingat maksimal 10 hari.',
             'work_days.required' => 'Pilih minimal satu hari kerja.',
             'work_days.min' => 'Pilih minimal satu hari kerja.',
             'work_days.*.between' => 'Hari kerja tidak dikenal.',
@@ -133,6 +139,7 @@ class PortalSlaController extends Controller
             'work_end'       => $set->work_end ?: '17:00',
             'holidays'       => $set->holidayDates(),
             'work_hours_label' => $set->workHoursLabel(),
+            'hold_reminder_days' => (int) ($set->hold_reminder_days ?: 1),
             'updated_at'     => $set->updated_at?->toISOString(),
             'can_edit'       => (int) $request->user()->master_role_id === 1,
         ];

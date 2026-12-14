@@ -154,7 +154,13 @@ class SlaReportService
      * @param  array<int,int>  $ticketIds
      * @return array<int, array<int, array{at: Carbon, side: string, hold: bool}>>
      */
-    private function messages(array $ticketIds): array
+    /**
+     * Pesan publik per tiket untuk SlaTurnService (dipakai juga pengingat B3).
+     *
+     * @param  array<int,int>  $ticketIds
+     * @return array<int, list<array{at: Carbon, side: string, hold: bool}>>
+     */
+    public function messages(array $ticketIds): array
     {
         if (empty($ticketIds)) {
             return [];
