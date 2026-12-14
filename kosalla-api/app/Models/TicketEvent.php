@@ -21,6 +21,8 @@ class TicketEvent extends Model
     public const REOPENED = 'reopened';
     /** Tiket proyek ber-PM masuk antrean Distribusi Tiket (fitur 12). to_user_id = PM. */
     public const PM_QUEUED = 'pm_queued';
+    /** Revisi B7: pelapor dipindah ke rekan satu organisasi saat akunnya dinonaktifkan. */
+    public const REPORTER_CHANGED = 'reporter_changed';
 
     /** Kejadian yang berarti seseorang MENERIMA tiket (untuk "terakhir dapat tiket"). */
     public const RECEIVING_TYPES = [self::PIC_AUTO, self::PIC_CHANGED];

@@ -30,6 +30,7 @@ class TicketHistoryService
         TicketEvent::PIC_CHANGED,
         TicketEvent::CLOSED,
         TicketEvent::REOPENED,
+        TicketEvent::REPORTER_CHANGED,
     ];
 
     private const CLOSE_ROLE_LABEL = [
@@ -149,6 +150,7 @@ class TicketHistoryService
             TicketEvent::CLOSED      => "Ditutup oleh {$actor}" . $this->closeRole($e),
             TicketEvent::REOPENED    => "Dibuka kembali oleh {$actor}",
             TicketEvent::PM_QUEUED   => 'Masuk antrean Distribusi Tiket',
+            TicketEvent::REPORTER_CHANGED => 'Pelapor dipindah: ' . $this->userName($e->from_user_id, $users) . ' → ' . $this->userName($e->to_user_id, $users),
             default                  => $e->type,
         };
     }
@@ -184,6 +186,7 @@ class TicketHistoryService
             TicketEvent::PIC_CHANGED => 'Tiket kini ditangani ' . $this->userName($e->to_user_id, $users),
             TicketEvent::CLOSED      => "Ditutup oleh {$actor}",
             TicketEvent::REOPENED    => "Dibuka kembali oleh {$actor}",
+            TicketEvent::REPORTER_CHANGED => 'Pelapor kini ' . $this->userName($e->to_user_id, $users),
             default                  => $e->type,
         };
     }

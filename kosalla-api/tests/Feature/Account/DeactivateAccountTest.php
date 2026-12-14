@@ -238,4 +238,95 @@ class DeactivateAccountTest extends ApiTestCase
         $this->assertSame('Keluar', $rows[$cust->id]['deactivation_reason']);
         $this->assertTrue($rows[$this->admin->id]['is_active']);
     }
+
+    // --- B7 (revisi pasca-E2E): customer yang masih punya tiket terbuka ---
+
+    /** Customer + 2 tiket terbuka + 1 tiket closed, rekan satu org, customer org lain. */
+    private function b7Scene(): array
+    {
+        $cust = $this->customerWithPassword();
+        $cust->forceFill(['name' => 'Customer Uji'])->save();
+        $budi = $this->userWithRole('custstaff', ['organization_id' => $cust->organization_id, 'name' => 'Budi Santoso']);
+        $open = collect([1, 2])->map(fn () => Ticket::factory()->create(['organization_id' => $cust->organization_id, 'created_by' => $cust->id, 'status' => 'open']));
+        Ticket::factory()->create(['organization_id' => $cust->organization_id, 'created_by' => $cust->id, 'status' => 'closed']);
+
+        return [$cust, $budi, $open];
+    }
+
+    public function test_open_tickets_endpoint_lists_count_and_colleagues(): void
+    {
+        [$cust, $budi] = $this->b7Scene();
+        $this->userWithRole('custstaff', ['organization_id' => $cust->organization_id, 'deactivated_at' => now()]);
+        Sanctum::actingAs($this->admin);
+
+        $res = $this->getJson("/api/admin/users/{$cust->id}/open-tickets")->assertOk()->json('data');
+        $this->assertSame(2, $res['count']);
+        $this->assertSame([$budi->id], array_column($res['colleagues'], 'id'));
+    }
+
+    public function test_customer_with_open_tickets_needs_a_choice(): void
+    {
+        [$cust] = $this->b7Scene();
+
+        $this->deactivate($cust)->assertStatus(422)
+            ->assertJsonPath('message', 'Akun ini masih punya 2 tiket terbuka. Pilih: pindahkan pelapor atau tutup tiketnya.');
+        $this->assertTrue($cust->fresh()->isActive());
+    }
+
+    public function test_move_reporter_to_a_colleague(): void
+    {
+        [$cust, $budi, $open] = $this->b7Scene();
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson("/api/admin/users/{$cust->id}/deactivate", ['reason' => 'Keluar', 'ticket_action' => 'move', 'new_reporter_id' => $budi->id])->assertOk();
+
+        $this->assertFalse($cust->fresh()->isActive());
+        foreach ($open as $t) {
+            $this->assertSame($budi->id, (int) $t->fresh()->created_by);
+            $ev = \App\Models\TicketEvent::where('ticket_id', $t->id)->where('type', 'reporter_changed')->firstOrFail();
+            $this->assertSame($this->admin->id, (int) $ev->actor_id);
+        }
+        $history = app(\App\Services\TicketHistoryService::class);
+        $this->assertContains('Pelapor dipindah: Customer Uji → Budi Santoso', array_column($history->forStaff($open[0]->fresh()), 'title'));
+        $this->assertContains('Pelapor kini Budi Santoso', array_column($history->forCustomer($open[0]->fresh()), 'title'));
+    }
+
+    public function test_close_all_open_tickets_with_a_note(): void
+    {
+        [$cust, , $open] = $this->b7Scene();
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson("/api/admin/users/{$cust->id}/deactivate", ['reason' => 'Keluar', 'ticket_action' => 'close'])->assertOk();
+
+        foreach ($open as $t) {
+            $t = $t->fresh();
+            $this->assertSame('closed', $t->status);
+            $this->assertSame($this->admin->id, (int) $t->closed_by);
+            $this->assertSame('Ditutup karena akun pelapor dinonaktifkan: Keluar',
+                \App\Models\TicketEvent::where('ticket_id', $t->id)->where('type', 'closed')->value('note'));
+        }
+    }
+
+    public function test_invalid_colleague_is_rejected_and_nothing_changes(): void
+    {
+        [$cust, , $open] = $this->b7Scene();
+        $outsider = $this->userWithRole('custstaff', ['organization_id' => Organization::factory()->create()->id]);
+        $gone = $this->userWithRole('custstaff', ['organization_id' => $cust->organization_id, 'deactivated_at' => now()]);
+        Sanctum::actingAs($this->admin);
+
+        foreach ([$outsider->id, $gone->id, $cust->id, null] as $id) {
+            $this->postJson("/api/admin/users/{$cust->id}/deactivate", ['reason' => 'Keluar', 'ticket_action' => 'move', 'new_reporter_id' => $id])
+                ->assertStatus(422)->assertJsonPath('message', 'Pilih rekan aktif dari organisasi yang sama.');
+        }
+        $this->assertTrue($cust->fresh()->isActive());
+        $this->assertSame($cust->id, (int) $open[0]->fresh()->created_by);
+    }
+
+    public function test_customer_without_open_tickets_keeps_the_old_flow(): void
+    {
+        $cust = $this->customerWithPassword();
+        Ticket::factory()->create(['organization_id' => $cust->organization_id, 'created_by' => $cust->id, 'status' => 'closed']);
+
+        $this->deactivate($cust)->assertOk();
+    }
 }

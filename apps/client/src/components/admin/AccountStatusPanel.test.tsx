@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 
-vi.mock("@/lib/users", () => ({ deactivateUser: vi.fn(), activateUser: vi.fn() }));
+vi.mock("@/lib/users", () => ({ deactivateUser: vi.fn(), activateUser: vi.fn(), getOpenTickets: vi.fn() }));
 
-import { activateUser, deactivateUser } from "@/lib/users";
+import { activateUser, deactivateUser, getOpenTickets } from "@/lib/users";
 import AccountStatusPanel from "./AccountStatusPanel";
 
 const deact = vi.mocked(deactivateUser);
@@ -12,6 +12,7 @@ const act = vi.mocked(activateUser);
 beforeEach(() => {
   deact.mockReset();
   act.mockReset();
+  vi.mocked(getOpenTickets).mockReset().mockResolvedValue({ count: 0, colleagues: [] });
 });
 afterEach(() => cleanup());
 
@@ -58,5 +59,42 @@ describe("AccountStatusPanel", () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ id: 5, is_active: true }));
     expect(act).toHaveBeenCalledWith(5);
+  });
+
+  // --- B7 (revisi pasca-E2E): customer yang masih punya tiket terbuka ---
+
+  it("asks what to do with a customer's open tickets, then moves the reporter", async () => {
+    vi.mocked(getOpenTickets).mockResolvedValue({ count: 11, colleagues: [{ id: 8, name: "Budi Santoso", email: "budi@pt.co.id" }] });
+    deact.mockResolvedValue({ id: 5, is_active: false } as never);
+    render(<AccountStatusPanel user={{ id: 5, is_active: true, master_role_id: 3 }} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Nonaktifkan akun" }));
+    expect(await screen.findByText("Akun ini masih punya 11 tiket terbuka")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Alasan"), { target: { value: "Keluar" } });
+    fireEvent.click(screen.getByLabelText("Pindahkan pelapor ke rekan satu organisasi"));
+    fireEvent.change(screen.getByLabelText("Rekan pengganti"), { target: { value: "8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pindahkan & nonaktifkan" }));
+
+    await waitFor(() => expect(deact).toHaveBeenCalledWith(5, "Keluar", { ticket_action: "move", new_reporter_id: 8 }));
+  });
+
+  it("can close the open tickets instead", async () => {
+    vi.mocked(getOpenTickets).mockResolvedValue({ count: 2, colleagues: [] });
+    deact.mockResolvedValue({ id: 5, is_active: false } as never);
+    render(<AccountStatusPanel user={{ id: 5, is_active: true, master_role_id: 3 }} onSaved={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Nonaktifkan akun" }));
+    await screen.findByText("Akun ini masih punya 2 tiket terbuka");
+    fireEvent.change(screen.getByLabelText("Alasan"), { target: { value: "Keluar" } });
+    fireEvent.click(screen.getByLabelText("Tutup semua tiketnya dengan catatan"));
+    fireEvent.click(screen.getByRole("button", { name: "Tutup & nonaktifkan" }));
+
+    await waitFor(() => expect(deact).toHaveBeenCalledWith(5, "Keluar", { ticket_action: "close" }));
+  });
+
+  it("staff accounts never ask about reported tickets", () => {
+    render(<AccountStatusPanel user={{ id: 5, is_active: true, master_role_id: 2 }} onSaved={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Nonaktifkan akun" }));
+    expect(getOpenTickets).not.toHaveBeenCalled();
   });
 });

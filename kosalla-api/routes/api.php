@@ -259,6 +259,7 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
             Route::apiResource('users', AdminUserController::class);
             // Nonaktifkan akun (fitur 17)
             Route::post('users/{user}/deactivate', [AdminUserController::class, 'deactivate']);
+            Route::get('users/{user}/open-tickets', [AdminUserController::class, 'openTickets']);
             Route::post('users/{user}/activate', [AdminUserController::class, 'activate']);
 
             // Admin: ticket overview per organisasi (dashboard SLA, cross-org)

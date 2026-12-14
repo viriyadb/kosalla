@@ -7,6 +7,7 @@ use App\Http\Requests\AdminUser\StoreUserRequest;
 use App\Http\Requests\AdminUser\UpdateUserRequest;
 use App\Models\Ticket;
 use App\Models\TicketComment;
+use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Assignment\PicPicker;
 use Illuminate\Support\Facades\DB;
@@ -107,12 +108,30 @@ class AdminUserController extends Controller
     {
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:500'],
+            'ticket_action' => ['nullable', 'in:move,close'],
+            'new_reporter_id' => ['nullable', 'integer'],
         ], [
             'reason.required' => 'Alasan wajib diisi.',
         ]);
 
         if ((int) $user->id === (int) $request->user()->id) {
             return response()->json(['message' => 'Tidak bisa menonaktifkan akun sendiri.'], 422);
+        }
+
+        // Revisi B7: customer dengan tiket terbuka → pindahkan pelapor atau tutup tiketnya.
+        $openReported = $this->openReportedTickets($user);
+        $newReporter = null;
+        if ($openReported->isNotEmpty()) {
+            $action = $data['ticket_action'] ?? null;
+            if ($action === null) {
+                return response()->json(['message' => "Akun ini masih punya {$openReported->count()} tiket terbuka. Pilih: pindahkan pelapor atau tutup tiketnya."], 422);
+            }
+            if ($action === 'move') {
+                $newReporter = $this->colleagues($user)->firstWhere('id', (int) ($data['new_reporter_id'] ?? 0));
+                if (!$newReporter) {
+                    return response()->json(['message' => 'Pilih rekan aktif dari organisasi yang sama.'], 422);
+                }
+            }
         }
 
         $active = Ticket::where('assigned_to', $user->id)
@@ -128,7 +147,27 @@ class AdminUserController extends Controller
             return response()->json(['message' => $pmBlock], 422);
         }
 
-        DB::transaction(function () use ($user, $request, $data) {
+        DB::transaction(function () use ($user, $request, $data, $openReported, $newReporter) {
+            $admin = $request->user();
+            foreach ($openReported as $t) {
+                if ($newReporter) {
+                    $t->forceFill(['created_by' => $newReporter->id])->save();
+                    TicketEvent::record($t, TicketEvent::REPORTER_CHANGED, [
+                        'actor_id'     => $admin->id,
+                        'from_user_id' => $user->id,
+                        'to_user_id'   => $newReporter->id,
+                        'note'         => trim($data['reason']),
+                    ]);
+                } else {
+                    $t->forceFill(['status' => 'closed', 'closed_at' => now(), 'closed_by' => $admin->id])->save();
+                    TicketEvent::record($t, TicketEvent::CLOSED, [
+                        'actor_id' => $admin->id,
+                        'note'     => 'Ditutup karena akun pelapor dinonaktifkan: ' . trim($data['reason']),
+                        'meta'     => ['as' => 'superadmin'],
+                    ]);
+                }
+            }
+
             $user->forceFill([
                 'deactivated_at'      => now(),
                 'deactivated_by'      => $request->user()->id,
@@ -140,6 +179,44 @@ class AdminUserController extends Controller
         });
 
         return response()->json(['data' => $user->fresh()->load(['organization', 'location', 'masterRole'])]);
+    }
+
+    /** GET /api/admin/users/{user}/open-tickets (revisi B7): jumlah tiket terbuka yang ia laporkan + rekan pengganti. */
+    public function openTickets(User $user)
+    {
+        return response()->json(['data' => [
+            'count'      => $this->openReportedTickets($user)->count(),
+            'colleagues' => $this->colleagues($user)->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email])->values(),
+        ]]);
+    }
+
+    /** Tiket terbuka yang dilaporkan customer ini (staf: selalu kosong). */
+    private function openReportedTickets(User $user)
+    {
+        if ((int) $user->master_role_id !== 3) {
+            return collect();
+        }
+
+        return Ticket::where('created_by', $user->id)
+            ->whereNotIn('status', PicPicker::CLOSED_STATUSES)
+            ->whereNull('closed_at')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /** Rekan customer aktif satu organisasi (calon pelapor pengganti). */
+    private function colleagues(User $user)
+    {
+        if ((int) $user->master_role_id !== 3 || !$user->organization_id) {
+            return collect();
+        }
+
+        return User::where('master_role_id', 3)
+            ->where('organization_id', $user->organization_id)
+            ->where('id', '!=', $user->id)
+            ->active()
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
     }
 
     /** Proyek aktif yang dipegang user sebagai PM, atau proyek yang tiketnya masih menunggu distribusi. */

@@ -71,9 +71,20 @@ export async function deleteUser(id: number) {
 }
 
 /** Nonaktifkan akun (fitur 17): alasan wajib. */
-export async function deactivateUser(id: number, reason: string): Promise<AdminUser> {
-  const res = await apiFetch(`/api/admin/users/${id}/deactivate`, { method: "POST", body: JSON.stringify({ reason }) });
+/** Revisi B7: untuk customer yang masih punya tiket terbuka. */
+export type ReporterAction = { ticket_action: "move"; new_reporter_id: number } | { ticket_action: "close" };
+
+export async function deactivateUser(id: number, reason: string, action?: ReporterAction): Promise<AdminUser> {
+  const res = await apiFetch(`/api/admin/users/${id}/deactivate`, { method: "POST", body: JSON.stringify({ reason, ...action }) });
   return res.data as AdminUser;
+}
+
+export type OpenTickets = { count: number; colleagues: { id: number; name: string; email: string | null }[] };
+
+/** Tiket terbuka yang dilaporkan akun ini + rekan satu organisasi (revisi B7). */
+export async function getOpenTickets(id: number): Promise<OpenTickets> {
+  const res = await apiFetch(`/api/admin/users/${id}/open-tickets`);
+  return (res?.data ?? { count: 0, colleagues: [] }) as OpenTickets;
 }
 
 export async function activateUser(id: number): Promise<AdminUser> {
