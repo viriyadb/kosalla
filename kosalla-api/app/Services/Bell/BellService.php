@@ -146,6 +146,14 @@ class BellService
                     : ($ticket->team_group_id ? $this->recipients->divisionLeads((int) $ticket->team_group_id, (int) $ticket->organization_id) : []);
                 $this->push($to, 'customer_reply', $ticket, 'Customer membalas', "{$ref} · {$sender->name}: \"{$excerpt}\"", $actorId);
 
+                // Revisi B1: PIC sedang tidak tersedia → Team Lead divisi ikut diberi tahu.
+                $leads = $this->recipients->leadsWhenPicAway($ticket);
+                if ($leads->isNotEmpty()) {
+                    $label = $this->recipients->picAwayLabel($ticket);
+                    $pic = User::whereKey($ticket->assigned_to)->value('name') ?? 'PIC';
+                    $this->push($leads, 'customer_reply_away', $ticket, "Customer membalas · PIC sedang {$label}", "{$ref} · {$pic} {$label}. Balas atau alihkan tiket ini.", $actorId);
+                }
+
                 return;
             }
 

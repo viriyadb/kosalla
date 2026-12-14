@@ -372,6 +372,14 @@ class TicketCommentController extends Controller
                 $recipients = $recipients->push($assignee)->unique('id')->values();
             }
 
+            // Revisi B1: customer membalas saat PIC tidak tersedia → Team Lead divisi ikut.
+            if (!$isSenderInternal && !$isInternalComment) {
+                $recipients = $recipients
+                    ->merge($service->leadsWhenPicAway($ticket)->filter(fn ($u) => !empty($u->email)))
+                    ->unique('id')
+                    ->values();
+            }
+
             // KOMENTAR INTERNAL: kunci penerima HANYA internal role (1/2).
             // Custstaff — walau anggota team_group_user atau assignee — TIDAK
             // boleh menerima catatan internal. Filter di akhir menjaga semua jalur.

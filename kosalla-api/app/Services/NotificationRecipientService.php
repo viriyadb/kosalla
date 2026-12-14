@@ -124,6 +124,41 @@ class NotificationRecipientService
      */
     public function divisionLeads(int $teamGroupId, int $organizationId): Collection
     {
+        return $this->divisionLeadsQuery($teamGroupId, $organizationId);
+    }
+
+    /**
+     * Revisi B1: label ketidaktersediaan PIC tiket saat ini ("Cuti s.d. 18 Des"),
+     * atau null bila tiket tanpa PIC / PIC tersedia.
+     */
+    public function picAwayLabel(Ticket $ticket, ?\Carbon\CarbonInterface $at = null): ?string
+    {
+        if (!$ticket->assigned_to) {
+            return null;
+        }
+        $away = app(\App\Services\Assignment\AvailabilityChecker::class)
+            ->unavailable([(int) $ticket->assigned_to], $at ?? now());
+
+        return $away[(int) $ticket->assigned_to] ?? null;
+    }
+
+    /**
+     * Revisi B1: Team Lead divisi tiket yang ikut diberi tahu balasan customer
+     * selama PIC tidak tersedia. Kosong bila PIC tersedia atau tiket tanpa divisi.
+     *
+     * @return Collection<int, User>
+     */
+    public function leadsWhenPicAway(Ticket $ticket, ?\Carbon\CarbonInterface $at = null): Collection
+    {
+        if (!$ticket->team_group_id || $this->picAwayLabel($ticket, $at) === null) {
+            return collect();
+        }
+
+        return $this->divisionLeads((int) $ticket->team_group_id, (int) $ticket->organization_id);
+    }
+
+    private function divisionLeadsQuery(int $teamGroupId, int $organizationId): Collection
+    {
         return User::whereHas('teamGroups', function ($q) use ($teamGroupId) {
             $q->where('team_groups.id', $teamGroupId)
                 ->where('team_group_user.role', 'team-lead')

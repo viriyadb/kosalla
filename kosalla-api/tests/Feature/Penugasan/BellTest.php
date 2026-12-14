@@ -95,6 +95,54 @@ class BellTest extends ApiTestCase
         $this->assertSame(['Customer membalas'], $this->titles($this->s['lead']));
     }
 
+    // --- B1 (revisi pasca-E2E): customer membalas saat PIC tidak tersedia → juga ke Team Lead ---
+
+    private function sariTicket(array $attrs = []): Ticket
+    {
+        return Ticket::factory()->create(array_merge([
+            'organization_id' => $this->s['org']->id, 'team_group_id' => $this->s['db']->id,
+            'assigned_to' => $this->s['sari']->id, 'created_by' => $this->s['cust']->id, 'status' => 'open',
+        ], $attrs));
+    }
+
+    public function test_customer_reply_while_pic_on_leave_rings_and_mails_the_lead(): void
+    {
+        $t = $this->sariTicket();
+        \App\Models\UserUnavailability::create(['user_id' => $this->s['sari']->id, 'until_date' => now('Asia/Jakarta')->addDays(2)->toDateString(), 'reason' => 'Cuti']);
+
+        $this->comment($this->s['cust'], $t, ['body' => '<p>Halo?</p>']);
+
+        $this->assertSame(['Customer membalas'], $this->titles($this->s['sari']));
+        $leadTitles = $this->titles($this->s['lead']);
+        $this->assertCount(1, $leadTitles);
+        $this->assertStringStartsWith('Customer membalas · PIC sedang Cuti s.d.', $leadTitles[0]);
+        $n = $this->s['lead']->fresh()->notifications()->first();
+        $this->assertSame('customer_reply_away', $n->data['kind']);
+        $this->assertStringContainsString('Sari Wulandari', $n->data['message']);
+        $this->assertStringContainsString('Balas atau alihkan tiket ini.', $n->data['message']);
+        Notification::assertSentTo($this->s['lead'], \App\Notifications\TicketChatNotification::class);
+    }
+
+    public function test_pic_available_does_not_involve_the_lead(): void
+    {
+        $t = $this->sariTicket();
+
+        $this->comment($this->s['cust'], $t, ['body' => '<p>Halo?</p>']);
+
+        // Lonceng hanya ke PIC; email TL tetap mengikuti siaran tim seperti sebelumnya.
+        $this->assertSame([], $this->titles($this->s['lead']));
+    }
+
+    public function test_pic_away_on_ticket_without_division_is_safe(): void
+    {
+        $t = $this->sariTicket(['team_group_id' => null]);
+        \App\Models\UserUnavailability::create(['user_id' => $this->s['sari']->id, 'until_date' => now('Asia/Jakarta')->addDays(2)->toDateString(), 'reason' => 'Cuti']);
+
+        $this->comment($this->s['cust'], $t, ['body' => '<p>Halo?</p>']);
+
+        $this->assertSame([], $this->titles($this->s['lead']));
+    }
+
     public function test_mention_rings_the_mentioned_colleague(): void
     {
         $t = $this->createTicket();
