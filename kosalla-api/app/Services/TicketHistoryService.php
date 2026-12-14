@@ -66,8 +66,16 @@ class TicketHistoryService
             ->filter(fn (TicketEvent $e) => in_array($e->type, self::CUSTOMER_TYPES, true));
         [$users] = $this->lookups($events);
 
-        return $events->map(function (TicketEvent $e) use ($users) {
-            $item = $this->item($e, $this->customerTitle($e, $users), null, $users);
+        // Revisi B13: hanya PIC terakhir yang disebut namanya; pergantian sebelumnya internal.
+        $lastPicEventId = $events
+            ->filter(fn (TicketEvent $e) => in_array($e->type, [TicketEvent::PIC_AUTO, TicketEvent::PIC_CHANGED], true))
+            ->last()?->id;
+
+        return $events->map(function (TicketEvent $e) use ($users, $lastPicEventId) {
+            $title = str_starts_with($e->type, 'pic_') && $e->id !== $lastPicEventId
+                ? 'Ditangani tim Viriya'
+                : $this->customerTitle($e, $users);
+            $item = $this->item($e, $title, null, $users);
 
             // Siapa yang memilih/mengganti PIC (Team Lead) adalah info internal.
             if (str_starts_with($e->type, 'pic_')) {

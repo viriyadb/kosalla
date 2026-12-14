@@ -86,7 +86,8 @@ class TicketHistoryServiceTest extends ApiTestCase
 
         $this->assertSame([
             ['created', 'Tiket dibuat oleh Hendra Gunawan', null],
-            ['pic_auto', 'Tiket ditangani Sari Wulandari', null],
+            // Revisi B13: PIC sebelumnya tidak disebut namanya ke customer.
+            ['pic_auto', 'Ditangani tim Viriya', null],
             ['pic_changed', 'Tiket kini ditangani Andi Pratama', null],
             ['closed', 'Ditutup oleh Andi Pratama', null],
             ['reopened', 'Dibuka kembali oleh Budi Santoso', null],

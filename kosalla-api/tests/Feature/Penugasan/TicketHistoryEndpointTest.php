@@ -65,6 +65,31 @@ class TicketHistoryEndpointTest extends ApiTestCase
         $this->assertStringNotContainsString('Divisi', $res->getContent());
     }
 
+    public function test_customer_only_sees_the_last_pic_name(): void
+    {
+        // Revisi B13: pergantian PIC adalah info internal; customer hanya tahu siapa yang sekarang.
+        [$ticket, , $team, $lead, $sari, $cust] = $this->scenario();
+        $andi = $this->member($team, 'engineer-staff', ['name' => 'Andi Engineer']);
+        $dina = $this->member($team, 'engineer-staff', ['name' => 'Dina DBA']);
+        foreach ([[$sari, $andi], [$andi, $dina]] as [$from, $to]) {
+            \App\Models\TicketEvent::record($ticket, \App\Models\TicketEvent::PIC_CHANGED, [
+                'actor_id' => $lead->id, 'from_user_id' => $from->id, 'to_user_id' => $to->id, 'reason' => 'Cuti',
+            ]);
+        }
+
+        Sanctum::actingAs($cust);
+        $res = $this->getJson("/api/portal/tickets/{$ticket->id}/history")->assertOk();
+        $pic = collect($res->json('data'))->whereIn('type', ['pic_auto', 'pic_changed'])->pluck('title')->values()->all();
+        $this->assertSame(['Ditangani tim Viriya', 'Ditangani tim Viriya', 'Tiket kini ditangani Dina DBA'], $pic);
+        $this->assertStringNotContainsString('Sari', $res->getContent());
+        $this->assertStringNotContainsString('Andi', $res->getContent());
+
+        Sanctum::actingAs($lead);
+        $staff = $this->getJson("/api/portal/tickets/{$ticket->id}/history")->assertOk()->getContent();
+        $this->assertStringContainsString('Sari Wulandari', $staff);
+        $this->assertStringContainsString('Andi Engineer', $staff);
+    }
+
     public function test_customer_of_other_org_is_forbidden(): void
     {
         [$ticket] = $this->scenario();
