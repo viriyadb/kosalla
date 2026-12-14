@@ -51,7 +51,11 @@ export default function AccountStatusPanel({ user, onSaved }: { user: StatusUser
     setAsking(true);
     if (isCustomer) {
       getOpenTickets(user.id)
-        .then(setOpen)
+        .then((o) => {
+          setOpen(o);
+          // Tanpa rekan aktif, memindahkan pelapor tidak mungkin → langsung "Tutup".
+          if (o.colleagues.length === 0) setChoice("close");
+        })
         .catch(() => setOpen(null));
     }
   }
@@ -99,9 +103,18 @@ export default function AccountStatusPanel({ user, onSaved }: { user: StatusUser
                 Kalau dinonaktifkan tanpa tindakan, balasan Viriya tidak sampai ke siapa pun dan SLA customer terus berjalan. Pilih yang dilakukan dengan tiketnya:
               </p>
               <label className="flex items-center gap-2 text-xs font-semibold">
-                <input type="radio" name={`ticket-action-${user.id}`} checked={choice === "move"} onChange={() => setChoice("move")} />
+                <input
+                  type="radio"
+                  name={`ticket-action-${user.id}`}
+                  checked={choice === "move"}
+                  disabled={open.colleagues.length === 0}
+                  onChange={() => setChoice("move")}
+                />
                 Pindahkan pelapor ke rekan satu organisasi
               </label>
+              {open.colleagues.length === 0 && (
+                <p className="text-xs">Tidak ada rekan aktif di organisasi ini, jadi tiketnya hanya bisa ditutup.</p>
+              )}
               {choice === "move" && (
                 <select
                   aria-label="Rekan pengganti"

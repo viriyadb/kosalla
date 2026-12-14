@@ -70,7 +70,7 @@ export function StatCard({
       </div>
       <div className="min-w-0">
         <p className="text-2xl font-extrabold leading-tight text-slate-900">{value}</p>
-        <p className="truncate text-sm text-slate-500">{label}</p>
+        <p className="text-sm leading-snug text-slate-500">{label}</p>
       </div>
     </div>
   );
