@@ -10,7 +10,6 @@ import {
   FileText,
   Paperclip,
   MessageSquare,
-  Send,
   Download,
   XCircle,
   Share2,
@@ -46,7 +45,7 @@ import MentionPicker from "@/components/portal/MentionPicker";
 import { MAX_MENTIONS, appendMentions, getMentionCandidates, highlightMentions, mentionLine, mentionsNotInBody, type MentionUser } from "@/lib/mentions";
 import { priorityLabel } from "@/lib/priority";
 import { markTicketRead } from "@/lib/inbox";
-import ReplyHoldOption from "@/components/portal/ReplyHoldOption";
+import ReplySendButtons from "@/components/portal/ReplySendButtons";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -362,8 +361,6 @@ export default function TicketDetailPage() {
   const chatUploads = useUploadQueue();
   // Mention rekan (fitur 14): hanya dikirim dari tab Catatan internal.
   const [mentions, setMentions] = useState<MentionUser[]>([]);
-  // SLA dua arah (fitur 18): balasan publik staf "masih kami kerjakan".
-  const [slaHold, setSlaHold] = useState(false);
   // Sisipkan artikel KB (fitur 21): hanya balasan ke customer dari staf.
   const [kbArticles, setKbArticles] = useState<KbCandidate[]>([]);
   const [slaKey, setSlaKey] = useState(0);
@@ -511,7 +508,8 @@ export default function TicketDetailPage() {
     ];
   }, [ticket]);
 
-  async function submitChat() {
+  /** hold = "Kirim kabar sementara" (sla_hold): hanya untuk balasan publik staf. */
+  async function submitChat(hold = false) {
     setChatError("");
     if (!ticketId || busy) return;
     if (!canSend) { setChatError("Tiket ini sudah ditutup."); return; }
@@ -537,7 +535,7 @@ export default function TicketDetailPage() {
         fd.append("is_internal", "1");
         appendMentions(fd, mentions);
       } else if (internal) {
-        if (slaHold) fd.append("sla_hold", "1");
+        if (hold) fd.append("sla_hold", "1");
         appendArticles(fd, kbArticles);
       }
       for (const id of chatUploads.uploadIds) fd.append("upload_ids[]", String(id));
@@ -548,10 +546,7 @@ export default function TicketDetailPage() {
       await loadComments();
       setChatBody("<p></p>");
       if (internalTab) setMentions([]);
-      else {
-        setSlaHold(false);
-        setKbArticles([]);
-      }
+      else setKbArticles([]);
       setSlaKey((k) => k + 1);
     } catch (e: any) {
       chatUploads.hold(false);
@@ -907,22 +902,15 @@ export default function TicketDetailPage() {
                     <KbInsertPicker ticketId={ticketId} selected={kbArticles} onChange={setKbArticles} />
                   )}
 
-                  {internal && !internalTab && (
-                    <ReplyHoldOption
-                      countsAsHold={Boolean(ticket?.reply_counts_as_hold)}
-                      picName={ticket?.assignee?.name}
-                      checked={slaHold}
-                      onChange={setSlaHold}
-                    />
-                  )}
-
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex-1">
                       <AttachmentPicker queue={chatUploads} disabled={busy || !canSend} />
                     </div>
-                    <button
-                      type="button"
-                      onClick={submitChat}
+                    {/* Pengganti centang "Masih kami kerjakan": PIC/TL memilih jawaban atau kabar sementara. */}
+                    <ReplySendButtons
+                      mode={!internal || internalTab ? "plain" : ticket?.reply_counts_as_hold ? "auto-hold" : "choice"}
+                      picName={ticket?.assignee?.name}
+                      busyLabel={sending ? "Mengirim…" : chatUploads.pending > 0 ? "Menunggu lampiran…" : null}
                       disabled={
                         busy ||
                         !canSend ||
@@ -932,11 +920,8 @@ export default function TicketDetailPage() {
                           !hasImageTag(chatBody) &&
                           chatUploads.uploadIds.length === 0)
                       }
-                      className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:opacity-60"
-                    >
-                      <Send className="size-4" />
-                      {sending ? "Mengirim…" : chatUploads.pending > 0 ? "Menunggu lampiran…" : "Kirim"}
-                    </button>
+                      onSend={submitChat}
+                    />
                   </div>
 
                   {chatError && (
