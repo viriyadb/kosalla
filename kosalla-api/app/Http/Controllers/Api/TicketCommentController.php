@@ -263,7 +263,11 @@ class TicketCommentController extends Controller
 
         // SLA dua arah (fitur 18): "masih kami kerjakan" hanya untuk balasan publik staf.
         $isStaffSender = $this->isInternalStaffById($user) || $this->isInternalStaffByName($role);
-        $slaHold = $isStaffSender && !$isInternal && (bool) ($validated['sla_hold'] ?? false);
+        // Revisi B4: selain PIC / Team Lead divisi, balasan otomatis "masih kami kerjakan".
+        $slaHold = $isStaffSender && !$isInternal && (
+            (bool) ($validated['sla_hold'] ?? false)
+            || app(\App\Services\Assignment\TicketAssignmentService::class)->replyCountsAsHold($user, $ticket)
+        );
 
         // Sisipkan artikel KB (fitur 21): hanya balasan publik staf, artikel sah untuk org tiket.
         $kb = app(\App\Services\Kb\KbInsertService::class);

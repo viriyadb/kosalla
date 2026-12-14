@@ -412,6 +412,8 @@ class PortalTicketController extends Controller
             $data['assignment'] = $summary;
             $data['can_change_pic'] = $assignment->canChangePic($user, $ticket);
             $data['can_close'] = $assignment->canClose($user, $ticket);
+            // Revisi B4: balasan user ini otomatis "Masih kami kerjakan".
+            $data['reply_counts_as_hold'] = $assignment->replyCountsAsHold($user, $ticket);
         } else {
             // Kolom penugasan internal tidak untuk customer.
             unset($data['team_group_id'], $data['assigned_at'], $data['assignment_waiting_since']);

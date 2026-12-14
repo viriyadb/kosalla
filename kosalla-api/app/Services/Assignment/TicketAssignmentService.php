@@ -525,6 +525,24 @@ class TicketAssignmentService
      * Team Lead aktif divisi tiket. Tiket lama tanpa team_group_id memakai
      * tim penanganan turunan (TicketTransferService::currentHandlingTeamIds).
      */
+    /**
+     * Revisi B4: balasan publik staf yang BUKAN PIC dan BUKAN Team Lead aktif
+     * divisi tiket (CEO, PM, superadmin, staf lain) dianggap "Masih kami
+     * kerjakan", supaya giliran tetap di Viriya sampai PIC/TL membalas.
+     * Tiket tanpa PIC: tidak dipaksa (pengirim dianggap mengerjakan).
+     */
+    public function replyCountsAsHold(User $user, Ticket $ticket): bool
+    {
+        if (!$ticket->assigned_to || !in_array((int) $user->master_role_id, [1, 2], true)) {
+            return false;
+        }
+        if ((int) $ticket->assigned_to === (int) $user->id) {
+            return false;
+        }
+
+        return !$this->isDivisionLead($user, $ticket);
+    }
+
     public function isDivisionLead(User $user, Ticket $ticket): bool
     {
         $teamIds = $this->divisionIds($ticket);

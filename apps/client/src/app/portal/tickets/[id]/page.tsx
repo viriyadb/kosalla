@@ -46,6 +46,7 @@ import MentionPicker from "@/components/portal/MentionPicker";
 import { MAX_MENTIONS, appendMentions, getMentionCandidates, highlightMentions, mentionLine, mentionsNotInBody, type MentionUser } from "@/lib/mentions";
 import { priorityLabel } from "@/lib/priority";
 import { markTicketRead } from "@/lib/inbox";
+import ReplyHoldOption from "@/components/portal/ReplyHoldOption";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -98,6 +99,8 @@ type Ticket = {
   assignment?: TicketAssignment | null;
   can_change_pic?: boolean;
   can_close?: boolean;
+  /** Revisi B4: balasan user ini otomatis "Masih kami kerjakan" (bukan PIC/TL). */
+  reply_counts_as_hold?: boolean;
 };
 
 type TransferTarget = {
@@ -905,12 +908,12 @@ export default function TicketDetailPage() {
                   )}
 
                   {internal && !internalTab && (
-                    <label className="flex items-start gap-2 text-xs text-slate-600">
-                      <input type="checkbox" className="mt-0.5" checked={slaHold} onChange={(e) => setSlaHold(e.target.checked)} />
-                      <span>
-                        <span className="font-semibold text-slate-800">Masih kami kerjakan</span> — balasan seperti &quot;kami cek dulu&quot;. Giliran belum pindah ke customer, jadi jam SLA customer belum berjalan.
-                      </span>
-                    </label>
+                    <ReplyHoldOption
+                      countsAsHold={Boolean(ticket?.reply_counts_as_hold)}
+                      picName={ticket?.assignee?.name}
+                      checked={slaHold}
+                      onChange={setSlaHold}
+                    />
                   )}
 
                   <div className="flex flex-wrap items-start justify-between gap-3">

@@ -32,8 +32,9 @@ class PicPickerTest extends ApiTestCase
         $this->assertSame([], (new AlwaysAvailable())->unavailable([1, 2], now()));
     }
 
-    public function test_fewest_active_tickets_wins_and_lead_is_a_candidate(): void
+    public function test_member_wins_over_a_lighter_team_lead(): void
     {
+        // Revisi B10: Team Lead hanya cadangan, walau bebannya lebih ringan.
         $team = $this->division(Organization::factory()->create());
         $lead = $this->member($team, 'team-lead');
         $busy = $this->member($team);
@@ -43,13 +44,12 @@ class PicPickerTest extends ApiTestCase
 
         $r = $this->picker()->pick($team->id);
 
-        $this->assertSame($lead->id, $r->user->id);
-        $this->assertSame('Tiket aktif paling sedikit (1).', $r->note);
+        $this->assertSame($busy->id, $r->user->id);
+        $this->assertSame('Satu-satunya anggota yang tersedia selain Team Lead (Team Lead hanya cadangan).', $r->note);
         $byId = collect($r->candidates)->keyBy('user_id');
-        $this->assertSame('Terpilih', $byId[$lead->id]['result']);
+        $this->assertSame('Terpilih', $byId[$busy->id]['result']);
         $this->assertTrue($byId[$lead->id]['is_lead']);
-        $this->assertSame(2, $byId[$busy->id]['active_count']);
-        $this->assertSame('Beban lebih banyak', $byId[$busy->id]['result']);
+        $this->assertSame('Team Lead (cadangan)', $byId[$lead->id]['result']);
     }
 
     public function test_load_counts_all_divisions_and_ignores_closed(): void

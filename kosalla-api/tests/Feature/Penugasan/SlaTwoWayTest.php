@@ -122,6 +122,101 @@ class SlaTwoWayTest extends ApiTestCase
             ->assertJsonFragment(['holidays.0' => ['Tanggal libur tidak valid.']]);
     }
 
+    // --- B4 (revisi pasca-E2E): balasan selain PIC / Team Lead = "Masih kami kerjakan" ---
+
+    /** Tiket ber-PIC Sari di Divisi Database (TL Dina) + divisi lain (TL Budi), proyek ber-PM Rina. */
+    private function b4Scene(): array
+    {
+        [$org] = $this->orgWithContract();
+        $db = $this->division($org);
+        $app = $this->division($org, 'Divisi Aplikasi');
+        $sari = $this->member($db, 'engineer-staff', ['name' => 'Sari']);
+        $dina = $this->member($db, 'team-lead', ['name' => 'Dina']);
+        $other = $this->member($db, 'engineer-staff', ['name' => 'Andi']);
+        $budi = $this->member($app, 'team-lead', ['name' => 'Budi']);
+        $rina = $this->userWithRole('viriyastaff', ['name' => 'Rina']);
+        $project = \App\Models\Project::create(['organization_id' => $org->id, 'name' => 'Migrasi', 'pm_user_id' => $rina->id, 'is_active' => true]);
+        $cust = $this->userWithRole('custstaff', ['organization_id' => $org->id]);
+        $t = Ticket::factory()->create([
+            'organization_id' => $org->id, 'created_by' => $cust->id, 'status' => 'open',
+            'team_group_id' => $db->id, 'assigned_to' => $sari->id, 'project_id' => $project->id,
+        ]);
+
+        return compact('org', 'db', 'sari', 'dina', 'other', 'budi', 'rina', 't');
+    }
+
+    private function reply(User $as, Ticket $t, array $extra = [])
+    {
+        Sanctum::actingAs($as);
+
+        return $this->postJson("/api/tickets/{$t->id}/comments", ['body' => 'Sedang kami tangani.'] + $extra);
+    }
+
+    public function test_ceo_reply_is_saved_as_still_working(): void
+    {
+        $s = $this->b4Scene();
+
+        $this->reply($this->ceo, $s['t'])->assertCreated()->assertJsonPath('sla_hold', true);
+
+        $turns = app(\App\Services\Sla\SlaReportService::class)->ticketTurns($s['t']->fresh());
+        $this->assertSame('work', end($turns)['side']);
+    }
+
+    public function test_pm_other_staff_and_superadmin_are_forced_too(): void
+    {
+        $s = $this->b4Scene();
+
+        foreach ([$s['rina'], $s['other'], $this->admin] as $u) {
+            $this->reply($u, $s['t'])->assertCreated()->assertJsonPath('sla_hold', true);
+        }
+    }
+
+    public function test_pic_and_active_team_lead_reply_normally(): void
+    {
+        $s = $this->b4Scene();
+
+        $this->reply($s['sari'], $s['t'])->assertCreated()->assertJsonPath('sla_hold', false);
+        $this->reply($s['dina'], $s['t'])->assertCreated()->assertJsonPath('sla_hold', false);
+        // PIC tetap boleh memilih "Masih kami kerjakan" sendiri.
+        $this->reply($s['sari'], $s['t'], ['sla_hold' => true])->assertCreated()->assertJsonPath('sla_hold', true);
+    }
+
+    public function test_lead_of_another_division_or_inactive_lead_is_forced(): void
+    {
+        $s = $this->b4Scene();
+        $this->reply($s['budi'], $s['t'])->assertCreated()->assertJsonPath('sla_hold', true);
+
+        \Illuminate\Support\Facades\DB::table('team_group_user')
+            ->where('team_group_id', $s['db']->id)->where('user_id', $s['dina']->id)
+            ->update(['is_active' => false]);
+        $this->assertTrue(app(\App\Services\Assignment\TicketAssignmentService::class)->replyCountsAsHold($s['dina'], $s['t']->fresh()));
+    }
+
+    public function test_ticket_without_pic_is_not_forced(): void
+    {
+        $s = $this->b4Scene();
+        $s['t']->forceFill(['assigned_to' => null])->save();
+
+        $this->reply($this->ceo, $s['t'])->assertCreated()->assertJsonPath('sla_hold', false);
+    }
+
+    public function test_internal_note_never_holds(): void
+    {
+        $s = $this->b4Scene();
+
+        $this->reply($this->ceo, $s['t'], ['is_internal' => true])->assertCreated()->assertJsonPath('sla_hold', false);
+    }
+
+    public function test_detail_exposes_reply_counts_as_hold(): void
+    {
+        $s = $this->b4Scene();
+
+        Sanctum::actingAs($this->ceo);
+        $this->getJson("/api/portal/tickets/{$s['t']->id}")->assertOk()->assertJsonPath('data.reply_counts_as_hold', true);
+        Sanctum::actingAs($s['sari']);
+        $this->getJson("/api/portal/tickets/{$s['t']->id}")->assertOk()->assertJsonPath('data.reply_counts_as_hold', false);
+    }
+
     public function test_staff_may_mark_a_public_reply_as_still_working(): void
     {
         [$org] = $this->orgWithContract();
