@@ -79,6 +79,78 @@ class MyTicketsTest extends ApiTestCase
         $this->assertSame('2026-11-30T02:00:00.000000Z', $rows[$fromViriya->id]['waiting_since']);
     }
 
+    // --- B2 (revisi pasca-E2E): tiket hilang dari "Disebut" setelah yang disebut menanggapi ---
+
+    /** Andi anggota divisi yang di-attach ke org, disebut Sari di tiket milik PIC lain. */
+    private function mentionScene(): array
+    {
+        [$org] = $this->orgWithContract();
+        $db = $this->division($org);
+        $andi = $this->member($db);
+        $sari = $this->member($db);
+        $pic = $this->member($db);
+        $a = $this->activeTicketFor($pic, ['organization_id' => $org->id, 'team_group_id' => $db->id]);
+        $b = $this->activeTicketFor($pic, ['organization_id' => $org->id, 'team_group_id' => $db->id]);
+
+        return [$andi, $sari, $a, $b];
+    }
+
+    private function mention($ticket, $user, $by, string $at): void
+    {
+        $c = TicketComment::create(['ticket_id' => $ticket->id, 'user_id' => $by->id, 'body' => '<p>@x</p>', 'is_internal' => true]);
+        $c->forceFill(['created_at' => Carbon::parse($at, 'UTC')])->save();
+        \Illuminate\Support\Facades\DB::table('ticket_mentions')->insert([
+            'ticket_id' => $ticket->id, 'ticket_comment_id' => $c->id, 'user_id' => $user->id, 'mentioned_by' => $by->id,
+            'created_at' => Carbon::parse($at, 'UTC'), 'updated_at' => Carbon::parse($at, 'UTC'),
+        ]);
+    }
+
+    private function mentionedIds($user): array
+    {
+        Sanctum::actingAs($user);
+
+        return array_column($this->getJson('/api/portal/my-tickets')->assertOk()->json('mentioned'), 'id');
+    }
+
+    public function test_mention_disappears_after_i_respond_with_a_note(): void
+    {
+        [$andi, $sari, $a] = $this->mentionScene();
+        $this->mention($a, $andi, $sari, '2026-11-30 02:00');
+        $this->assertSame([$a->id], $this->mentionedIds($andi));
+
+        $this->comment($a, $andi, '2026-11-30 03:00', true);
+
+        $this->assertSame([], $this->mentionedIds($andi));
+    }
+
+    public function test_public_reply_also_counts(): void
+    {
+        [$andi, $sari, $a] = $this->mentionScene();
+        $this->mention($a, $andi, $sari, '2026-11-30 02:00');
+        $this->comment($a, $andi, '2026-11-30 03:00');
+
+        $this->assertSame([], $this->mentionedIds($andi));
+    }
+
+    public function test_mentioned_again_shows_again(): void
+    {
+        [$andi, $sari, $a] = $this->mentionScene();
+        $this->mention($a, $andi, $sari, '2026-11-30 02:00');
+        $this->comment($a, $andi, '2026-11-30 03:00', true);
+        $this->mention($a, $andi, $sari, '2026-11-30 04:00');
+
+        $this->assertSame([$a->id], $this->mentionedIds($andi));
+    }
+
+    public function test_reply_in_another_ticket_does_not_count(): void
+    {
+        [$andi, $sari, $a, $b] = $this->mentionScene();
+        $this->mention($a, $andi, $sari, '2026-11-30 02:00');
+        $this->comment($b, $andi, '2026-11-30 03:00', true);
+
+        $this->assertSame([$a->id], $this->mentionedIds($andi));
+    }
+
     public function test_customer_is_refused(): void
     {
         $this->actingAsRole('custstaff');

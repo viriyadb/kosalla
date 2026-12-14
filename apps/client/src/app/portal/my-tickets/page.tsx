@@ -69,7 +69,11 @@ export default function MyTicketsPage() {
               );
             })}
           </div>
-          <span className="pb-3 text-xs text-slate-400">Prioritas tertinggi dulu, lalu yang paling lama menunggu</span>
+          <span className="pb-3 text-xs text-slate-400">
+            {tab === "mentioned"
+              ? 'Tiket di "Disebut" hilang sendiri setelah Anda menanggapi'
+              : "Prioritas tertinggi dulu, lalu yang paling lama menunggu"}
+          </span>
         </div>
         {lists === null && !error ? (
           <div className="flex justify-center p-8">

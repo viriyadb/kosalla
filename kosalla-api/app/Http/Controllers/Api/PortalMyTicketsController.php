@@ -49,6 +49,21 @@ class PortalMyTicketsController extends Controller
             ->unique('ticket_id')
             ->keyBy('ticket_id');
 
+        // Revisi B2: sudah menanggapi (balasan / catatan apa pun) setelah sebutan
+        // terbaru → tiket keluar dari "Disebut". Disebut lagi → muncul lagi.
+        if ($latestMention->isNotEmpty()) {
+            $myLastComment = DB::table('ticket_comments')
+                ->where('user_id', $user->id)
+                ->whereIn('ticket_id', $latestMention->keys())
+                ->groupBy('ticket_id')
+                ->selectRaw('ticket_id, MAX(created_at) AS last_at')
+                ->pluck('last_at', 'ticket_id');
+            $latestMention = $latestMention->reject(
+                fn ($m, $ticketId) => isset($myLastComment[$ticketId])
+                    && Carbon::parse($myLastComment[$ticketId])->gte(Carbon::parse($m->created_at))
+            );
+        }
+
         $mentioned = $latestMention->isEmpty() ? collect() : Ticket::query()
             ->whereIn('id', $latestMention->keys())
             ->where(fn ($q) => $q->whereNull('assigned_to')->orWhere('assigned_to', '!=', $user->id))
