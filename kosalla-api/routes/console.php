@@ -98,3 +98,51 @@ Artisan::command('tickets:pm-reminder', function () {
 })->purpose('Lonceng pengingat PM untuk tiket proyek yang lama menunggu distribusi');
 
 Schedule::command('tickets:pm-reminder')->everyTenMinutes()->withoutOverlapping(10);
+
+// Revisi pasca-E2E R3: pindahkan lampiran tiket lama dari disk public ke disk privat.
+// Jalankan sekali setelah deploy; aman diulang. File asal baru dihapus setelah
+// salinan privat terverifikasi (ukuran sama).
+Artisan::command('attachments:make-private', function () {
+    $private = \Illuminate\Support\Facades\Storage::disk(\App\Models\TicketAttachment::DISK);
+    $public = \Illuminate\Support\Facades\Storage::disk(\App\Models\TicketAttachment::LEGACY_DISK);
+    $moved = $already = $missing = $failed = 0;
+
+    \App\Models\TicketAttachment::query()->whereNotNull('path')->orderBy('id')->select(['id', 'path'])
+        ->chunkById(500, function ($rows) use ($private, $public, &$moved, &$already, &$missing, &$failed) {
+            foreach ($rows as $row) {
+                $path = (string) $row->path;
+                $inPrivate = $private->exists($path);
+                $inPublic = $public->exists($path);
+
+                if ($inPrivate) {
+                    $already++;
+                    // Salinan public yang tertinggal dihapus hanya bila isinya sama besar.
+                    if ($inPublic && $public->size($path) === $private->size($path)) {
+                        $public->delete($path);
+                    }
+                    continue;
+                }
+                if (!$inPublic) {
+                    $missing++;
+                    continue;
+                }
+
+                $stream = $public->readStream($path);
+                $ok = $stream !== null && $private->writeStream($path, $stream);
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+                if ($ok && $private->exists($path) && $private->size($path) === $public->size($path)) {
+                    $public->delete($path);
+                    $moved++;
+                } else {
+                    $failed++;
+                    $this->error("Gagal memindahkan lampiran #{$row->id}: {$path}");
+                }
+            }
+        });
+
+    $this->info("Dipindah: {$moved} · Sudah privat: {$already} · Tidak ditemukan: {$missing}" . ($failed ? " · Gagal: {$failed}" : ''));
+
+    return $failed ? 1 : 0;
+})->purpose('Pindahkan lampiran tiket lama dari disk public ke penyimpanan privat');
