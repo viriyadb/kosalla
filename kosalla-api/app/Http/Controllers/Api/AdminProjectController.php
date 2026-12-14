@@ -44,13 +44,51 @@ class AdminProjectController extends Controller
     public function update(Request $request, Project $project)
     {
         $data = $this->validated($request, $project);
+        $oldPmId = $project->pm_user_id ? (int) $project->pm_user_id : null;
+        $newPmId = $data['pm_user_id'] ? (int) $data['pm_user_id'] : null;
 
-        DB::transaction(function () use ($project, $data) {
+        $moved = DB::transaction(function () use ($project, $data, $oldPmId, $newPmId) {
             $project->update(collect($data)->except('team_group_ids')->all());
             $project->teamGroups()->sync($data['team_group_ids']);
+
+            return $oldPmId === $newPmId ? 0 : $this->moveQueue($project, $oldPmId, $newPmId);
         });
 
-        return response()->json(['message' => 'Proyek disimpan', 'data' => $this->payload($project->fresh())]);
+        return response()->json(['message' => 'Proyek disimpan', 'data' => $this->payload($project->fresh()), 'moved_tickets' => $moved]);
+    }
+
+    /** Tiket antrean Distribusi Tiket proyek ini (tanpa divisi & PIC, belum ditutup). */
+    private function queueQuery(int $projectId)
+    {
+        return \App\Models\Ticket::query()
+            ->where('project_id', $projectId)
+            ->whereNull('team_group_id')
+            ->whereNull('assigned_to')
+            ->whereNotIn('status', \App\Services\Assignment\PicPicker::CLOSED_STATUSES);
+    }
+
+    /**
+     * Revisi B5: antrean ikut PM baru (dicatat + lonceng ke PM baru); PM dilepas
+     * → tiket diarahkan ke divisi produk + PIC otomatis.
+     */
+    private function moveQueue(Project $project, ?int $oldPmId, ?int $newPmId): int
+    {
+        $tickets = $this->queueQuery($project->id)->orderBy('id')->get();
+        $oldName = $oldPmId ? User::whereKey($oldPmId)->value('name') : null;
+        $assignment = app(\App\Services\Assignment\TicketAssignmentService::class);
+
+        foreach ($tickets as $t) {
+            if ($newPmId) {
+                \App\Models\TicketEvent::record($t, \App\Models\TicketEvent::PM_QUEUED, [
+                    'to_user_id' => $newPmId,
+                    'note'       => $oldName ? "PM proyek diganti dari {$oldName}" : "Proyek {$project->name}",
+                ]);
+            } else {
+                $assignment->routeByProduct($t, 'PM proyek dilepas');
+            }
+        }
+
+        return $tickets->count();
     }
 
     private function validated(Request $request, ?Project $project): array
@@ -120,6 +158,8 @@ class AdminProjectController extends Controller
             'organization' => $p->organization ? ['id' => $p->organization->id, 'name' => $p->organization->name] : null,
             'pm'           => $p->pm ? ['id' => $p->pm->id, 'name' => $p->pm->name] : null,
             'team_groups'  => $p->teamGroups->sortBy('name')->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values(),
+            // Revisi B5: peringatan di dialog saat PM diubah.
+            'waiting_count' => $this->queueQuery($p->id)->count(),
         ];
     }
 }

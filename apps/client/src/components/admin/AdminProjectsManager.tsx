@@ -218,6 +218,17 @@ function ProjectDialog({ project, onClose, onSaved }: { project: AdminProject | 
               ))}
             </select>
           </label>
+          {/* Revisi B5: ke mana tiket antrean pergi bila PM diubah. */}
+          {project && (project.waiting_count ?? 0) > 0 && form.pm_user_id !== (project.pm?.id ?? null) && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-800">
+              <p className="font-semibold">{project.waiting_count} tiket masih menunggu distribusi di proyek ini.</p>
+              <p>
+                {form.pm_user_id
+                  ? `Setelah disimpan, tiket itu pindah ke antrean ${staff.find((s) => s.id === form.pm_user_id)?.name ?? "PM baru"}, dan PM baru mendapat lonceng.`
+                  : "Setelah disimpan, tiket itu langsung diarahkan ke divisi produknya dan mendapat PIC otomatis. Tercatat di riwayat tiket."}
+              </p>
+            </div>
+          )}
           <fieldset className="space-y-1">
             <legend className="font-semibold text-slate-700">Divisi yang terlibat</legend>
             {teams.length === 0 ? (

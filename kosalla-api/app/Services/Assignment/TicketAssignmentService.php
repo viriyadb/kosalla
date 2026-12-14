@@ -84,6 +84,19 @@ class TicketAssignmentService
             $pmInactive = true;
         }
 
+        return $this->routeByProduct($ticket, implode(' · ', array_filter([
+            $pmInactive ? "PM proyek {$project->name} nonaktif" : null,
+            $product ? "Dari produk {$product->name}" : null,
+        ])) ?: null);
+    }
+
+    /**
+     * Arahkan tiket ke divisi produknya lalu pilih PIC otomatis. Dipakai saat
+     * tiket dibuat dan saat PM proyek dilepas (revisi B5). Produk tanpa divisi
+     * → null, tiket tetap tanpa divisi.
+     */
+    public function routeByProduct(Ticket $ticket, ?string $note): ?PicPickResult
+    {
         $team = $ticket->inventory_item_id
             ? $this->products->resolveTeamGroup((int) $ticket->inventory_item_id, (int) $ticket->organization_id)
             : null;
@@ -97,10 +110,7 @@ class TicketAssignmentService
 
         TicketEvent::record($ticket, TicketEvent::DISTRIBUTED, [
             'to_team_group_id' => $team->id,
-            'note'             => implode(' · ', array_filter([
-                $pmInactive ? "PM proyek {$project->name} nonaktif" : null,
-                $product ? "Dari produk {$product->name}" : null,
-            ])) ?: null,
+            'note'             => $note,
         ]);
 
         return $this->autoAssign($ticket, self::SOURCE_CREATE);

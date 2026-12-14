@@ -12,6 +12,8 @@ export type AdminProject = {
   organization: Ref | null;
   pm: Ref | null;
   team_groups: Ref[];
+  /** Revisi B5: tiket proyek yang masih menunggu distribusi PM. */
+  waiting_count?: number;
 };
 
 export type ProjectInput = {

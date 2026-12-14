@@ -80,6 +80,28 @@ describe("AdminProjectsManager", () => {
     expectCardsOnPhone(row.closest("table"));
   });
 
+  it("warns where the waiting tickets go when the PM changes (revisi B5)", async () => {
+    vi.mocked(getAdminProjects).mockResolvedValue([{ ...existing, waiting_count: 1 }]);
+    vi.mocked(getProjectFormOptions).mockResolvedValue({
+      organizations: [{ id: 5, name: "PT Sinar Logistik" }],
+      staff: [{ id: 7, name: "Rina Kartika" }, { id: 8, name: "Dina DBA" }],
+      teams: [{ id: 3, name: "Divisi Database" }],
+    });
+    render(<AdminProjectsManager />);
+    const row = (await screen.findByText("Migrasi Data Gudang")).closest("tr") as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: "Ubah" }));
+    const pm = await screen.findByLabelText("PM (opsional)");
+    await screen.findByRole("option", { name: "Dina DBA" });
+
+    expect(screen.queryByText(/menunggu distribusi di proyek ini/)).toBeNull();
+    fireEvent.change(pm, { target: { value: "8" } });
+    expect(screen.getByText("1 tiket masih menunggu distribusi di proyek ini.")).toBeTruthy();
+    expect(screen.getByText(/pindah ke antrean Dina DBA/)).toBeTruthy();
+
+    fireEvent.change(pm, { target: { value: "" } });
+    expect(screen.getByText(/diarahkan ke divisi produknya dan mendapat PIC otomatis/)).toBeTruthy();
+  });
+
   it("puts Batal then Simpan on the right of the project dialog (revisi T11)", async () => {
     render(<AdminProjectsManager />);
     fireEvent.click(await screen.findByRole("button", { name: "Tambah proyek" }));
