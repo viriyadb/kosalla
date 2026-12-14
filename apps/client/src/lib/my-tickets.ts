@@ -45,7 +45,10 @@ export function myTicketStats(lists: MyTicketLists, now: Date = new Date()) {
   return {
     held: lists.held.length,
     high: lists.held.filter((t) => t.priority === "high").length,
-    waitingOverDay: lists.held.filter((t) => t.waiting_since !== null && new Date(t.waiting_since).getTime() <= dayAgo).length,
+    // Revisi B14: hanya giliran Viriya (customer terakhir membalas / belum ada balasan).
+    waitingOverDay: lists.held.filter(
+      (t) => t.last_public_from !== "viriya" && t.waiting_since !== null && new Date(t.waiting_since).getTime() <= dayAgo
+    ).length,
     mentioned: lists.mentioned.length,
   };
 }

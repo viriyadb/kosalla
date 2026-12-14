@@ -53,4 +53,18 @@ describe("myTicketStats", () => {
     };
     expect(myTicketStats(lists, now)).toEqual({ held: 4, high: 2, waitingOverDay: 2, mentioned: 1 });
   });
+
+  it("only counts tickets waiting for Viriya as waiting over a day (revisi B14)", () => {
+    const old = "2026-12-08T10:00:00Z";
+    const lists = {
+      held: [
+        { ...t("normal", old), last_public_from: "customer" as const },
+        { ...t("normal", old), last_public_from: null },
+        { ...t("normal", old), last_public_from: "viriya" as const },
+        { ...t("normal", "2026-12-10T08:00:00Z"), last_public_from: "customer" as const },
+      ],
+      mentioned: [],
+    };
+    expect(myTicketStats(lists, now).waitingOverDay).toBe(2);
+  });
 });
