@@ -120,6 +120,57 @@ class CeoRoleTest extends ApiTestCase
         $this->assertTrue((bool) User::findOrFail($res->json('id'))->is_ceo);
     }
 
+    // --- B9 (revisi pasca-E2E) ---
+
+    public function test_toggling_ceo_records_who_and_when(): void
+    {
+        $admin = $this->userWithRole('superadmin', ['name' => 'Admin Uji']);
+        \Laravel\Sanctum\Sanctum::actingAs($admin);
+        $staff = $this->userWithRole('viriyastaff');
+
+        $this->putJson("/api/admin/users/{$staff->id}", ['is_ceo' => true])->assertOk()
+            ->assertJsonPath('ceo_changer.name', 'Admin Uji');
+        $fresh = $staff->fresh();
+        $this->assertSame($admin->id, (int) $fresh->ceo_changed_by);
+        $this->assertNotNull($fresh->ceo_changed_at);
+
+        $at = $fresh->ceo_changed_at;
+        $this->travel(5)->minutes();
+        $this->putJson("/api/admin/users/{$staff->id}", ['name' => 'Nama Baru'])->assertOk();
+        $this->assertEquals($at, $staff->fresh()->ceo_changed_at);
+    }
+
+    public function test_ceo_cannot_be_pm_and_pm_cannot_become_ceo(): void
+    {
+        $this->actingAsRole('superadmin');
+        $org = Organization::factory()->create();
+        $team = $this->division($org);
+        $ceo = $this->ceo();
+
+        $this->postJson('/api/admin/projects', ['organization_id' => $org->id, 'name' => 'P1', 'pm_user_id' => $ceo->id, 'team_group_ids' => [$team->id]])
+            ->assertStatus(422)->assertJsonPath('errors.pm_user_id.0', 'CEO tidak bisa menjadi PM proyek.');
+
+        $pm = $this->userWithRole('viriyastaff');
+        $active = \App\Models\Project::create(['organization_id' => $org->id, 'name' => 'Gudang', 'pm_user_id' => $pm->id, 'is_active' => true]);
+        $this->putJson("/api/admin/users/{$pm->id}", ['is_ceo' => true])
+            ->assertStatus(422)->assertJsonPath('message', 'Masih menjadi PM proyek Gudang. Ganti PM dulu.');
+
+        $active->update(['is_active' => false]);
+        $this->putJson("/api/admin/users/{$pm->id}", ['is_ceo' => true])->assertOk();
+    }
+
+    public function test_superadmin_is_labelled_email_only_in_mentions(): void
+    {
+        [$org] = $this->orgWithContract();
+        $team = $this->division($org);
+        $me = $this->member($team);
+        $admin = $this->userWithRole('superadmin', ['name' => 'Admin Uji']);
+        $t = \App\Models\Ticket::factory()->create(['organization_id' => $org->id, 'team_group_id' => $team->id, 'status' => 'open']);
+
+        $rows = collect(app(\App\Services\Mention\MentionService::class)->candidates($t, $me))->keyBy('id');
+        $this->assertSame('Admin · hanya email', $rows[$admin->id]['team']);
+    }
+
     public function test_auth_me_reports_is_ceo(): void
     {
         Sanctum::actingAs($this->ceo());

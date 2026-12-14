@@ -121,6 +121,9 @@ class AdminProjectController extends Controller
                 $errors['pm_user_id'] = ['PM harus staf Viriya.'];
             } elseif (!$pm->isActive()) {
                 $errors['pm_user_id'] = ['Akun ini nonaktif, jadi tidak bisa menjadi PM.'];
+            } elseif ($pm->isCeo()) {
+                // Revisi B9b: CEO membaca & membalas, tidak mengelola antrean proyek.
+                $errors['pm_user_id'] = ['CEO tidak bisa menjadi PM proyek.'];
             }
         }
 

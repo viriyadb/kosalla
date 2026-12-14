@@ -99,7 +99,8 @@ class MentionService
             ->get(['id', 'name', 'master_role_id'])
             ->each(function (User $u) use ($rows) {
                 if (!$rows->has($u->id)) {
-                    $rows->put($u->id, ['id' => (int) $u->id, 'name' => $u->name, 'team' => (int) $u->master_role_id === 1 ? 'Admin' : 'CEO', '_own' => false]);
+                    $rows->put($u->id, ['id' => (int) $u->id, 'name' => $u->name, // Revisi B9c: superadmin tanpa lonceng / Tiket Saya → hanya lewat email.
+                        'team' => (int) $u->master_role_id === 1 ? 'Admin · hanya email' : 'CEO', '_own' => false]);
                 }
             });
 

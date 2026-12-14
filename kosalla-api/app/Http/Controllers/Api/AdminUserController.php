@@ -22,7 +22,7 @@ class AdminUserController extends Controller
         $role   = trim((string) $request->query('role', ''));
 
         $users = User::query()
-            ->with(['organization', 'location', 'masterRole'])
+            ->with(['organization', 'location', 'masterRole', 'ceoChanger:id,name'])
             ->when($search !== '', function ($q) use ($search) {
                 // PostgreSQL: ilike = case-insensitive
                 $q->where(function ($sub) use ($search) {
@@ -56,16 +56,19 @@ class AdminUserController extends Controller
             'master_role_id' => $data['master_role_id'],
             'is_ceo' => (int) $data['master_role_id'] === 2 && (bool) ($data['is_ceo'] ?? false),
         ]);
+        if ($user->is_ceo) {
+            $user->forceFill(['ceo_changed_by' => $request->user()->id, 'ceo_changed_at' => now()])->save();
+        }
 
         return response()->json(
-            $user->load(['organization','location','masterRole']),
+            $user->load(['organization', 'location', 'masterRole', 'ceoChanger:id,name']),
             201
         );
     }
 
     public function show(User $user)
     {
-        return $user->load(['organization','location','masterRole']);
+        return $user->load(['organization', 'location', 'masterRole', 'ceoChanger:id,name']);
     }
 
     public function update(UpdateUserRequest $request, User $user)
@@ -87,9 +90,21 @@ class AdminUserController extends Controller
             $payload['password'] = Hash::make($data['password']);
         }
 
+        if ($payload['is_ceo'] !== (bool) $user->is_ceo) {
+            // Revisi B9b: CEO tidak bisa menjadi PM → PM proyek aktif tidak bisa dijadikan CEO.
+            if ($payload['is_ceo']) {
+                $pmOf = \App\Models\Project::where('pm_user_id', $user->id)->where('is_active', true)->orderBy('name')->pluck('name');
+                if ($pmOf->isNotEmpty()) {
+                    return response()->json(['message' => 'Masih menjadi PM proyek ' . $pmOf->implode(', ') . '. Ganti PM dulu.'], 422);
+                }
+            }
+            // Revisi B9a: catat siapa & kapan role CEO diubah.
+            $user->forceFill(['ceo_changed_by' => $request->user()->id, 'ceo_changed_at' => now()]);
+        }
+
         $user->update($payload);
 
-        return $user->load(['organization','location','masterRole']);
+        return $user->load(['organization', 'location', 'masterRole', 'ceoChanger:id,name']);
     }
 
     public function destroy(User $user)

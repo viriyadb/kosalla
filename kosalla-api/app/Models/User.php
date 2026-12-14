@@ -49,7 +49,14 @@ class User extends Authenticatable
         'can_publish' => 'boolean',
         'is_ceo' => 'boolean',
         'deactivated_at' => 'datetime',
+        'ceo_changed_at' => 'datetime',
     ];
+
+    /** Revisi B9a: Admin yang terakhir mengubah role CEO user ini. */
+    public function ceoChanger(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'ceo_changed_by');
+    }
 
     /** Nonaktifkan akun (fitur 17): ikut di payload Admin Users. */
     protected $appends = ['is_active'];

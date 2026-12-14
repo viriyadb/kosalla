@@ -52,7 +52,7 @@ describe("lib/projects", () => {
   it("loads form options: organisations, staff, and the organisation's attached teams", async () => {
     mocked.mockImplementation(async (path: string) => {
       if (path === "/admin/organizations") return { data: [{ id: 5, name: "PT A" }] };
-      if (path.startsWith("/admin/users")) return { data: [{ id: 7, name: "Rina", master_role_id: 2, is_active: true }, { id: 8, name: "Cust", master_role_id: 3 }, { id: 9, name: "Sudah keluar", master_role_id: 2, is_active: false }] };
+      if (path.startsWith("/admin/users")) return { data: [{ id: 7, name: "Rina", master_role_id: 2, is_active: true }, { id: 8, name: "Cust", master_role_id: 3 }, { id: 9, name: "Sudah keluar", master_role_id: 2, is_active: false }, { id: 10, name: "Bambang CEO", master_role_id: 2, is_ceo: true }] };
       if (path === "/admin/organizations/5/teams") return { attached: [{ id: 3, name: "Divisi Database" }] };
       return null;
     });

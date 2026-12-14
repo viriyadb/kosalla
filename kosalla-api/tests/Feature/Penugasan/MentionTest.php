@@ -149,7 +149,7 @@ class MentionTest extends ApiTestCase
 
         // Divisi tiket dulu (Budi), lalu yang lain urut nama. Dian (tim yang tidak memegang org) tidak ada.
         $this->assertSame(
-            [['Budi Santoso', 'Divisi Database'], ['Admin Viriya', 'Admin'], ['Bambang CEO', 'CEO'], ['Rani Aplikasi', 'Divisi Aplikasi']],
+            [['Budi Santoso', 'Divisi Database'], ['Admin Viriya', 'Admin · hanya email'], ['Bambang CEO', 'CEO'], ['Rani Aplikasi', 'Divisi Aplikasi']],
             array_map(fn ($r) => [$r['name'], $r['team']], $res->json('data'))
         );
     }
