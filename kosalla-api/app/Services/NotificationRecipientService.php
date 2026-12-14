@@ -124,7 +124,14 @@ class NotificationRecipientService
      */
     public function divisionLeads(int $teamGroupId, int $organizationId): Collection
     {
-        return $this->divisionLeadsQuery($teamGroupId, $organizationId);
+        return User::whereHas('teamGroups', function ($q) use ($teamGroupId) {
+            $q->where('team_groups.id', $teamGroupId)
+                ->where('team_group_user.role', 'team-lead')
+                ->where('team_group_user.is_active', true);
+        })
+            ->get()
+            ->filter(fn ($u) => $this->mayReceive($u, $organizationId))
+            ->values();
     }
 
     /**
@@ -155,18 +162,6 @@ class NotificationRecipientService
         }
 
         return $this->divisionLeads((int) $ticket->team_group_id, (int) $ticket->organization_id);
-    }
-
-    private function divisionLeadsQuery(int $teamGroupId, int $organizationId): Collection
-    {
-        return User::whereHas('teamGroups', function ($q) use ($teamGroupId) {
-            $q->where('team_groups.id', $teamGroupId)
-                ->where('team_group_user.role', 'team-lead')
-                ->where('team_group_user.is_active', true);
-        })
-            ->get()
-            ->filter(fn ($u) => $this->mayReceive($u, $organizationId))
-            ->values();
     }
 
     /**
