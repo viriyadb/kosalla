@@ -159,6 +159,7 @@ class TicketCommentControllerTest extends ApiTestCase
     {
         Notification::fake();
         Storage::fake('public');
+        Storage::fake('local');
 
         $user = $this->actingAsRole('superadmin');
         $ticket = $this->makeTicket();

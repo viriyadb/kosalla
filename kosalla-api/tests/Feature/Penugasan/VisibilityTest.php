@@ -81,6 +81,7 @@ class VisibilityTest extends ApiTestCase
     private function ticketWithThread(Organization $org): array
     {
         Storage::fake('public');
+        Storage::fake('local');
         $ticket = Ticket::factory()->create(['organization_id' => $org->id, 'status' => 'open']);
         $author = $this->userWithRole('superadmin');
         TicketComment::create([
