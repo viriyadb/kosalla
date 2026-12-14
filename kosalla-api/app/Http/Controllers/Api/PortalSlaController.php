@@ -88,7 +88,14 @@ class PortalSlaController extends Controller
         }
 
         $set = SlaSetting::query()->orderBy('id')->first() ?? new SlaSetting();
+        $before = \App\Models\SlaSettingChange::snapshot($set);
         $set->fill($data + ['updated_by' => $request->user()->id])->save();
+
+        // Revisi B12: satu baris riwayat bila ada yang berubah.
+        $changes = \App\Models\SlaSettingChange::describe($before, \App\Models\SlaSettingChange::snapshot($set->fresh()));
+        if ($changes !== []) {
+            \App\Models\SlaSettingChange::create(['changed_by' => $request->user()->id, 'changes' => $changes]);
+        }
 
         return response()->json(['data' => $this->settingsPayload($set->fresh(), $request)]);
     }
@@ -140,6 +147,14 @@ class PortalSlaController extends Controller
             'holidays'       => $set->holidayDates(),
             'work_hours_label' => $set->workHoursLabel(),
             'hold_reminder_days' => (int) ($set->hold_reminder_days ?: 1),
+            // Revisi B12: siapa terakhir mengubah + 5 perubahan terakhir.
+            'updated_by_name' => $set->updated_by ? \App\Models\User::whereKey($set->updated_by)->value('name') : null,
+            'history'        => \App\Models\SlaSettingChange::with('changer:id,name')->orderByDesc('id')->limit(5)->get()
+                ->map(fn ($c) => [
+                    'at'      => $c->created_at?->toISOString(),
+                    'by'      => $c->changer?->name,
+                    'changes' => array_column($c->changes ?? [], 'label'),
+                ])->values()->all(),
             'updated_at'     => $set->updated_at?->toISOString(),
             'can_edit'       => (int) $request->user()->master_role_id === 1,
         ];

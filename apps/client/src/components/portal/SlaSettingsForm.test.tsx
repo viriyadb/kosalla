@@ -30,6 +30,31 @@ describe("SlaSettingsForm", () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ hold_reminder_days: 3 })));
   });
 
+  it("shows who changed the settings last and the recent history (revisi B12)", () => {
+    const { container } = render(
+      <SlaSettingsForm
+        value={{
+          ...base,
+          updated_at: "2026-12-10T07:05:00Z",
+          updated_by_name: "Admin Uji",
+          history: [
+            { at: "2026-12-10T07:05:00Z", by: "Admin Uji", changes: ["Target Viriya: 4 jam → 8 jam", "Jam kerja: 08.00–17.00 → 09.00–17.00"] },
+          ],
+        }}
+        onSaved={() => {}}
+      />
+    );
+
+    expect(container.textContent).toContain("Terakhir diubah oleh Admin Uji · 10 Des 2026");
+    expect(screen.getByText("Riwayat perubahan")).toBeTruthy();
+    expect(container.textContent).toContain("Target Viriya: 4 jam → 8 jam · Jam kerja: 08.00–17.00 → 09.00–17.00");
+  });
+
+  it("hides the history block when there is none", () => {
+    render(<SlaSettingsForm value={{ ...base, history: [] }} onSaved={() => {}} />);
+    expect(screen.queryByText("Riwayat perubahan")).toBeNull();
+  });
+
   it("saves the edited targets", async () => {
     save.mockResolvedValue({ ...base, viriya_value: 2, business_hours: false });
     const onSaved = vi.fn();

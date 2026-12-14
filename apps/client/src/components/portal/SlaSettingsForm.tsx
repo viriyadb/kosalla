@@ -27,6 +27,14 @@ function clock(hhmm: string): number {
   return (h || 0) * 60 + (m || 0);
 }
 
+/** "10 Des 2026 14.05" (WIB). */
+function fmtDateTime(iso: string): string {
+  const d = new Date(iso);
+  const date = d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+  const time = d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
+  return `${date} ${time}`;
+}
+
 /** Pengaturan SLA dua arah (fitur 18). Hanya superadmin yang bisa menyimpan; CEO melihat saja. */
 export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings; onSaved: (s: SlaSettings) => void }) {
   const [form, setForm] = useState<SlaSettingsInput>({
@@ -102,6 +110,11 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
 
   return (
     <div className="space-y-4">
+      {value.updated_by_name && value.updated_at && (
+        <p className="text-xs text-slate-500">
+          Terakhir diubah oleh <b className="text-slate-700">{value.updated_by_name}</b> · {fmtDateTime(value.updated_at)}
+        </p>
+      )}
       {row("viriya", "SLA Viriya", "Jam berjalan sejak pesan customer sampai Viriya membalas.")}
       {row("customer", "SLA customer", "Jam berjalan sejak balasan Viriya sampai customer membalas.")}
       <fieldset className={ro ? "space-y-1 text-sm opacity-60 cursor-not-allowed" : "space-y-1 text-sm"} disabled={ro}>
@@ -219,6 +232,22 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
           </button>
           {ok && <span className="text-xs text-emerald-700">Tersimpan.</span>}
           {error && <span className="text-xs text-rose-700">{error}</span>}
+        </div>
+      )}
+
+      {/* Revisi B12: riwayat perubahan pengaturan. */}
+      {value.history && value.history.length > 0 && (
+        <div className="space-y-1.5 border-t border-slate-100 pt-3">
+          <p className="text-sm font-semibold text-slate-800">Riwayat perubahan</p>
+          <ul className="space-y-1 text-xs text-slate-600">
+            {value.history.map((h, i) => (
+              <li key={i} className="grid gap-x-3 sm:grid-cols-[9rem_7rem_1fr]">
+                <span className="text-slate-500">{h.at ? fmtDateTime(h.at) : "–"}</span>
+                <span>{h.by ?? "–"}</span>
+                <span>{h.changes.join(" · ")}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

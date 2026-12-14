@@ -17,7 +17,14 @@ export type SlaSettingsInput = {
   /** Revisi B3: pengingat "Masih kami kerjakan" setelah N hari kerja (1–10). */
   hold_reminder_days?: number;
 };
-export type SlaSettings = SlaSettingsInput & { work_hours_label: string; updated_at: string | null; can_edit: boolean };
+export type SlaSettings = SlaSettingsInput & {
+  work_hours_label: string;
+  updated_at: string | null;
+  can_edit: boolean;
+  /** Revisi B12: siapa terakhir mengubah + 5 perubahan terakhir. */
+  updated_by_name?: string | null;
+  history?: { at: string | null; by: string | null; changes: string[] }[];
+};
 
 export type SlaSideSummary = { turns: number; on_time: number; pct: number | null; avg_minutes: number | null };
 export type SlaOrgRow = { organization_id: number; organization: string; viriya: SlaSideSummary; customer: SlaSideSummary };
