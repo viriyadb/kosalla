@@ -28,6 +28,9 @@ class PicPicker
 
     public const CLOSED_STATUSES = ['closed', 'close'];
 
+    /** Revisi B10: Team Lead hanya dipilih bila tak ada anggota lain yang tersedia. */
+    public const LEAD_FALLBACK_NOTE = 'Tidak ada anggota lain yang tersedia, Team Lead dipilih sebagai cadangan.';
+
     public function __construct(private AvailabilityChecker $availability) {}
 
     /**
@@ -162,11 +165,14 @@ class PicPicker
             ->all();
     }
 
-    /** Urutan kelayakan: tersedia dulu, beban, terlama tak dapat tiket (null = paling lama), id. */
+    /**
+     * Urutan kelayakan: tersedia dulu, bukan Team Lead dulu (revisi B10: TL hanya
+     * cadangan), beban, terlama tak dapat tiket (null = paling lama), id.
+     */
     private function compare(array $a, array $b): int
     {
-        return [$b['available'], $a['active_count'], $a['last_assigned_at'] !== null, $a['last_assigned_at'] ?? '', $a['user_id']]
-            <=> [$a['available'], $b['active_count'], $b['last_assigned_at'] !== null, $b['last_assigned_at'] ?? '', $b['user_id']];
+        return [$b['available'], $a['is_lead'], $a['active_count'], $a['last_assigned_at'] !== null, $a['last_assigned_at'] ?? '', $a['user_id']]
+            <=> [$a['available'], $b['is_lead'], $b['active_count'], $b['last_assigned_at'] !== null, $b['last_assigned_at'] ?? '', $b['user_id']];
     }
 
     /** Isi kolom "Hasil" tiap kandidat. */
@@ -176,6 +182,7 @@ class PicPicker
             $r['result'] = match (true) {
                 !$r['available'] => 'Tidak tersedia',
                 $winner !== null && $r['user_id'] === $winner['user_id'] => 'Terpilih',
+                $winner !== null && $r['is_lead'] && !$winner['is_lead'] => 'Team Lead (cadangan)',
                 $winner !== null && $r['active_count'] > $winner['active_count'] => 'Beban lebih banyak',
                 $winner !== null && $r['last_assigned_at'] === $winner['last_assigned_at'] => 'Seri, urutan akun',
                 default => 'Seri, lebih baru dapat tiket',
@@ -190,8 +197,18 @@ class PicPicker
     {
         $winner = $available[0];
 
+        // Revisi B10: pemenang Team Lead berarti tak ada anggota lain yang tersedia.
+        if ($winner['is_lead']) {
+            return self::LEAD_FALLBACK_NOTE;
+        }
+        // Team Lead tidak ikut dibandingkan (hanya cadangan).
+        $leadsAvailable = count(array_filter($available, fn ($r) => $r['is_lead'])) > 0;
+        $available = array_values(array_filter($available, fn ($r) => !$r['is_lead']));
+
         if (count($available) === 1) {
-            return 'Satu-satunya anggota yang tersedia di divisi ini.';
+            return $leadsAvailable
+                ? 'Satu-satunya anggota yang tersedia selain Team Lead (Team Lead hanya cadangan).'
+                : 'Satu-satunya anggota yang tersedia di divisi ini.';
         }
 
         $n = $winner['active_count'];

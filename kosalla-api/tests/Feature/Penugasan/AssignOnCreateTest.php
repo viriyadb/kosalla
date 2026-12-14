@@ -62,7 +62,7 @@ class AssignOnCreateTest extends ApiTestCase
         $this->assertSame($sari->id, (int) $events[2]->to_user_id);
         $this->assertSame('create', $events[2]->meta['source']);
         $this->assertCount(2, $events[2]->meta['candidates']);
-        $this->assertSame('Tiket aktif paling sedikit (0).', $events[2]->note);
+        $this->assertSame('Satu-satunya anggota yang tersedia selain Team Lead (Team Lead hanya cadangan).', $events[2]->note);
     }
 
     public function test_division_without_members_waits(): void

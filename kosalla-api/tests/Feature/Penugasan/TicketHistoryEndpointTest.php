@@ -48,7 +48,7 @@ class TicketHistoryEndpointTest extends ApiTestCase
             ->assertJsonCount(3, 'data')
             ->assertJsonPath('data.1.title', 'Masuk Divisi Database')
             ->assertJsonPath('data.2.title', 'PIC otomatis: Sari Wulandari')
-            ->assertJsonPath('data.2.detail', 'Tiket aktif paling sedikit (0).');
+            ->assertJsonPath('data.2.detail', 'Satu-satunya anggota yang tersedia selain Team Lead (Team Lead hanya cadangan).');
     }
 
     public function test_customer_gets_filtered_history(): void
@@ -86,7 +86,7 @@ class TicketHistoryEndpointTest extends ApiTestCase
             ->assertJsonPath('data.assignment.state', 'auto')
             ->assertJsonPath('data.assignment.pic.name', 'Sari Wulandari')
             ->assertJsonPath('data.assignment.team.name', 'Divisi Database')
-            ->assertJsonPath('data.assignment.reason', 'Tiket aktif paling sedikit (0).')
+            ->assertJsonPath('data.assignment.reason', 'Satu-satunya anggota yang tersedia selain Team Lead (Team Lead hanya cadangan).')
             ->assertJsonPath('data.assignment.by', null)
             ->assertJsonCount(2, 'data.assignment.candidates')
             ->assertJsonPath('data.can_change_pic', true)
