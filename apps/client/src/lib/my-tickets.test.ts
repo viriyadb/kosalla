@@ -22,7 +22,13 @@ describe("lib/my-tickets", () => {
 
   it("treats a missing mentioned list as empty", async () => {
     mocked.mockResolvedValue({ data: [] });
-    expect(await getMyTickets()).toEqual({ held: [], mentioned: [] });
+    expect(await getMyTickets()).toEqual({ held: [], mentioned: [], awaitingDistribution: null });
+  });
+
+  it("maps the PM distribution queue (revisi B6)", async () => {
+    const oldest = { id: 3, ticket_number: "TCK-3", subject: "Laporan kosong", priority: "high", waiting_since: "2026-12-01T02:00:00Z" };
+    mocked.mockResolvedValue({ data: [], awaiting_distribution: { count: 2, oldest } });
+    expect((await getMyTickets()).awaitingDistribution).toEqual({ count: 2, oldest });
   });
 
   it("formats waiting time in minutes, hours, days", () => {

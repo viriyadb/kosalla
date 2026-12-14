@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AtSign, Clock, Flag, Loader2, Ticket } from "lucide-react";
+import { AtSign, Clock, Flag, Inbox, Loader2, Ticket } from "lucide-react";
 import { StatCard } from "@/components/admin/ui";
 import MyTicketsTable from "@/components/portal/MyTicketsTable";
+import DistributionQueueBanner from "@/components/portal/DistributionQueueBanner";
 import { getMyTickets, myTicketStats, type MyTicketLists } from "@/lib/my-tickets";
 import { cn } from "@/lib/utils";
 
@@ -33,12 +34,18 @@ export default function MyTicketsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {/* Revisi B6: PM melihat antrean distribusinya sebagai kartu pertama. */}
+      <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", lists?.awaitingDistribution ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
+        {lists?.awaitingDistribution && (
+          <StatCard icon={<Inbox className="size-5" />} tone="amber" value={lists.awaitingDistribution.count} label="Menunggu distribusi" />
+        )}
         <StatCard icon={<Ticket className="size-5" />} tone="teal" value={s ? s.held : "…"} label="Dipegang" />
         <StatCard icon={<Flag className="size-5" />} tone="rose" value={s ? s.high : "…"} label="Prioritas tinggi" />
         <StatCard icon={<Clock className="size-5" />} tone="amber" value={s ? s.waitingOverDay : "…"} label="Menunggu balasan Anda > 1 hari" />
         <StatCard icon={<AtSign className="size-5" />} tone="sky" value={s ? s.mentioned : "…"} label="Disebut di tiket" />
       </div>
+
+      <DistributionQueueBanner data={lists?.awaitingDistribution} />
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 

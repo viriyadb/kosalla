@@ -87,6 +87,8 @@ class PortalMyTicketsController extends Controller
                     'mentioned_at' => Carbon::parse($m->created_at)->toISOString(),
                 ];
             }),
+            // Revisi B6: kartu "Menunggu distribusi" untuk PM (null = bukan PM).
+            'awaiting_distribution' => app(\App\Services\Assignment\PmReminderService::class)->awaiting($user),
         ]);
     }
 

@@ -68,7 +68,9 @@ export default function NotificationBell() {
       setUnread(await markRead(item.id).catch(() => unread));
     }
     setOpen(false);
-    if (item.ticket_id) router.push(`/portal/tickets/${item.ticket_id}`);
+    // Revisi B6: lonceng antrean PM membuka halaman Distribusi Tiket.
+    if (item.kind === "pm_reminder" || item.kind === "pm_queued") router.push("/portal/distribution");
+    else if (item.ticket_id) router.push(`/portal/tickets/${item.ticket_id}`);
   }
 
   async function readAll() {

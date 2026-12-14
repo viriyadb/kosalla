@@ -89,3 +89,12 @@ Artisan::command('tickets:hold-reminder', function () {
 })->purpose('Lonceng pengingat tiket "Masih kami kerjakan" yang belum ada kabar');
 
 Schedule::command('tickets:hold-reminder')->everyTenMinutes()->withoutOverlapping(10);
+
+// Revisi pasca-E2E B6: lonceng sekali ke PM bila tiket proyek menunggu
+// distribusi ≥ 2 jam kerja. Butuh cron server: * * * * * php artisan schedule:run.
+Artisan::command('tickets:pm-reminder', function () {
+    $n = app(\App\Services\Assignment\PmReminderService::class)->run(now());
+    $this->info("Tiket antrean diingatkan: {$n}");
+})->purpose('Lonceng pengingat PM untuk tiket proyek yang lama menunggu distribusi');
+
+Schedule::command('tickets:pm-reminder')->everyTenMinutes()->withoutOverlapping(10);

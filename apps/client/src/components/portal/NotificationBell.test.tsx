@@ -49,6 +49,18 @@ describe("NotificationBell", () => {
     expect(getInbox).toHaveBeenLastCalledWith("unread");
   });
 
+  it("a PM queue reminder opens the distribution page (revisi B6)", async () => {
+    vi.mocked(getInbox).mockResolvedValue({
+      items: [{ ...items[0], id: "3", kind: "pm_reminder", title: "Tiket proyek menunggu distribusi 2 jam" }],
+      unread: 1,
+    });
+    render(<NotificationBell />);
+    fireEvent.click(await screen.findByRole("button", { name: "Notifikasi, 1 belum dibaca" }));
+    fireEvent.click(await screen.findByText("Tiket proyek menunggu distribusi 2 jam"));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/portal/distribution"));
+  });
+
   it("clicking an item marks it read and opens the ticket", async () => {
     await open();
     fireEvent.click(screen.getByText("Anda disebut oleh Sari"));

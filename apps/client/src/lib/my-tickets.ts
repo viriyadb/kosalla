@@ -15,12 +15,18 @@ export type MyTicket = {
   mentioned_at?: string | null;
 };
 
-export type MyTicketLists = { held: MyTicket[]; mentioned: MyTicket[] };
+/** Revisi B6: antrean Distribusi Tiket milik PM (null = user bukan PM). */
+export type AwaitingDistribution = {
+  count: number;
+  oldest: { id: number; ticket_number: string | null; subject: string; priority: string; waiting_since: string | null } | null;
+};
+
+export type MyTicketLists = { held: MyTicket[]; mentioned: MyTicket[]; awaitingDistribution?: AwaitingDistribution | null };
 
 /** Sudah diurut server: prioritas tertinggi, lalu paling lama menunggu. */
 export async function getMyTickets(): Promise<MyTicketLists> {
-  const res = await apiFetch<{ data?: MyTicket[]; mentioned?: MyTicket[] }>("/portal/my-tickets");
-  return { held: res?.data ?? [], mentioned: res?.mentioned ?? [] };
+  const res = await apiFetch<{ data?: MyTicket[]; mentioned?: MyTicket[]; awaiting_distribution?: AwaitingDistribution | null }>("/portal/my-tickets");
+  return { held: res?.data ?? [], mentioned: res?.mentioned ?? [], awaitingDistribution: res?.awaiting_distribution ?? null };
 }
 
 /** "35 menit", "5 jam", "3 hari" sejak $iso sampai $now. */
