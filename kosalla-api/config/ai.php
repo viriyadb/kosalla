@@ -17,6 +17,12 @@ return [
     'embed_dim' => (int) env('AI_EMBED_DIM', 1024),
 
     'docling_url' => rtrim((string) env('AI_DOCLING_URL', ''), '/'),
+    // Dokumen besar (±500 hlm + OCR) jauh lebih lama dari panggilan chat.
+    'docling_timeout' => (int) env('AI_DOCLING_TIMEOUT_SECONDS', 900),
+
+    // Pencarian dokumen (G4 §4.6): K potongan teratas, kemiripan cosine minimal.
+    'top_k' => (int) env('AI_TOP_K', 5),
+    'min_similarity' => (float) env('AI_MIN_SIMILARITY', 0.35),
 
     'timeout' => (int) env('AI_TIMEOUT_SECONDS', 60),
 ];
