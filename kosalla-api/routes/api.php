@@ -85,6 +85,9 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
         Route::post('/change-password', [AuthController::class, 'changePassword']);
     });
 
+    // G4: fitur AI yang tersedia untuk user yang login.
+    Route::get('ai/capabilities', \App\Http\Controllers\Api\AiCapabilitiesController::class);
+
     /**
      * =========================
      * PORTAL ( /portal )
@@ -225,6 +228,12 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
             Route::get('organizations/trash', [OrganizationController::class, 'trash']);
             Route::post('organizations/{id}/restore', [OrganizationController::class, 'restore']);
             Route::delete('organizations/{id}/force', [OrganizationController::class, 'forceDelete']);
+
+            // G4 fitur 22: Pengaturan AI
+            Route::get('ai-settings', [\App\Http\Controllers\Api\AdminAiSettingsController::class, 'show']);
+            Route::put('ai-settings', [\App\Http\Controllers\Api\AdminAiSettingsController::class, 'update']);
+            Route::put('ai-settings/organizations/{organization}', [\App\Http\Controllers\Api\AdminAiSettingsController::class, 'updateOrganization']);
+            Route::get('ai-settings/status', [\App\Http\Controllers\Api\AdminAiSettingsController::class, 'status']);
 
             // Paket penugasan: data Proyek (fitur 12, routing via PM)
             Route::get('projects', [\App\Http\Controllers\Api\AdminProjectController::class, 'index']);
