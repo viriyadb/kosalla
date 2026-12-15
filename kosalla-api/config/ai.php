@@ -25,4 +25,7 @@ return [
     'min_similarity' => (float) env('AI_MIN_SIMILARITY', 0.35),
 
     'timeout' => (int) env('AI_TIMEOUT_SECONDS', 60),
+
+    // Lama menunggu slot AI (maks 2 bersamaan) sebelum "AI sedang sibuk".
+    'slot_wait_seconds' => (int) env('AI_SLOT_WAIT_SECONDS', 10),
 ];

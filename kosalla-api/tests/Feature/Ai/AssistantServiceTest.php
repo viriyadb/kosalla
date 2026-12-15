@@ -1,0 +1,256 @@
+<?php
+
+namespace Tests\Feature\Ai;
+
+use App\Models\AiUsageDaily;
+use App\Models\AssistantConversation;
+use App\Models\Ticket;
+use App\Services\Ai\AiBusy;
+use App\Services\Ai\AiDocumentStore;
+use App\Services\Ai\AiUnavailable;
+use App\Services\Ai\AssistantNotAllowed;
+use App\Services\Ai\AssistantPrompts;
+use App\Services\Ai\AssistantService;
+use App\Services\Ai\Fake\FakeDocumentReader;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Tests\Feature\ApiTestCase;
+
+/** G4 tahap 3 Task 4: otak Asisten (penyaring → konteks → penjawab → simpan). */
+class AssistantServiceTest extends ApiTestCase
+{
+    use AssistantFixtures;
+
+    private AssistantService $svc;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpAssistant();
+        $this->svc = app(AssistantService::class);
+    }
+
+    private function conv(): AssistantConversation
+    {
+        return $this->svc->start($this->customer);
+    }
+
+    private function document(string $text, string $audience, string $name): void
+    {
+        app(FakeDocumentReader::class)->pages = [['page' => 3, 'text' => $text]];
+        app(AiDocumentStore::class)->create(
+            UploadedFile::fake()->create($name, 10, 'application/pdf'),
+            $this->product->id, null, $audience, $this->userWithRole('superadmin'),
+        );
+    }
+
+    private function usage(): ?AiUsageDaily
+    {
+        return AiUsageDaily::where('organization_id', $this->org->id)->where('feature', 'assistant')->first();
+    }
+
+    public function test_answers_from_context_with_sources(): void
+    {
+        $this->document('Restart layanan dengan menu Layanan lalu Mulai ulang.', 'customer', 'panduan.pdf');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', "Silakan buka menu Layanan.\nSumber: panduan.pdf hlm. 3");
+
+        $m = $this->svc->reply($c, 'Bagaimana restart layanan?');
+
+        $this->assertSame('assistant', $m->role);
+        $this->assertSame("Silakan buka menu Layanan.\nSumber: panduan.pdf hlm. 3", $m->content);
+        $this->assertSame([['type' => 'document', 'title' => 'panduan.pdf', 'page' => 3]], $m->sources);
+        $this->assertFalse($m->unanswered);
+        $this->assertSame(['user', 'assistant'], $c->messages()->pluck('role')->all());
+        $this->assertNull($c->fresh()->outcome);
+        $this->assertSame(1, $this->usage()->count);
+        $answerCall = $this->chat->calls[1];
+        $this->assertSame(AssistantPrompts::ANSWER, $answerCall['messages'][0]['content']);
+        $this->assertStringContainsString('<konteks>', $answerCall['messages'][1]['content']);
+        $this->assertStringContainsString('Pertanyaan terakhir customer: Bagaimana restart layanan?', $answerCall['messages'][1]['content']);
+    }
+
+    public function test_marker_at_start_is_stripped_and_marks_unanswered(): void
+    {
+        $c = $this->conv();
+        $this->aiReplies('lanjut', "[[BELUM_TERJAWAB]]\nMaaf, informasinya belum tersedia.");
+
+        $m = $this->svc->reply($c, 'Kenapa lisensi habis?');
+
+        $this->assertSame('Maaf, informasinya belum tersedia.', $m->content);
+        $this->assertTrue($m->unanswered);
+        $this->assertSame([], $m->sources);
+        $this->assertSame('belum_terjawab', $c->fresh()->outcome);
+        $this->assertTrue($c->fresh()->offerTicket());
+        $this->assertSame(1, $this->usage()->unanswered);
+    }
+
+    public function test_marker_in_middle_is_not_unanswered(): void
+    {
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'Jawaban biasa [[BELUM_TERJAWAB]] di tengah.');
+
+        $m = $this->svc->reply($c, 'Tanya');
+
+        $this->assertFalse($m->unanswered);
+        $this->assertSame('Jawaban biasa [[BELUM_TERJAWAB]] di tengah.', $m->content);
+        $this->assertNull($c->fresh()->outcome);
+    }
+
+    public function test_guard_block_returns_fixed_reply_without_answer_call(): void
+    {
+        $c = $this->conv();
+        $this->aiReplies('luar_lingkup');
+
+        $m = $this->svc->reply($c, 'Buatkan puisi');
+
+        $this->assertCount(1, $this->chat->calls);
+        $this->assertTrue($m->blocked);
+        $this->assertSame(AssistantPrompts::BLOCKED_REPLY, $m->content);
+        $this->assertSame('luar_lingkup', $c->fresh()->outcome);
+        $this->assertNull($this->usage());
+    }
+
+    public function test_staff_only_document_never_reaches_prompt(): void
+    {
+        $this->document('Topologi internal IP router 10.9.9.9 rahasia', 'staff', 'bast.pdf');
+        $this->document('Panduan umum produk untuk customer', 'customer', 'panduan.pdf');
+        $c = $this->conv();
+
+        $this->svc->reply($c, 'Topologi internal IP router 10.9.9.9 rahasia');
+
+        $prompt = $this->chat->calls[1]['messages'][1]['content'];
+        $context = substr($prompt, 0, strpos($prompt, '</konteks>'));
+        $this->assertStringNotContainsString('bast.pdf', $context);
+        $this->assertStringNotContainsString('10.9.9.9', $context);
+        $this->assertStringContainsString('Panduan umum produk untuk customer', $context);
+    }
+
+    public function test_secrets_redacted_before_ai_but_kept_in_conversation(): void
+    {
+        $c = $this->conv();
+
+        $this->svc->reply($c, 'Login gagal, password=Rahasia#99 sudah benar');
+
+        $this->assertStringNotContainsString('Rahasia#99', $this->promptText());
+        $this->assertStringContainsString('[DISAMARKAN]', $this->promptText());
+        $this->assertSame('Login gagal, password=Rahasia#99 sudah benar', $c->messages()->first()->content);
+    }
+
+    public function test_org_turned_off_throws_not_allowed(): void
+    {
+        $c = $this->conv();
+        $this->org->forceFill(['ai_enabled' => false])->save();
+
+        $this->expectException(AssistantNotAllowed::class);
+        $this->svc->reply($c, 'Halo');
+    }
+
+    public function test_start_refuses_when_org_off(): void
+    {
+        $this->org->forceFill(['ai_enabled' => false])->save();
+
+        $this->expectException(AssistantNotAllowed::class);
+        $this->svc->start($this->customer);
+    }
+
+    public function test_ai_failure_keeps_user_message_and_throws_unavailable(): void
+    {
+        $c = $this->conv();
+        $this->chat->fail = true;
+
+        try {
+            $this->svc->reply($c, 'Halo');
+            $this->fail('AiUnavailable tidak dilempar');
+        } catch (AiUnavailable) {
+        }
+
+        $this->assertSame(['user'], $c->messages()->pluck('role')->all());
+    }
+
+    public function test_busy_slots_throw_busy(): void
+    {
+        $c = $this->conv();
+        $locks = [Cache::lock('ai-slot-0', 60), Cache::lock('ai-slot-1', 60)];
+        foreach ($locks as $l) {
+            $l->get();
+        }
+
+        try {
+            $this->expectException(AiBusy::class);
+            $this->svc->reply($c, 'Halo');
+        } finally {
+            foreach ($locks as $l) {
+                $l->release();
+            }
+        }
+    }
+
+    public function test_feedback_and_resolve_never_override_ticket(): void
+    {
+        $c = $this->conv();
+        $m = $this->svc->reply($c, 'Tanya');
+
+        $this->svc->feedback($m, false);
+        $this->assertSame('belum_terjawab', $c->fresh()->outcome);
+        $this->assertSame('belum', $m->fresh()->feedback);
+        $this->svc->feedback($m, true);
+        $this->assertSame('terjawab', $c->fresh()->outcome);
+
+        $c->update(['outcome' => 'jadi_tiket']);
+        $this->svc->feedback($m, false);
+        $this->svc->resolve($c->fresh());
+        $this->assertSame('jadi_tiket', $c->fresh()->outcome);
+    }
+
+    public function test_ticket_draft_from_ai_json_and_rejects_foreign_item(): void
+    {
+        $item = $this->org->inventoryItems()->first() ?? \App\Models\InventoryItem::where('organization_id', $this->org->id)->first();
+        $c = $this->conv();
+        $this->svc->reply($c, 'Database Oracle lambat sejak kemarin');
+        $this->chat->calls = [];
+
+        $this->aiReplies(json_encode(['subject' => 'Database lambat', 'description' => 'Sejak kemarin lambat.', 'inventory_item_id' => $item->id]));
+        $draft = $this->svc->ticketDraft($c);
+        $this->assertSame(['subject' => 'Database lambat', 'description' => 'Sejak kemarin lambat.', 'inventory_item_id' => $item->id], $draft);
+        $this->assertArrayHasKey('json', $this->chat->calls[0]['opts']);
+        $this->assertStringContainsString("{$item->id} - Oracle Prod", $this->promptText());
+
+        $this->aiReplies(json_encode(['subject' => 'X', 'description' => 'Y', 'inventory_item_id' => 999999]));
+        $this->assertNull($this->svc->ticketDraft($c)['inventory_item_id']);
+    }
+
+    public function test_ticket_draft_falls_back_when_ai_fails(): void
+    {
+        $c = $this->conv();
+        $this->svc->reply($c, str_repeat('Database lambat ', 20));
+        $this->svc->reply($c, 'Sudah restart');
+        $this->chat->fail = true;
+
+        $draft = $this->svc->ticketDraft($c);
+
+        $this->assertSame(120, mb_strlen($draft['subject']));
+        $this->assertStringContainsString("Sudah restart", $draft['description']);
+        $this->assertNull($draft['inventory_item_id']);
+
+        $this->chat->fail = false;
+        $this->aiReplies('bukan json');
+        $this->assertStringContainsString('Sudah restart', $this->svc->ticketDraft($c)['description']);
+    }
+
+    public function test_link_ticket_only_for_own_unlinked_conversation(): void
+    {
+        $c = $this->conv();
+        $ticket = Ticket::factory()->create(['organization_id' => $this->org->id, 'created_by' => $this->customer->id]);
+        $other = $this->userWithRole('custstaff', ['organization_id' => $this->org->id]);
+
+        $this->assertFalse($this->svc->linkTicket($c->id, $other, $ticket));
+        $this->assertTrue($this->svc->linkTicket($c->id, $this->customer, $ticket));
+        $this->assertSame('jadi_tiket', $c->fresh()->outcome);
+        $this->assertSame($ticket->id, $c->fresh()->ticket_id);
+
+        $second = Ticket::factory()->create(['organization_id' => $this->org->id, 'created_by' => $this->customer->id]);
+        $this->assertFalse($this->svc->linkTicket($c->id, $this->customer, $second));
+        $this->assertSame($ticket->id, $c->fresh()->ticket_id);
+    }
+}

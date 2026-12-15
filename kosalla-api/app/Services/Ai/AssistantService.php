@@ -1,0 +1,215 @@
+<?php
+
+namespace App\Services\Ai;
+
+use App\Models\AssistantConversation;
+use App\Models\AssistantMessage;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\Ai\Contracts\ChatClient;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use Throwable;
+
+/**
+ * Otak Asisten AI (G4 §4.2). Tidak tahu HTTP atau kanal: portal hanya salah satu
+ * pemakainya (nanti WhatsApp). Alur: penyaring → konteks (KB + dokumen customer) →
+ * penjawab → simpan. Teks disensor sebelum ke AI; percakapan menyimpan teks asli.
+ */
+class AssistantService
+{
+    private const UNANSWERED_FALLBACK = 'Maaf, informasinya belum tersedia. Silakan buat tiket agar engineer Viriya membantu.';
+
+    private const DRAFT_SUBJECT_CHARS = 120;
+
+    public function __construct(
+        private ChatClient $chat,
+        private AiGate $gate,
+        private AiSlots $slots,
+        private AiUsage $usage,
+        private AssistantGuard $guard,
+        private AssistantContext $context,
+    ) {}
+
+    public function start(User $customer, string $channel = 'portal'): AssistantConversation
+    {
+        $orgId = $customer->organization_id ? (int) $customer->organization_id : null;
+        $this->ensureAllowed($orgId);
+
+        return AssistantConversation::create([
+            'channel' => $channel,
+            'organization_id' => $orgId,
+            'user_id' => $customer->id,
+        ]);
+    }
+
+    public function reply(AssistantConversation $c, string $text): AssistantMessage
+    {
+        $this->ensureAllowed($c->organization_id);
+        $c->messages()->create(['role' => 'user', 'content' => $text]);
+        $history = $this->redactedHistory($c);
+
+        if ($this->guard->classify($history) !== 'lanjut') {
+            $message = $c->messages()->create(['role' => 'assistant', 'content' => AssistantPrompts::BLOCKED_REPLY, 'blocked' => true]);
+            $this->setOutcome($c, 'luar_lingkup');
+
+            return $message;
+        }
+
+        $question = Redactor::redact($text);
+        $ctx = $this->context->build($question, $c->organization_id);
+        $prompt = "<konteks>\n" . ($ctx['text'] !== '' ? $ctx['text'] : '(kosong)') . "\n</konteks>\n\n"
+            . "<percakapan>\n" . AssistantPrompts::history($history) . "\n</percakapan>\n\n"
+            . 'Pertanyaan terakhir customer: ' . AssistantContext::inert($question);
+
+        $raw = $this->slots->run(fn () => $this->chat->complete([
+            ['role' => 'system', 'content' => AssistantPrompts::ANSWER],
+            ['role' => 'user', 'content' => $prompt],
+        ]), $this->slotWait());
+
+        [$content, $unanswered] = self::stripMarker($raw);
+        $message = $c->messages()->create([
+            'role' => 'assistant',
+            'content' => $content,
+            'sources' => $unanswered ? [] : $ctx['sources'],
+            'unanswered' => $unanswered,
+        ]);
+        if ($unanswered) {
+            $this->setOutcome($c, 'belum_terjawab');
+        }
+        $this->usage->record($c->organization_id, 'assistant', $unanswered);
+        $c->touch();
+
+        return $message;
+    }
+
+    public function feedback(AssistantMessage $m, bool $answered): AssistantConversation
+    {
+        if ($m->role !== 'assistant' || $m->blocked) {
+            throw new InvalidArgumentException('Umpan balik hanya untuk jawaban Asisten.');
+        }
+        $m->update(['feedback' => $answered ? 'terjawab' : 'belum']);
+        $c = $m->conversation;
+        $this->setOutcome($c, $answered ? 'terjawab' : 'belum_terjawab');
+
+        return $c->fresh();
+    }
+
+    /** "Masalah selesai". */
+    public function resolve(AssistantConversation $c): void
+    {
+        $this->setOutcome($c, 'terjawab');
+    }
+
+    /** @return array{subject:string, description:string, inventory_item_id:?int} */
+    public function ticketDraft(AssistantConversation $c): array
+    {
+        $items = DB::table('inventory_items')->where('organization_id', $c->organization_id)
+            ->orderBy('name')->get(['id', 'name']);
+        $itemIds = $items->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        try {
+            $raw = $this->slots->run(fn () => $this->chat->complete([
+                ['role' => 'system', 'content' => AssistantPrompts::TICKET_DRAFT],
+                ['role' => 'user', 'content' => "DAFTAR PRODUK:\n"
+                    . ($items->isEmpty() ? '(tidak ada)' : $items->map(fn ($i) => "{$i->id} - {$i->name}")->implode("\n"))
+                    . "\n\n<percakapan>\n" . AssistantPrompts::history($this->redactedHistory($c)) . "\n</percakapan>"],
+            ], ['json' => self::draftSchema()]), $this->slotWait());
+
+            $data = json_decode($raw, true);
+            $subject = is_array($data) ? trim((string) ($data['subject'] ?? '')) : '';
+            $description = is_array($data) ? trim((string) ($data['description'] ?? '')) : '';
+            if ($subject === '' || $description === '') {
+                throw new InvalidArgumentException('Draf AI tidak lengkap.');
+            }
+            $item = isset($data['inventory_item_id']) ? (int) $data['inventory_item_id'] : null;
+            $this->usage->record($c->organization_id, 'assistant');
+
+            return [
+                'subject' => mb_substr($subject, 0, self::DRAFT_SUBJECT_CHARS),
+                'description' => $description,
+                'inventory_item_id' => in_array($item, $itemIds, true) ? $item : null,
+            ];
+        } catch (Throwable) {
+            $questions = $c->messages()->where('role', 'user')->pluck('content');
+
+            return [
+                'subject' => mb_substr(trim((string) $questions->first()), 0, self::DRAFT_SUBJECT_CHARS),
+                'description' => $questions->implode("\n"),
+                'inventory_item_id' => null,
+            ];
+        }
+    }
+
+    /** Tautkan percakapan milik $user yang belum bertiket ke tiket organisasi yang sama. */
+    public function linkTicket(int $conversationId, User $user, Ticket $ticket): bool
+    {
+        return DB::transaction(function () use ($conversationId, $user, $ticket) {
+            $c = AssistantConversation::query()->lockForUpdate()
+                ->whereKey($conversationId)
+                ->where('user_id', $user->id)
+                ->where('organization_id', $ticket->organization_id)
+                ->whereNull('ticket_id')
+                ->first();
+            if ($c === null) {
+                return false;
+            }
+            $c->update(['ticket_id' => $ticket->id, 'outcome' => 'jadi_tiket']);
+
+            return true;
+        });
+    }
+
+    /** @return array{0:string,1:bool} isi tanpa penanda + apakah belum terjawab */
+    public static function stripMarker(string $reply): array
+    {
+        $text = ltrim($reply);
+        if (!str_starts_with($text, AssistantPrompts::UNANSWERED_MARKER)) {
+            return [trim($reply), false];
+        }
+        $content = trim(substr($text, strlen(AssistantPrompts::UNANSWERED_MARKER)));
+
+        return [$content !== '' ? $content : self::UNANSWERED_FALLBACK, true];
+    }
+
+    private function ensureAllowed(?int $organizationId): void
+    {
+        if (!$this->gate->allows('assistant', $organizationId)) {
+            throw new AssistantNotAllowed(AssistantNotAllowed::MESSAGE);
+        }
+    }
+
+    private function setOutcome(AssistantConversation $c, string $outcome): void
+    {
+        $c->refresh();
+        if ($c->outcome !== 'jadi_tiket') {
+            $c->update(['outcome' => $outcome]);
+        }
+    }
+
+    /** @return list<array{role:string,content:string}> */
+    private function redactedHistory(AssistantConversation $c): array
+    {
+        return $c->messages()->get(['role', 'content'])
+            ->map(fn ($m) => ['role' => $m->role, 'content' => Redactor::redact($m->content)])
+            ->all();
+    }
+
+    private function slotWait(): int
+    {
+        return (int) config('ai.slot_wait_seconds', 10);
+    }
+
+    private static function draftSchema(): array
+    {
+        return [
+            'type' => 'object',
+            'properties' => [
+                'subject' => ['type' => 'string'],
+                'description' => ['type' => 'string'],
+                'inventory_item_id' => ['type' => ['integer', 'null']],
+            ],
+            'required' => ['subject', 'description', 'inventory_item_id'],
+        ];
+    }
+}
