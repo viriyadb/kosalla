@@ -28,6 +28,16 @@ class FakeChatClient implements ChatClient
             return array_shift($this->replies);
         }
 
+        if (isset($opts['json'])) {
+            // JSON contoh dari skema, supaya uji browser fitur berbasis JSON (ringkasan, draf tiket) berjalan.
+            $sample = [];
+            foreach ((array) ($opts['json']['properties'] ?? []) as $name => $p) {
+                $sample[$name] = ($p['type'] ?? null) === 'string' ? "Contoh {$name} dari AI palsu." : null;
+            }
+
+            return (string) json_encode((object) $sample);
+        }
+
         return isset($opts['choice']) ? (string) $opts['choice'][0] : 'Jawaban contoh dari AI palsu.';
     }
 

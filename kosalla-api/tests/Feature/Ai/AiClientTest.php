@@ -163,4 +163,16 @@ class AiClientTest extends TestCase
             app()->forgetInstance($abstract);
         }
     }
+
+    public function test_fake_client_answers_json_from_schema(): void
+    {
+        $fake = new FakeChatClient();
+
+        $reply = $fake->complete([['role' => 'user', 'content' => 'x']], ['json' => [
+            'type' => 'object',
+            'properties' => ['masalah' => ['type' => 'string'], 'inventory_item_id' => ['type' => ['integer', 'null']]],
+        ]]);
+
+        $this->assertSame(['masalah' => 'Contoh masalah dari AI palsu.', 'inventory_item_id' => null], json_decode($reply, true));
+    }
 }
