@@ -360,6 +360,11 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
         Route::get('assistant-conversations/{id}', [\App\Http\Controllers\Api\AssistantConversationController::class, 'show'])
             ->whereNumber('id');
 
+        // Draf balasan + ringkasan tiket (G4 fitur 24, 26): staf, hanya saat diklik.
+        Route::get('tickets/{ticket}/ai', [\App\Http\Controllers\Api\TicketAiController::class, 'show'])->whereNumber('ticket');
+        Route::post('tickets/{ticket}/ai/draft', [\App\Http\Controllers\Api\TicketAiController::class, 'draft'])->whereNumber('ticket');
+        Route::post('tickets/{ticket}/ai/summary', [\App\Http\Controllers\Api\TicketAiController::class, 'summary'])->whereNumber('ticket');
+
         // Asisten AI (G4 fitur 23): catatan "Sebelum tiket dibuat", khusus staf.
         Route::get('tickets/{ticket}/assistant-conversation', \App\Http\Controllers\Api\TicketAssistantConversationController::class)
             ->whereNumber('ticket');
