@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Services\Ai;
+
+use App\Services\Ai\Contracts\ChatClient;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Penyaring sebelum Asisten menjawab (G4 §3.4, pola ROSA guard.ts). Satu panggilan
+ * yang hanya boleh menjawab satu dari tiga kata. Condong ke `lanjut`: jawaban bukan
+ * label persis atau server gagal → `lanjut`, karena penjawab tetap punya aturan
+ * lingkupnya sendiri.
+ */
+class AssistantGuard
+{
+    public const LABELS = ['lanjut', 'luar_lingkup', 'manipulasi'];
+
+    public function __construct(private ChatClient $chat) {}
+
+    /** @param list<array{role:string,content:string}> $messages pesan terakhir = pesan customer yang dinilai */
+    public function classify(array $messages): string
+    {
+        $recent = array_slice(array_values($messages), -AssistantPrompts::HISTORY_MESSAGES);
+        $last = array_pop($recent);
+        $earlier = $recent === [] ? '' : AssistantPrompts::history($recent) . "\n";
+
+        $user = "<percakapan>\n{$earlier}PESAN TERAKHIR - " . ($last ? AssistantPrompts::line($last) : '')
+            . "\n</percakapan>\n\nJawab dengan satu kata: lanjut, luar_lingkup, atau manipulasi.";
+
+        try {
+            $reply = trim($this->chat->complete([
+                ['role' => 'system', 'content' => AssistantPrompts::GUARD],
+                ['role' => 'user', 'content' => $user],
+            ], ['choice' => self::LABELS]));
+        } catch (Throwable $e) {
+            Log::warning('Penyaring Asisten tidak tersedia; dianggap lanjut', ['error' => $e->getMessage()]);
+
+            return 'lanjut';
+        }
+
+        return in_array($reply, self::LABELS, true) ? $reply : 'lanjut';
+    }
+}
