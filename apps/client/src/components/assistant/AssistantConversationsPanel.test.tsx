@@ -1,0 +1,63 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+
+vi.mock("@/lib/assistant", async (orig) => ({
+  ...(await orig<typeof import("@/lib/assistant")>()),
+  listStaffConversations: vi.fn(),
+  getStaffConversation: vi.fn(),
+}));
+
+import { getStaffConversation, listStaffConversations, type StaffConvRow } from "@/lib/assistant";
+import AssistantConversationsPanel from "./AssistantConversationsPanel";
+
+const list = vi.mocked(listStaffConversations);
+const detail = vi.mocked(getStaffConversation);
+
+const rows: StaffConvRow[] = [
+  { id: 1, organization: "PT Uji", user: "Customer Uji", first_question: "Lisensi habis?", outcome: "belum_terjawab", ticket_id: null, ticket_number: null, updated_at: "2026-12-16T03:00:00Z" },
+  { id: 2, organization: "PT Uji", user: "Customer Uji", first_question: "DB lambat", outcome: "jadi_tiket", ticket_id: 9, ticket_number: "TCK-1-0001", updated_at: "2026-12-16T03:00:00Z" },
+  { id: 3, organization: "PT Uji", user: "Customer Uji", first_question: "Halo", outcome: null, ticket_id: null, ticket_number: null, updated_at: null },
+];
+
+beforeEach(() => {
+  list.mockReset().mockResolvedValue({ data: rows, meta: { current_page: 1, last_page: 1, total: 3 } });
+  detail.mockReset().mockResolvedValue({
+    id: 1, outcome: "belum_terjawab", ticket_id: null, offer_ticket: true, organization: "PT Uji", user: "Customer Uji", ticket_number: null,
+    messages: [
+      { id: 10, role: "user", content: "Lisensi habis?", sources: [], unanswered: false, blocked: false, feedback: null, created_at: null },
+      { id: 11, role: "assistant", content: "Maaf, belum tersedia.", sources: [], unanswered: true, blocked: false, feedback: "belum", created_at: null },
+    ],
+  });
+});
+afterEach(() => cleanup());
+
+describe("AssistantConversationsPanel", () => {
+  it("lists conversations with outcome labels", async () => {
+    render(<AssistantConversationsPanel />);
+
+    expect(await screen.findByText("Lisensi habis?")).toBeTruthy();
+    expect(screen.getByText("Belum terjawab")).toBeTruthy();
+    expect(screen.getByText("Jadi tiket TCK-1-0001")).toBeTruthy();
+    expect(screen.getByText("Berjalan")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /artikel/i })).toBeNull();
+  });
+
+  it("unanswered filter refetches with belum_terjawab=1", async () => {
+    render(<AssistantConversationsPanel />);
+    await screen.findByText("Lisensi habis?");
+
+    fireEvent.click(screen.getByLabelText("Belum terjawab saja"));
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ unanswered: true, page: 1 }));
+  });
+
+  it("opens detail on row click", async () => {
+    render(<AssistantConversationsPanel />);
+
+    fireEvent.click(await screen.findByText("Lisensi habis?"));
+
+    expect(await screen.findByText("Maaf, belum tersedia.")).toBeTruthy();
+    expect(detail).toHaveBeenCalledWith(1);
+    expect(screen.getByText("Umpan balik: Belum terjawab")).toBeTruthy();
+  });
+});

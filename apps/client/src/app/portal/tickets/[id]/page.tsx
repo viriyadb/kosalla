@@ -25,6 +25,7 @@ import RichTextEditor from "@/components/portal/RichTextEditor";
 import TicketAssignmentCard from "@/components/portal/TicketAssignmentCard";
 import TicketHistory from "@/components/portal/TicketHistory";
 import TicketSlaCard from "@/components/portal/TicketSlaCard";
+import PreTicketConversation from "@/components/assistant/PreTicketConversation";
 import KbInsertPicker from "@/components/portal/KbInsertPicker";
 import KbArticleCard from "@/components/portal/KbArticleCard";
 import { appendArticles, type KbCandidate, type KbCardArticle } from "@/lib/kb-insert";
@@ -774,6 +775,9 @@ export default function TicketDetailPage() {
             )}
 
             {/* ── RIWAYAT ── */}
+            {/* ── SEBELUM TIKET DIBUAT (staf, Asisten AI G4 fitur 23) ── */}
+            {internal && <PreTicketConversation ticketId={ticket.id} />}
+
             <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
 
             {/* ── ADDITIONAL INFORMATION ── */}

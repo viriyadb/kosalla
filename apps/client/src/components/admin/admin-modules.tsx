@@ -17,6 +17,7 @@ import {
   ScrollText,
   Sparkles,
   FileStack,
+  MessagesSquare,
   type LucideIcon,
 } from "lucide-react";
 
@@ -72,6 +73,7 @@ export const adminNav: NavSection[] = [
       { label: "Log Error", href: "/admin/error-logs", icon: ScrollText },
       { label: "Pengaturan AI", href: "/admin/ai", icon: Sparkles },
       { label: "Dokumen AI", href: "/admin/ai-documents", icon: FileStack },
+      { label: "Percakapan Asisten", href: "/admin/assistant-conversations", icon: MessagesSquare },
     ],
   },
   {
@@ -102,6 +104,7 @@ export const adminTitles: Record<string, string> = {
   "/admin/error-logs": "Log Error",
   "/admin/ai": "Pengaturan AI",
   "/admin/ai-documents": "Dokumen AI",
+  "/admin/assistant-conversations": "Percakapan Asisten",
   "/admin/team-members": "Team Members",
   "/admin/organization-teams": "Organization Teams",
   "/admin/projects": "Projects",
