@@ -151,6 +151,14 @@ describe("AiDocumentsPanel", () => {
     await waitFor(() => expect(del).toHaveBeenCalledWith(1));
   });
 
+  it("shows the error without a stuck loading text when the list is forbidden", async () => {
+    list.mockRejectedValue(new Error("Anda tidak punya akses untuk tindakan ini."));
+    render(<AiDocumentsPanel />);
+
+    expect(await screen.findByText("Anda tidak punya akses untuk tindakan ini.")).toBeTruthy();
+    expect(screen.queryByText("Memuat dokumen…")).toBeNull();
+  });
+
   it("polls while a row is processing", async () => {
     vi.useFakeTimers();
     list.mockResolvedValue({ data: [rows[1]], can_manage: true });

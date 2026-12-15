@@ -218,7 +218,7 @@ export default function AiDocumentsPanel() {
         )}
         {rows && !canManage && <p className="mb-3 text-sm text-slate-500">Anda hanya dapat melihat dokumen tim Anda.</p>}
         {rows === null ? (
-          <p className="text-sm text-slate-500">Memuat dokumen…</p>
+          !error && <p className="text-sm text-slate-500">Memuat dokumen…</p>
         ) : rows.length === 0 ? (
           <p className="text-sm text-slate-500">Belum ada dokumen.</p>
         ) : (
