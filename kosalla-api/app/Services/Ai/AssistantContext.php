@@ -55,6 +55,6 @@ class AssistantContext
     /** Buang tag pembungkus prompt dari isi konteks supaya isi tidak bisa "keluar" dari <konteks>. */
     public static function inert(string $text): string
     {
-        return preg_replace('/<\/?(konteks|percakapan)\b[^>]*>/i', '', $text);
+        return preg_replace('/<\/?(konteks|percakapan|tiket)\b[^>]*>/i', '', $text);
     }
 }
