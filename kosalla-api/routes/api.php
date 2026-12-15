@@ -342,6 +342,10 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
         Route::get('tickets/report-pdf', [TicketPdfController::class, 'report']);
         Route::get('tickets/{ticket}/pdf', [TicketPdfController::class, 'ticket'])->whereNumber('ticket');
 
+        // Asisten AI (G4 fitur 23): catatan "Sebelum tiket dibuat", khusus staf.
+        Route::get('tickets/{ticket}/assistant-conversation', \App\Http\Controllers\Api\TicketAssistantConversationController::class)
+            ->whereNumber('ticket');
+
         // Dokumen sumber AI (G4 fitur 27): staf melihat dokumen timnya; superadmin +
         // Team Lead mengelola (dicek di controller lewat AiDocumentAccess).
         Route::prefix('ai-documents')->controller(\App\Http\Controllers\Api\AiDocumentController::class)->group(function () {

@@ -287,6 +287,13 @@ class PortalTicketController extends Controller
             // Riwayat "dibuat" + divisi dari produk + PIC otomatis (satu transaksi).
             $assignment->assignOnCreate($ticket, $user);
 
+            // Asisten AI (G4 §4.2): percakapan sebelum tiket ikut tersimpan di tiket.
+            // Bukan milik user / sudah bertiket → diabaikan diam-diam, tiket tetap dibuat.
+            if (!empty($payload['assistant_conversation_id'])) {
+                app(\App\Services\Ai\AssistantService::class)
+                    ->linkTicket((int) $payload['assistant_conversation_id'], $user, $ticket);
+            }
+
             return $ticket;
         });
 

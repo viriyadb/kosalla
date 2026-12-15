@@ -32,6 +32,18 @@ Artisan::command('inbox:prune', function () {
 
 Schedule::command('inbox:prune')->dailyAt('02:00');
 
+// Asisten AI (G4 §4.2): percakapan tanpa tiket dihapus setelah 90 hari tidak aktif.
+// Yang jadi tiket tetap disimpan sebagai catatan "Sebelum tiket dibuat".
+Artisan::command('assistant:prune', function () {
+    $n = \App\Models\AssistantConversation::query()
+        ->whereNull('ticket_id')
+        ->where('updated_at', '<', now()->subDays(90))
+        ->delete();
+    $this->info("Percakapan Asisten dihapus: {$n}");
+})->purpose('Hapus percakapan Asisten tanpa tiket yang lebih lama dari 90 hari');
+
+Schedule::command('assistant:prune')->dailyAt('01:30')->timezone('Asia/Jakarta');
+
 // Pengingat kontrak (fitur 20): ringkasan ke superadmin tiap Senin 07.00 WIB,
 // tidak dikirim kalau kosong. Butuh cron server: * * * * * php artisan schedule:run.
 Artisan::command('contracts:remind', function () {
