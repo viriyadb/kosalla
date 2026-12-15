@@ -26,6 +26,7 @@ import { logout } from "@/lib/auth";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 import { useClientSession } from "@/hooks/useClientSession";
 import NotificationBell from "@/components/portal/NotificationBell";
+import FloatingAssistant from "@/components/assistant/FloatingAssistant";
 
 const COLLAPSE_KEY = "kosalla_portal_sidebar_collapsed";
 
@@ -403,6 +404,9 @@ export function PortalShell({
         {/* Page content */}
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+
+      {/* Asisten AI (G4 fitur 23): hanya customer; tampil bila AI nyala untuk organisasinya. */}
+      {!isStaff && <FloatingAssistant />}
     </div>
   );
 }

@@ -1,0 +1,95 @@
+// Asisten AI di portal customer (G4 fitur 23) + halaman staf "Percakapan Asisten".
+import { apiFetch } from "@/lib/api";
+
+export type AssistantSource = { type: "kb" | "document"; title: string; page: number | null };
+
+export type MessageRow = {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  sources: AssistantSource[];
+  unanswered: boolean;
+  blocked: boolean;
+  feedback: "terjawab" | "belum" | null;
+  created_at: string | null;
+};
+
+export type Outcome = "terjawab" | "belum_terjawab" | "luar_lingkup" | "jadi_tiket" | null;
+
+export type ConvRow = {
+  id: number;
+  outcome: Outcome;
+  ticket_id: number | null;
+  offer_ticket: boolean;
+  messages: MessageRow[];
+};
+
+export type TicketDraft = { subject: string; description: string; inventory_item_id: number | null };
+
+export type AiCapabilities = { assistant: boolean; draft: boolean; summary: boolean; topics: boolean };
+
+export type StaffConvRow = {
+  id: number;
+  organization: string | null;
+  user: string | null;
+  first_question: string | null;
+  outcome: Outcome;
+  ticket_id: number | null;
+  ticket_number: string | null;
+  updated_at: string | null;
+};
+
+export type StaffConvDetail = ConvRow & { organization: string | null; user: string | null; ticket_number: string | null };
+
+const P = "/portal/assistant";
+
+export const getAiCapabilities = () => apiFetch<AiCapabilities>("/ai/capabilities");
+
+export const startConversation = () => apiFetch<ConvRow>(`${P}/conversations`, { method: "POST" });
+
+export const getConversation = (id: number) => apiFetch<ConvRow>(`${P}/conversations/${id}`);
+
+export const sendMessage = (id: number, text: string) =>
+  apiFetch<ConvRow>(`${P}/conversations/${id}/messages`, { method: "POST", body: JSON.stringify({ text }) });
+
+export const sendFeedback = (messageId: number, answered: boolean) =>
+  apiFetch<ConvRow>(`${P}/messages/${messageId}/feedback`, { method: "POST", body: JSON.stringify({ answered }) });
+
+export const resolveConversation = (id: number) => apiFetch<ConvRow>(`${P}/conversations/${id}/resolve`, { method: "POST" });
+
+export const getTicketDraft = (id: number) => apiFetch<TicketDraft>(`${P}/conversations/${id}/ticket-draft`, { method: "POST" });
+
+export const listStaffConversations = (opts: { unanswered?: boolean; page?: number } = {}) => {
+  const q = new URLSearchParams();
+  if (opts.unanswered) q.set("belum_terjawab", "1");
+  if (opts.page && opts.page > 1) q.set("page", String(opts.page));
+  const qs = q.toString();
+  return apiFetch<{ data: StaffConvRow[]; meta: { current_page: number; last_page: number; total: number } }>(
+    `/assistant-conversations${qs ? `?${qs}` : ""}`
+  );
+};
+
+export const getStaffConversation = (id: number) => apiFetch<StaffConvDetail>(`/assistant-conversations/${id}`);
+
+export const getTicketAssistantConversation = (ticketId: number) =>
+  apiFetch<{ conversation: { id: number; created_at: string | null; messages: MessageRow[] } | null }>(
+    `/tickets/${ticketId}/assistant-conversation`
+  );
+
+export const OUTCOME_LABEL: Record<Exclude<Outcome, null>, string> = {
+  terjawab: "Terjawab",
+  belum_terjawab: "Belum terjawab",
+  luar_lingkup: "Di luar lingkup",
+  jadi_tiket: "Jadi tiket",
+};
+
+export function outcomeLabel(row: { outcome: Outcome; ticket_number?: string | null; ticket_id?: number | null }): string {
+  if (row.outcome === null) return "Berjalan";
+  if (row.outcome === "jadi_tiket") return `Jadi tiket ${row.ticket_number ?? (row.ticket_id ? `#${row.ticket_id}` : "")}`.trim();
+  return OUTCOME_LABEL[row.outcome];
+}
+
+/** "Sumber: A · b.pdf hlm. 3" */
+export function sourcesText(sources: AssistantSource[]): string {
+  return sources.map((s) => (s.page ? `${s.title} hlm. ${s.page}` : s.title)).join(" · ");
+}

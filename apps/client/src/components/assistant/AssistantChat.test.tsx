@@ -1,0 +1,109 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+
+vi.mock("@/lib/assistant", async (orig) => ({
+  ...(await orig<typeof import("@/lib/assistant")>()),
+  startConversation: vi.fn(),
+  getConversation: vi.fn(),
+  sendMessage: vi.fn(),
+  sendFeedback: vi.fn(),
+}));
+
+import { getConversation, sendFeedback, sendMessage, startConversation, type ConvRow } from "@/lib/assistant";
+import AssistantChat from "./AssistantChat";
+
+const start = vi.mocked(startConversation);
+const get = vi.mocked(getConversation);
+const send = vi.mocked(sendMessage);
+const feedback = vi.mocked(sendFeedback);
+
+const answered: ConvRow = {
+  id: 7,
+  outcome: null,
+  ticket_id: null,
+  offer_ticket: false,
+  messages: [
+    { id: 1, role: "user", content: "Cara restart?", sources: [], unanswered: false, blocked: false, feedback: null, created_at: null },
+    {
+      id: 2,
+      role: "assistant",
+      content: "Buka menu Layanan.",
+      sources: [{ type: "document", title: "panduan.pdf", page: 3 }],
+      unanswered: false,
+      blocked: false,
+      feedback: null,
+      created_at: null,
+    },
+  ],
+};
+
+beforeEach(() => {
+  start.mockReset().mockResolvedValue({ ...answered, messages: [] });
+  get.mockReset().mockResolvedValue(answered);
+  send.mockReset().mockResolvedValue(answered);
+  feedback.mockReset().mockResolvedValue({ ...answered, messages: [answered.messages[0], { ...answered.messages[1], feedback: "terjawab" }] });
+});
+afterEach(() => cleanup());
+
+describe("AssistantChat", () => {
+  it("renders labels, sources and feedback buttons", async () => {
+    render(<AssistantChat conversationId={7} onConversation={() => {}} />);
+
+    expect(await screen.findByText("Buka menu Layanan.")).toBeTruthy();
+    expect(screen.getByText("Anda")).toBeTruthy();
+    expect(screen.getByText("✦ Asisten AI")).toBeTruthy();
+    expect(screen.getByText("Sumber: panduan.pdf hlm. 3")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Terjawab, terima kasih" }));
+    await waitFor(() => expect(feedback).toHaveBeenCalledWith(2, true));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Belum terjawab" })).toBeNull());
+  });
+
+  it("sends a question and shows typing state", async () => {
+    let resolve!: (c: ConvRow) => void;
+    send.mockReturnValue(new Promise((r) => (resolve = r)));
+    const onConversation = vi.fn();
+    render(<AssistantChat conversationId={null} onConversation={onConversation} />);
+
+    fireEvent.change(screen.getByLabelText("Pertanyaan untuk Asisten"), { target: { value: "Cara restart?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
+
+    expect(await screen.findByText("Asisten sedang mengetik…")).toBeTruthy();
+    await waitFor(() => expect(start).toHaveBeenCalled());
+    expect(onConversation).toHaveBeenCalledWith(7);
+    expect(send).toHaveBeenCalledWith(7, "Cara restart?");
+    resolve(answered);
+    expect(await screen.findByText("Buka menu Layanan.")).toBeTruthy();
+    expect(screen.queryByText("Asisten sedang mengetik…")).toBeNull();
+  });
+
+  it("shows friendly error on 503 and keeps input enabled", async () => {
+    send.mockRejectedValue(Object.assign(new Error("Asisten sedang tidak tersedia, coba lagi nanti."), { status: 503 }));
+    render(<AssistantChat conversationId={7} onConversation={() => {}} />);
+    await screen.findByText("Buka menu Layanan.");
+
+    fireEvent.change(screen.getByLabelText("Pertanyaan untuk Asisten"), { target: { value: "Halo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
+
+    expect(await screen.findByText("Asisten sedang tidak tersedia, coba lagi nanti.")).toBeTruthy();
+    expect((screen.getByLabelText("Pertanyaan untuk Asisten") as HTMLTextAreaElement).disabled).toBe(false);
+  });
+
+  it("shows Buat tiket when offer_ticket", async () => {
+    const conv = { ...answered, offer_ticket: true };
+    get.mockResolvedValue(conv);
+    const onOfferTicket = vi.fn();
+    render(<AssistantChat conversationId={7} onConversation={() => {}} onOfferTicket={onOfferTicket} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Buat tiket" }));
+    expect(onOfferTicket).toHaveBeenCalledWith(conv);
+  });
+
+  it("drops a conversation that no longer exists", async () => {
+    get.mockRejectedValue(Object.assign(new Error("Not found"), { status: 404 }));
+    const onConversation = vi.fn();
+    render(<AssistantChat conversationId={99} onConversation={onConversation} />);
+
+    await waitFor(() => expect(onConversation).toHaveBeenCalledWith(null));
+  });
+});

@@ -1,0 +1,61 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+
+const nav = vi.hoisted(() => ({ pathname: "/portal", push: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => nav.pathname,
+  useRouter: () => ({ push: nav.push }),
+}));
+vi.mock("@/lib/assistant", async (orig) => ({
+  ...(await orig<typeof import("@/lib/assistant")>()),
+  getAiCapabilities: vi.fn(),
+  getConversation: vi.fn(),
+}));
+
+import { getAiCapabilities, getConversation } from "@/lib/assistant";
+import FloatingAssistant, { STORAGE_KEY } from "./FloatingAssistant";
+
+const caps = vi.mocked(getAiCapabilities);
+const get = vi.mocked(getConversation);
+
+beforeEach(() => {
+  nav.pathname = "/portal";
+  nav.push.mockReset();
+  caps.mockReset().mockResolvedValue({ assistant: true, draft: false, summary: false, topics: false });
+  get.mockReset().mockResolvedValue({ id: 5, outcome: null, ticket_id: null, offer_ticket: false, messages: [] });
+  sessionStorage.clear();
+});
+afterEach(() => cleanup());
+
+describe("FloatingAssistant", () => {
+  it("opens the chat panel from the floating button", async () => {
+    render(<FloatingAssistant />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Buka Asisten AI" }));
+    expect(screen.getByLabelText("Pertanyaan untuk Asisten")).toBeTruthy();
+  });
+
+  it("hidden when capability off", async () => {
+    caps.mockResolvedValue({ assistant: false, draft: false, summary: false, topics: false });
+    render(<FloatingAssistant />);
+
+    await waitFor(() => expect(caps).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Buka Asisten AI" })).toBeNull();
+  });
+
+  it("hidden on /portal/tickets/new", async () => {
+    nav.pathname = "/portal/tickets/new";
+    render(<FloatingAssistant />);
+
+    await waitFor(() => expect(caps).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Buka Asisten AI" })).toBeNull();
+  });
+
+  it("restores conversation from sessionStorage", async () => {
+    sessionStorage.setItem(STORAGE_KEY, "5");
+    render(<FloatingAssistant />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Buka Asisten AI" }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith(5));
+  });
+});
