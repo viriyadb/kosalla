@@ -15,6 +15,7 @@ import {
   FolderKanban,
   Timer,
   ScrollText,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -68,6 +69,7 @@ export const adminNav: NavSection[] = [
       { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
       { label: "Penilaian SLA", href: "/admin/sla", icon: Timer },
       { label: "Log Error", href: "/admin/error-logs", icon: ScrollText },
+      { label: "Pengaturan AI", href: "/admin/ai", icon: Sparkles },
     ],
   },
   {
@@ -96,6 +98,7 @@ export const adminTitles: Record<string, string> = {
   "/admin/engineers": "Engineers",
   "/admin/team-groups": "Team Groups",
   "/admin/error-logs": "Log Error",
+  "/admin/ai": "Pengaturan AI",
   "/admin/team-members": "Team Members",
   "/admin/organization-teams": "Organization Teams",
   "/admin/projects": "Projects",
