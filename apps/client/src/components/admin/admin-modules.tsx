@@ -16,6 +16,7 @@ import {
   Timer,
   ScrollText,
   Sparkles,
+  FileStack,
   type LucideIcon,
 } from "lucide-react";
 
@@ -70,6 +71,7 @@ export const adminNav: NavSection[] = [
       { label: "Penilaian SLA", href: "/admin/sla", icon: Timer },
       { label: "Log Error", href: "/admin/error-logs", icon: ScrollText },
       { label: "Pengaturan AI", href: "/admin/ai", icon: Sparkles },
+      { label: "Dokumen AI", href: "/admin/ai-documents", icon: FileStack },
     ],
   },
   {
@@ -99,6 +101,7 @@ export const adminTitles: Record<string, string> = {
   "/admin/team-groups": "Team Groups",
   "/admin/error-logs": "Log Error",
   "/admin/ai": "Pengaturan AI",
+  "/admin/ai-documents": "Dokumen AI",
   "/admin/team-members": "Team Members",
   "/admin/organization-teams": "Organization Teams",
   "/admin/projects": "Projects",

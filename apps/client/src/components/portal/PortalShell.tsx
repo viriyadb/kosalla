@@ -13,6 +13,7 @@ import {
   UserCheck,
   Share2,
   Timer,
+  FileStack,
   User,
   Menu,
   X,
@@ -56,6 +57,8 @@ const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
       { label: "Ketersediaan PIC", href: "/portal/availability", icon: UserCheck, leadOnly: true },
       { label: "Distribusi Tiket", href: "/portal/distribution", icon: Share2, pmOnly: true },
       { label: "Penilaian SLA", href: "/portal/sla", icon: Timer, slaOnly: true },
+      // Dokumen sumber AI (G4 fitur 27): semua staf melihat dokumen timnya.
+      { label: "Dokumen AI", href: "/portal/ai-documents", icon: FileStack, staffOnly: true },
       {
         label: "Create Ticket",
         href: "/portal/tickets/new",
