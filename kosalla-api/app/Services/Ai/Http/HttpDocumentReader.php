@@ -18,7 +18,7 @@ class HttpDocumentReader implements DocumentReader
     public function read(string $absolutePath, string $originalName): array
     {
         try {
-            $res = Http::timeout(max(120, (int) config('ai.timeout')))
+            $res = Http::timeout((int) config('ai.docling_timeout', 900))
                 ->acceptJson()
                 ->attach('files', (string) file_get_contents($absolutePath), $originalName)
                 ->post(config('ai.docling_url') . '/v1/convert/file', [
