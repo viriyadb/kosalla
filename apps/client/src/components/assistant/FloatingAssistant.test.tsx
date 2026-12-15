@@ -51,6 +51,19 @@ describe("FloatingAssistant", () => {
     expect(screen.queryByRole("button", { name: "Buka Asisten AI" })).toBeNull();
   });
 
+  it("Buat tiket closes the panel and forgets the conversation", async () => {
+    sessionStorage.setItem(STORAGE_KEY, "5");
+    get.mockResolvedValue({ id: 5, outcome: "belum_terjawab", ticket_id: null, offer_ticket: true, messages: [] });
+    render(<FloatingAssistant />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Buka Asisten AI" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Buat tiket" }));
+
+    expect(nav.push).toHaveBeenCalledWith("/portal/tickets/new?percakapan=5");
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(screen.queryByLabelText("Pertanyaan untuk Asisten")).toBeNull();
+  });
+
   it("restores conversation from sessionStorage", async () => {
     sessionStorage.setItem(STORAGE_KEY, "5");
     render(<FloatingAssistant />);

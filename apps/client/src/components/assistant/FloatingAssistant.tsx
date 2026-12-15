@@ -67,7 +67,13 @@ export default function FloatingAssistant() {
             className="flex-1"
             conversationId={conversationId}
             onConversation={changeConversation}
-            onOfferTicket={(c) => router.push(`/portal/tickets/new?percakapan=${c.id}`)}
+            onOfferTicket={(c) => {
+              // Percakapan ini pindah ke halaman Buat tiket (lalu jadi catatan tiket);
+              // floating chat mulai dari awal supaya pesan baru tidak menempel ke tiket itu.
+              setOpen(false);
+              changeConversation(null);
+              router.push(`/portal/tickets/new?percakapan=${c.id}`);
+            }}
           />
         </div>
       )}
