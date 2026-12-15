@@ -165,6 +165,8 @@ class AuthController extends Controller
             'is_ceo' => $user->isCeo(),
             // SLA dua arah (fitur 18): menu Penilaian SLA
             'can_see_sla' => app(\App\Services\Sla\SlaReportService::class)->canSee($user),
+            // Dokumen sumber AI (G4 fitur 27): tombol unggah/ganti/hapus
+            'can_manage_ai_documents' => app(\App\Services\Ai\AiDocumentAccess::class)->isManager($user),
 
             // optional (kalau nanti pakai spatie lagi)
             'roles' => $user->getRoleNames(),

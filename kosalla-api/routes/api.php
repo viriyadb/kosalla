@@ -341,6 +341,18 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
         // Customer tidak boleh; staf dibatasi aturan lihat (TicketVisibilityService).
         Route::get('tickets/report-pdf', [TicketPdfController::class, 'report']);
         Route::get('tickets/{ticket}/pdf', [TicketPdfController::class, 'ticket'])->whereNumber('ticket');
+
+        // Dokumen sumber AI (G4 fitur 27): staf melihat dokumen timnya; superadmin +
+        // Team Lead mengelola (dicek di controller lewat AiDocumentAccess).
+        Route::prefix('ai-documents')->controller(\App\Http\Controllers\Api\AiDocumentController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('options', 'options');
+            Route::post('/', 'store');
+            Route::get('{id}', 'show')->whereNumber('id');
+            Route::post('{id}/versions', 'replace')->whereNumber('id');
+            Route::post('{id}/retry', 'retry')->whereNumber('id');
+            Route::delete('{id}', 'destroy')->whereNumber('id');
+        });
     });
 
     /**
