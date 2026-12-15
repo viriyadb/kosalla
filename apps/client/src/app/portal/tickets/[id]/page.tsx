@@ -27,6 +27,7 @@ import TicketHistory from "@/components/portal/TicketHistory";
 import TicketSlaCard from "@/components/portal/TicketSlaCard";
 import PreTicketConversation from "@/components/assistant/PreTicketConversation";
 import TicketAiDraft from "@/components/ticket-ai/TicketAiDraft";
+import TicketAiSummaryCard from "@/components/ticket-ai/TicketAiSummaryCard";
 import { getTicketAi, type TicketAiFlags } from "@/lib/ticket-ai";
 import KbInsertPicker from "@/components/portal/KbInsertPicker";
 import KbArticleCard from "@/components/portal/KbArticleCard";
@@ -742,6 +743,11 @@ export default function TicketDetailPage() {
 
         {/* Kartu ringkasan tiket (fitur 1) */}
         {!loading && ticket && <TicketFacts facts={facts} />}
+
+        {/* Ringkasan AI (G4 fitur 26): staf, hanya saat diklik. */}
+        {!loading && ticket && internal && ticketAi?.summary && (
+          <TicketAiSummaryCard ticketId={ticket.id} initial={ticketAi.latest_summary} refreshKey={slaKey} />
+        )}
 
         {/* Alerts */}
         {(error || closeError) && (
