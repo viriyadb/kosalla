@@ -94,6 +94,19 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
      * Akses: custstaff, viriyastaff, superadmin
      * =========================
      */
+    // Asisten AI di portal customer (G4 fitur 23): hanya customer.
+    Route::prefix('portal/assistant')
+        ->middleware(['master_role:custstaff'])
+        ->controller(\App\Http\Controllers\Api\PortalAssistantController::class)
+        ->group(function () {
+            Route::post('conversations', 'start');
+            Route::get('conversations/{id}', 'show')->whereNumber('id');
+            Route::post('conversations/{id}/messages', 'message')->whereNumber('id')->middleware('throttle:20,1');
+            Route::post('conversations/{id}/resolve', 'resolve')->whereNumber('id');
+            Route::post('conversations/{id}/ticket-draft', 'ticketDraft')->whereNumber('id');
+            Route::post('messages/{id}/feedback', 'feedback')->whereNumber('id');
+        });
+
     Route::prefix('portal')
         ->middleware(['master_role:custstaff,viriyastaff,superadmin'])
         ->group(function () {
@@ -341,6 +354,11 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
         // Customer tidak boleh; staf dibatasi aturan lihat (TicketVisibilityService).
         Route::get('tickets/report-pdf', [TicketPdfController::class, 'report']);
         Route::get('tickets/{ticket}/pdf', [TicketPdfController::class, 'ticket'])->whereNumber('ticket');
+
+        // Asisten AI (G4 fitur 23): halaman staf "Percakapan Asisten".
+        Route::get('assistant-conversations', [\App\Http\Controllers\Api\AssistantConversationController::class, 'index']);
+        Route::get('assistant-conversations/{id}', [\App\Http\Controllers\Api\AssistantConversationController::class, 'show'])
+            ->whereNumber('id');
 
         // Asisten AI (G4 fitur 23): catatan "Sebelum tiket dibuat", khusus staf.
         Route::get('tickets/{ticket}/assistant-conversation', \App\Http\Controllers\Api\TicketAssistantConversationController::class)
