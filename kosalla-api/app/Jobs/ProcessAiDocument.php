@@ -81,7 +81,34 @@ class ProcessAiDocument implements ShouldQueue
             return;
         }
 
-        $saved = DB::transaction(function () use ($chunks, $vectors, $lastPage) {
+        try {
+            $saved = $this->save($chunks, $vectors, $lastPage);
+        } catch (Throwable $e) {
+            // Mis. dimensi embedding server ≠ AI_EMBED_DIM: tandai gagal, jangan macet "Diproses".
+            Log::warning('Potongan dokumen AI gagal disimpan', ['document_id' => $this->documentId, 'version' => $this->version, 'error' => $e->getMessage()]);
+            $this->fail($doc, self::ERROR_UNREADABLE);
+
+            return;
+        }
+
+        if ($saved === null) {
+            return;
+        }
+
+        $disk = Storage::disk(AiDocumentStore::DISK);
+        foreach ($disk->directories("ai-documents/{$saved->id}") as $dir) {
+            if ($dir !== "ai-documents/{$saved->id}/v{$this->version}") {
+                $disk->deleteDirectory($dir);
+            }
+        }
+
+        app(AiUsage::class)->record($saved->organization_id, 'document');
+    }
+
+    /** Simpan potongan versi ini, buang versi lain, tandai Siap. Null bila job sudah usang. */
+    private function save(array $chunks, array $vectors, int $lastPage): ?AiDocument
+    {
+        return DB::transaction(function () use ($chunks, $vectors, $lastPage) {
             $doc = $this->current(lock: true);
             if ($doc === null) {
                 return null;
@@ -99,19 +126,6 @@ class ProcessAiDocument implements ShouldQueue
 
             return $doc;
         });
-
-        if ($saved === null) {
-            return;
-        }
-
-        $disk = Storage::disk(AiDocumentStore::DISK);
-        foreach ($disk->directories("ai-documents/{$saved->id}") as $dir) {
-            if ($dir !== "ai-documents/{$saved->id}/v{$this->version}") {
-                $disk->deleteDirectory($dir);
-            }
-        }
-
-        app(AiUsage::class)->record($saved->organization_id, 'document');
     }
 
     /** @param list<float> $vector */

@@ -157,6 +157,18 @@ class AiDocumentProcessingTest extends ApiTestCase
         $this->assertTrue($trashed->events()->where('action', 'delete')->where('user_id', $this->admin->id)->exists());
     }
 
+    public function test_storage_error_marks_failed_instead_of_stuck_processing(): void
+    {
+        // Server embedding memberi dimensi lain dari kolom vector(AI_EMBED_DIM).
+        config(['ai.embed_dim' => 8]);
+
+        $doc = $this->upload();
+
+        $this->assertSame('failed', $doc->status);
+        $this->assertSame('Dokumen tidak bisa dibaca. Coba Ulangi atau unggah ulang.', $doc->error);
+        $this->assertSame(0, $doc->chunks()->count());
+    }
+
     public function test_empty_text_fails_with_no_text_message(): void
     {
         $this->reader->pages = [];
