@@ -1,0 +1,22 @@
+<?php
+
+/*
+ * Fitur AI Gelombang 4 (22–27). Server AI = vLLM (OpenAI-compatible) + docling
+ * di server GPU Viriya, dipakai bersama ROSA; Kosalla memakai kunci API sendiri.
+ * driver: http = server sungguhan, fake = jawaban tetap (test & uji browser lokal).
+ */
+return [
+    'driver' => env('AI_DRIVER', 'fake'),
+
+    'base_url' => rtrim((string) env('AI_BASE_URL', ''), '/'),
+    'api_key' => env('AI_API_KEY', ''),
+    'chat_model' => env('AI_CHAT_MODEL', ''),
+
+    'embed_base_url' => rtrim((string) env('AI_EMBED_BASE_URL', ''), '/'),
+    'embed_model' => env('AI_EMBED_MODEL', ''),
+    'embed_dim' => (int) env('AI_EMBED_DIM', 1024),
+
+    'docling_url' => rtrim((string) env('AI_DOCLING_URL', ''), '/'),
+
+    'timeout' => (int) env('AI_TIMEOUT_SECONDS', 60),
+];
