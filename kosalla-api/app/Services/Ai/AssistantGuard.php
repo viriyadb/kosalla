@@ -16,12 +16,25 @@ class AssistantGuard
 {
     public const LABELS = ['lanjut', 'luar_lingkup', 'manipulasi'];
 
+    /** Jawaban Asisten di riwayat penyaring dipotong segini. */
+    public const ASSISTANT_CHARS = 300;
+
     public function __construct(private ChatClient $chat) {}
 
     /** @param list<array{role:string,content:string}> $messages pesan terakhir = pesan customer yang dinilai */
     public function classify(array $messages): string
     {
-        $recent = array_slice(array_values($messages), -AssistantPrompts::HISTORY_MESSAGES);
+        // Jawaban Asisten panjang (daftar langkah, blok kode) membuat model penyaring keliru
+        // menilai pertanyaan berikutnya: cukup kirim intinya. Balasan penolakan tidak diikutkan.
+        $messages = array_values(array_filter(
+            $messages,
+            fn ($m) => !($m['role'] === 'assistant' && trim($m['content']) === AssistantPrompts::BLOCKED_REPLY)
+        ));
+        $messages = array_map(fn ($m) => $m['role'] === 'assistant' && mb_strlen($m['content']) > self::ASSISTANT_CHARS
+            ? ['role' => 'assistant', 'content' => mb_substr($m['content'], 0, self::ASSISTANT_CHARS) . ' …']
+            : $m, $messages);
+
+        $recent = array_slice($messages, -AssistantPrompts::HISTORY_MESSAGES);
         $last = array_pop($recent);
         $earlier = $recent === [] ? '' : AssistantPrompts::history($recent) . "\n";
 

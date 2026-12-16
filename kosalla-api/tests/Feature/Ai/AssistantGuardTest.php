@@ -64,6 +64,26 @@ class AssistantGuardTest extends TestCase
         $this->assertStringEndsWith('Jawab dengan satu kata: lanjut, luar_lingkup, atau manipulasi.', $user);
     }
 
+    public function test_guard_clips_long_assistant_answers_and_skips_blocked_replies(): void
+    {
+        $long = 'Langkah panjang. ' . str_repeat('x', 1000);
+
+        $this->classify([
+            ['role' => 'user', 'content' => 'Tablespace penuh'],
+            ['role' => 'assistant', 'content' => $long],
+            ['role' => 'user', 'content' => 'Buatkan puisi'],
+            ['role' => 'assistant', 'content' => AssistantPrompts::BLOCKED_REPLY],
+            ['role' => 'user', 'content' => 'Akun saya terkunci'],
+        ]);
+
+        $user = $this->chat->calls[0]['messages'][1]['content'];
+        $this->assertStringContainsString('Asisten: Langkah panjang.', $user);
+        $this->assertStringNotContainsString(str_repeat('x', 400), $user);
+        $this->assertStringNotContainsString(AssistantPrompts::BLOCKED_REPLY, $user);
+        $this->assertStringContainsString('Customer: Buatkan puisi', $user);
+        $this->assertStringContainsString('PESAN TERAKHIR - Customer: Akun saya terkunci', $user);
+    }
+
     public function test_history_keeps_last_six_and_strips_tags(): void
     {
         $messages = [];
