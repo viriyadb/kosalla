@@ -44,6 +44,8 @@ class HttpEmbedClient implements EmbedClient
                 'input_type' => $purpose === 'query' ? 'query' : 'passage',
                 'encoding_format' => 'float',
                 'truncate' => 'END',
+                // Model matryoshka (mis. nemotron-3.5-embed-1b, 2048) dipotong ke ukuran kolom vector.
+                'dimensions' => (int) config('ai.embed_dim', 1024),
             ];
         }
 

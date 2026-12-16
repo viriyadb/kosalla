@@ -100,7 +100,7 @@ class AiProviderNvidiaTest extends TestCase
 
         $types = collect(Http::recorded())->map(fn ($pair) => $pair[0]->data()['input_type'] ?? null)->all();
         $this->assertSame(['query', 'passage'], $types);
-        Http::assertSent(fn (Request $r) => ($r->data()['truncate'] ?? null) === 'END');
+        Http::assertSent(fn (Request $r) => ($r->data()['truncate'] ?? null) === 'END' && ($r->data()['dimensions'] ?? null) === 3);
     }
 
     public function test_vllm_embed_does_not_send_input_type(): void

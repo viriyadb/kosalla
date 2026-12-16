@@ -28,6 +28,10 @@
         <env name="DB_DATABASE" value="kosalla_test" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
+        <!-- Server AI selalu palsu di test, apa pun isi .env lokal (G4 §6). -->
+        <env name="AI_DRIVER" value="fake" force="true"/>
+        <env name="AI_PROVIDER" value="vllm" force="true"/>
+        <env name="AI_DOCLING_URL" value="" force="true"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
