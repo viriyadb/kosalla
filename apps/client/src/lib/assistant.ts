@@ -43,7 +43,25 @@ export type StaffConvDetail = ConvRow & { organization: string | null; user: str
 
 const P = "/portal/assistant";
 
-export const getAiCapabilities = () => apiFetch<AiCapabilities>("/ai/capabilities");
+/**
+ * Fitur AI yang boleh dipakai user. Dicoba ulang (maks 3×) bila server sedang lambat atau
+ * tersendat, supaya tombol AI tidak hilang hanya karena satu permintaan gagal.
+ * Galat 4xx (mis. 401/403) tidak dicoba ulang.
+ */
+export async function getAiCapabilities(): Promise<AiCapabilities> {
+  let last: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await apiFetch<AiCapabilities>("/ai/capabilities");
+    } catch (e) {
+      last = e;
+      const status = (e as { status?: number }).status;
+      if (status && status >= 400 && status < 500) throw e;
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
+  }
+  throw last;
+}
 
 export const startConversation = () => apiFetch<ConvRow>(`${P}/conversations`, { method: "POST" });
 

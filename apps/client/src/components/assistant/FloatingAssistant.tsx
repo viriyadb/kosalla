@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Sparkles, X } from "lucide-react";
+import { Maximize2, Minimize2, Sparkles, X } from "lucide-react";
 import AssistantChat from "@/components/assistant/AssistantChat";
+import { cn } from "@/lib/utils";
 import { getAiCapabilities } from "@/lib/assistant";
 
 export const STORAGE_KEY = "kosalla_assistant_conv";
@@ -37,6 +38,7 @@ export default function FloatingAssistant() {
   const router = useRouter();
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [wide, setWide] = useState(false);
   const [conversationId, setConversationId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -56,12 +58,28 @@ export default function FloatingAssistant() {
   return (
     <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-3">
       {open && (
-        <div className="flex h-[520px] max-h-[calc(100vh-7rem)] w-[360px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+        <div
+          className={cn(
+            "flex max-h-[calc(100vh-7rem)] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl transition-[width,height] duration-200",
+            wide ? "h-[calc(100vh-7rem)] w-[760px]" : "h-[620px] w-[440px]"
+          )}
+        >
           <div className="flex items-center justify-between border-b border-slate-200 bg-teal-600 px-4 py-3 text-white">
             <span className="text-sm font-semibold">✦ Asisten AI</span>
-            <button type="button" aria-label="Tutup Asisten AI" onClick={() => setOpen(false)} className="rounded p-1 hover:bg-teal-700">
-              <X className="size-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label={wide ? "Kecilkan panel" : "Perbesar panel"}
+                title={wide ? "Kecilkan panel" : "Perbesar panel"}
+                onClick={() => setWide((w) => !w)}
+                className="rounded p-1 hover:bg-teal-700"
+              >
+                {wide ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+              </button>
+              <button type="button" aria-label="Tutup Asisten AI" onClick={() => setOpen(false)} className="rounded p-1 hover:bg-teal-700">
+                <X className="size-4" />
+              </button>
+            </div>
           </div>
           <AssistantChat
             className="flex-1"

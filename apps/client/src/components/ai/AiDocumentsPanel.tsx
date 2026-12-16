@@ -111,7 +111,10 @@ function UploadForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
           aria-label="File dokumen"
           accept={ACCEPT}
           className="block w-full text-sm"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            setFile(e.target.files?.[0] ?? null);
+            setError(null);
+          }}
         />
       </Field>
       {error && (

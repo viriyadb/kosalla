@@ -129,6 +129,22 @@ describe("AiDocumentsPanel", () => {
     expect(upload).not.toHaveBeenCalled();
   });
 
+  it("choosing a file clears the previous error", async () => {
+    list.mockResolvedValue({ data: [rows[0]], can_manage: true });
+    render(<AiDocumentsPanel />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Unggah dokumen" }));
+    const product = await screen.findByLabelText("Produk");
+    await waitFor(() => expect(within(product).getByRole("option", { name: "Router X" })).toBeTruthy());
+    fireEvent.change(product, { target: { value: "7" } });
+    fireEvent.click(screen.getByRole("button", { name: "Unggah" }));
+    expect(await screen.findByText("Pilih file dokumen.")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("File dokumen"), { target: { files: [new File(["x"], "a.pdf", { type: "application/pdf" })] } });
+
+    expect(screen.queryByText("Pilih file dokumen.")).toBeNull();
+  });
+
   it("retry button only on failed rows and calls retryAiDocument", async () => {
     list.mockResolvedValue({ data: [rows[0], rows[2]], can_manage: true });
     render(<AiDocumentsPanel />);

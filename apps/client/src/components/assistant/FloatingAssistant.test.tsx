@@ -35,6 +35,17 @@ describe("FloatingAssistant", () => {
     expect(screen.getByLabelText("Pertanyaan untuk Asisten")).toBeTruthy();
   });
 
+  it("panel can be enlarged and shrunk again", async () => {
+    render(<FloatingAssistant />);
+    fireEvent.click(await screen.findByRole("button", { name: "Buka Asisten AI" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Perbesar panel" }));
+    expect(screen.getByRole("button", { name: "Kecilkan panel" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Kecilkan panel" }));
+    expect(screen.getByRole("button", { name: "Perbesar panel" })).toBeTruthy();
+  });
+
   it("hidden when capability off", async () => {
     caps.mockResolvedValue({ assistant: false, draft: false, summary: false, topics: false });
     render(<FloatingAssistant />);

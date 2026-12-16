@@ -497,7 +497,11 @@ export default function CreateTicketPage() {
             <p className="font-semibold">Senang masalahnya sudah selesai. Tiket tidak dibuat.</p>
             <button
               type="button"
-              onClick={() => setSolved(false)}
+              onClick={() => {
+                setSolved(false);
+                // Dari kotak Asisten: kembali langsung ke formulir, bukan ke kotak Asisten lagi.
+                if (assistantOn) setFormOpen(true);
+              }}
               className="rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100"
             >
               Kembali ke form
@@ -553,7 +557,8 @@ export default function CreateTicketPage() {
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Masukkan ringkasan singkat dari issue Anda…"
             />
-            <KbSuggestions subject={subject} onSolved={() => setSolved(true)} />
+            {/* Saran KB lama tidak ditampilkan bila Asisten aktif: customer sudah ditawari jawaban oleh Asisten. */}
+            {!assistantOn && <KbSuggestions subject={subject} onSolved={() => setSolved(true)} />}
           </SectionCard>
 
           {/* BASIC + ADDITIONAL */}

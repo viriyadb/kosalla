@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import SimpleMarkdown from "@/components/assistant/SimpleMarkdown";
 import { sourcesText, type MessageRow } from "@/lib/assistant";
 
 /** Isi percakapan Asisten untuk staf (hanya baca): label, sumber, penanda, umpan balik. */
@@ -12,11 +13,11 @@ export default function ConversationTranscript({ messages }: { messages: Message
           <span className="mb-0.5 text-[11px] font-semibold text-slate-500">{m.role === "user" ? "Customer" : "✦ Asisten AI"}</span>
           <div
             className={cn(
-              "max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm",
-              m.role === "user" ? "bg-slate-100 text-slate-800" : "bg-teal-50 text-teal-900"
+              "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
+              m.role === "user" ? "whitespace-pre-wrap bg-slate-100 text-slate-800" : "bg-teal-50 text-teal-900"
             )}
           >
-            {m.content}
+            {m.role === "assistant" ? <SimpleMarkdown text={m.content} /> : m.content}
           </div>
           {m.sources.length > 0 && <span className="mt-1 text-xs text-slate-500">Sumber: {sourcesText(m.sources)}</span>}
           <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">

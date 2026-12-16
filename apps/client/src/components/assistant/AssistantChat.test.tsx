@@ -99,6 +99,19 @@ describe("AssistantChat", () => {
     expect(onOfferTicket).toHaveBeenCalledWith(conv);
   });
 
+  it("renders assistant markdown as formatted text", async () => {
+    get.mockResolvedValue({
+      ...answered,
+      messages: [answered.messages[0], { ...answered.messages[1], content: "**Penting**:\n1. Tambah datafile\n2. Restart" }],
+    });
+    const { container } = render(<AssistantChat conversationId={7} onConversation={() => {}} />);
+
+    expect(await screen.findByText("Penting")).toBeTruthy();
+    expect(container.querySelector("strong")?.textContent).toBe("Penting");
+    expect(container.querySelectorAll("ol li").length).toBe(2);
+    expect(container.textContent).not.toContain("**");
+  });
+
   it("drops a conversation that no longer exists", async () => {
     get.mockRejectedValue(Object.assign(new Error("Not found"), { status: 404 }));
     const onConversation = vi.fn();

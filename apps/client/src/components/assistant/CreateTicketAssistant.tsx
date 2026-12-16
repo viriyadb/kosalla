@@ -99,7 +99,7 @@ export default function CreateTicketAssistant({ initialConversationId = null, au
           onClick={() => onUseForm(null, conversationId, false)}
           className="ml-auto text-xs font-medium text-slate-500 underline hover:text-slate-700"
         >
-          Langsung isi formulir
+          Langsung buat tiket
         </button>
       </div>
     </div>

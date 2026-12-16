@@ -49,7 +49,7 @@ describe("CreateTicketAssistant", () => {
     const onUseForm = vi.fn();
     render(<CreateTicketAssistant onUseForm={onUseForm} onSolved={() => {}} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Langsung isi formulir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Langsung buat tiket" }));
 
     expect(onUseForm).toHaveBeenCalledWith(null, null, false);
     expect(draft).not.toHaveBeenCalled();
