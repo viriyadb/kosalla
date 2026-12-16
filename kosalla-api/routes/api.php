@@ -362,6 +362,7 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
 
         // Topik masalah terbanyak (G4 fitur 25): staf sesuai organisasi tim, superadmin semua.
         Route::get('ai-topics', [\App\Http\Controllers\Api\AiTopicController::class, 'index']);
+        Route::post('ai-topics/{id}/article', [\App\Http\Controllers\Api\AiTopicController::class, 'article'])->whereNumber('id');
 
         // Draf balasan + ringkasan tiket (G4 fitur 24, 26): staf, hanya saat diklik.
         Route::get('tickets/{ticket}/ai', [\App\Http\Controllers\Api\TicketAiController::class, 'show'])->whereNumber('ticket');
