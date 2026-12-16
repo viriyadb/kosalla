@@ -1,0 +1,85 @@
+name: Build images (GHCR)
+
+# Build & push image Docker Kosalla ke GitHub Container Registry.
+# Dipakai Dokploy (deploy/dokploy-compose.yml menarik tag :latest).
+on:
+  push:
+    branches: [deploy/dokploy, main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-images-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/viriyadb/kosalla
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            context: kosalla-api
+            dockerfile: kosalla-api/Dockerfile
+          - name: web
+            context: .
+            dockerfile: apps/client/Dockerfile
+          - name: backup
+            context: deploy/backup
+            dockerfile: deploy/backup/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag sha pendek
+        id: vars
+        run: echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Login GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push ${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}:latest
+            ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}:${{ steps.vars.outputs.short_sha }}
+          # Nilai publik (sama dengan deploy.yml lama); hanya dipakai image web.
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.kosalla.viriyadb.com
+            NEXT_PUBLIC_API_BASE_URL=https://api.kosalla.viriyadb.com/api
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    name: Picu deploy Dokploy
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      DOKPLOY_DEPLOY_WEBHOOK: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK }}
+    steps:
+      - name: Panggil webhook (dilewati bila secret kosong)
+        run: |
+          if [ -z "$DOKPLOY_DEPLOY_WEBHOOK" ]; then
+            echo "Secret DOKPLOY_DEPLOY_WEBHOOK belum diisi - deploy otomatis dilewati."
+            exit 0
+          fi
+          curl -fsS -X POST "$DOKPLOY_DEPLOY_WEBHOOK"
