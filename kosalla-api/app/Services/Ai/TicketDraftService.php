@@ -38,6 +38,14 @@ class TicketDraftService
 
         $this->usage->record((int) $t->organization_id, 'draft');
 
-        return ['content' => $content, 'sources' => $src['sources']];
+        return ['content' => self::withoutSignature($content), 'sources' => $src['sources']];
+    }
+
+    /** Buang salam penutup + tanda tangan di akhir draf (prompt melarangnya, model kadang tetap menulis). */
+    public static function withoutSignature(string $text): string
+    {
+        $cut = preg_replace('/\n\s*(hormat( kami)?|salam( hormat)?|regards|best regards|terima kasih)\s*,?\s*\n(.{0,60}\n?){0,3}$/iu', '', rtrim($text));
+
+        return rtrim($cut ?? $text);
     }
 }

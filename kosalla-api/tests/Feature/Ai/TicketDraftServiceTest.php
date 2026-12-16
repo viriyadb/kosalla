@@ -94,6 +94,16 @@ class TicketDraftServiceTest extends ApiTestCase
         $this->assertCount(1, $this->chat->calls);
     }
 
+    public function test_draft_strips_trailing_signature(): void
+    {
+        $this->aiReplies("Bapak/Ibu,\n\nKami sedang memeriksa tablespace.\n\nHormat,\nEngineer Support");
+
+        $this->assertSame("Bapak/Ibu,\n\nKami sedang memeriksa tablespace.", $this->draft()['content']);
+
+        $this->aiReplies("Bapak/Ibu,\n\nSudah kami tambah datafile.\n\nSalam,\nTim Viriya");
+        $this->assertSame("Bapak/Ibu,\n\nSudah kami tambah datafile.", $this->draft()['content']);
+    }
+
     public function test_draft_ai_failure_throws_unavailable(): void
     {
         $this->chat->fail = true;

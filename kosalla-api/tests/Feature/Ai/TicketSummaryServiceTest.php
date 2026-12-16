@@ -75,6 +75,12 @@ class TicketSummaryServiceTest extends ApiTestCase
         $this->assertNull(app(TicketSummaryService::class)->latest($this->ticket));
     }
 
+    public function test_summary_prompt_forbids_guessing_and_defines_position(): void
+    {
+        $this->assertStringContainsString('jangan menyimpulkan', AssistantPrompts::SUMMARY);
+        $this->assertStringContainsString('siapa yang sedang ditunggu (customer atau engineer)', AssistantPrompts::SUMMARY);
+    }
+
     public function test_summary_refused_when_feature_off(): void
     {
         AiSetting::current()->update(['summary_enabled' => false]);
