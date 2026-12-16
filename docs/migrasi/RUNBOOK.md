@@ -18,7 +18,8 @@ Semua langkah di bawah **dijalankan oleh Anda** (Claude tidak punya akses server
 
 File di repo:
 
-- `.github/workflows/build-images.yml` — build & push 3 image ke GHCR (push ke `deploy/dokploy`/`main`)
+- `.github/workflows/build-images.yml` — build & push 3 image ke GHCR lalu deploy otomatis lewat SSH (push ke `main`)
+- `deploy/server/kosalla-deploy.sh` — skrip deploy di server dev (`/root/kosalla-deploy.sh`); uji stub: `deploy/server/test-kosalla-deploy.sh`
 - `deploy/dokploy-compose.yml` — compose untuk Dokploy (Provider **Raw**, memakai image GHCR)
 - `.env.dokploy.example` — daftar variabel Environment
 - `deploy/restore.sh` — restore dump DB + arsip storage ke stack
@@ -180,13 +181,112 @@ dev$ sh restore.sh --db kosalla.dump --storage storage-app.tar.gz
 
 ## Sesudah lancar
 
-1. `.github/workflows/deploy.yml` (deploy cPanel) dijadikan `workflow_dispatch` saja
-   lewat **PR terpisah**, supaya merge ke `main` tidak menimpa cPanel.
-2. Setelah PR `deploy/dokploy` di-merge senior ke `main`, image otomatis dibangun dari
-   `main` (tag `latest`). Opsional: isi secret repo `DOKPLOY_DEPLOY_WEBHOOK` (URL webhook
-   deploy layanan Compose di Dokploy) supaya Actions memicu Deploy otomatis.
+1. `.github/workflows/deploy.yml` (deploy cPanel) sudah dijadikan `workflow_dispatch`
+   saja di PR `deploy/dokploy` (cPanel tidak dipakai sejak 16 Des 2026) — jangan dijalankan.
+2. Setelah PR `deploy/dokploy` di-merge senior ke `main`, setiap merge ke `main` =
+   build image + deploy otomatis ke server dev. Pasang dulu bagian
+   **Deploy otomatis** di bawah (sekali saja).
 3. Pantau backup harian 01.00 WIB beberapa hari (maks. 14 per jenis di cPanel).
 4. cPanel dibiarkan utuh 1–2 minggu sebagai jalan mundur.
+
+## Deploy otomatis (pasang sekali)
+
+Alur: merge/push ke `main` → workflow **Build images (GHCR)** membangun
+`api`/`web`/`backup` (tag `:latest` + `:<sha 7 karakter>`) → job *deploy* SSH ke
+server dev dengan kunci khusus → kunci itu dipaksa (*forced command*) menjalankan
+`/root/kosalla-deploy.sh` saja → skrip menarik 3 image dengan login GHCR terpisah
+(`DOCKER_CONFIG=/root/.docker-kosalla`) lalu memanggil webhook Dokploy → Dokploy
+men-deploy → Actions mengecek `https://api.kosalla.viriyadb.com/up`.
+
+Kunci ini **tidak bisa membuka shell**: apa pun perintah yang dikirim, server hanya
+menjalankan skrip deploy. Selama secret `DEPLOY_SSH_KEY` kosong, job deploy dilewati
+(build tetap jalan) — jadi aman di-merge sebelum langkah ini selesai.
+
+Langkah (semua oleh Anda; login GHCR terpisah dari langkah 0.2 harus sudah ada):
+
+a. **Buat kunci khusus Actions** di server dev:
+   ```
+   dev$ ssh-keygen -t ed25519 -f /root/.ssh/kosalla_actions -N "" -C kosalla-actions
+   ```
+b. **Daftarkan kunci dengan forced command** (perintah ini membentuk barisnya otomatis):
+   ```
+   dev$ printf 'command="/root/kosalla-deploy.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty %s\n' "$(cat /root/.ssh/kosalla_actions.pub)" >> /root/.ssh/authorized_keys
+   dev$ tail -n 1 /root/.ssh/authorized_keys     # cek: diawali command="/root/kosalla-deploy.sh",...
+   ```
+   Jalankan **sekali** saja (dua kali = baris ganda; hapus salah satunya bila terjadi).
+c. **Pasang skrip + webhook**:
+   ```
+   $ scp deploy/server/kosalla-deploy.sh root@187.77.117.15:/root/kosalla-deploy.sh
+   dev$ chmod 700 /root/kosalla-deploy.sh
+   dev$ sed -i 's/\r$//' /root/kosalla-deploy.sh          # jaga-jaga bila tersalin CRLF dari Windows
+   ```
+   Ambil **Webhook URL** di Dokploy: project Kosalla → service Compose
+   (`kosalla-app-jjgied`) → tab *Deployments* → *Webhook URL* (salin). Simpan tanpa
+   masuk riwayat shell (tempel URL, Enter, lalu Ctrl+D):
+   ```
+   dev$ cat > /root/.kosalla-dokploy-webhook
+   dev$ chmod 600 /root/.kosalla-dokploy-webhook
+   ```
+   URL ini berisi token — **jangan** dimasukkan ke repo atau secret GitHub.
+d. **Uji di server**:
+   ```
+   dev$ /root/kosalla-deploy.sh
+   ```
+   Harus mencetak `tarik ...` 3 kali, `picu deploy Dokploy lewat webhook`, lalu
+   `selesai`; tab *Deployments* Dokploy menampilkan deploy baru. Log:
+   `/var/log/kosalla-deploy.log`. Lalu **uji kuncinya**:
+   ```
+   dev$ ssh -i /root/.ssh/kosalla_actions -p <port-ssh> -o StrictHostKeyChecking=accept-new root@127.0.0.1
+   ```
+   Harus langsung menjalankan skrip (output sama seperti di atas) lalu putus — **bukan**
+   membuka shell. Bila malah dapat prompt shell, baris di `authorized_keys` salah.
+e. **Secrets GitHub**: repo → *Settings* → *Secrets and variables* → *Actions* →
+   *New repository secret*:
+
+   | Secret | Isi |
+   |---|---|
+   | `DEPLOY_SSH_HOST` | `187.77.117.15` |
+   | `DEPLOY_SSH_PORT` | port SSH server dev (kosong = 22) |
+   | `DEPLOY_SSH_USER` | `root` |
+   | `DEPLOY_SSH_KEY` | isi **utuh** `/root/.ssh/kosalla_actions` (kunci privat, dari `-----BEGIN` s.d. `-----END ...-----`): `dev$ cat /root/.ssh/kosalla_actions` |
+
+   Setelah disalin, file kunci privat di server boleh dihapus
+   (`dev$ rm /root/.ssh/kosalla_actions`); yang wajib tetap ada hanya baris di
+   `authorized_keys`.
+f. Hapus secret lama **`DOKPLOY_DEPLOY_WEBHOOK`** bila ada (tidak dipakai lagi).
+
+Uji ujung-ke-ujung: tab *Actions* → **Build images (GHCR)** → *Run workflow* (branch
+`main`) → job *Deploy ke server dev* hijau dan cek `/up` berhasil.
+
+Catatan:
+- Bila server memakai fail2ban/firewall untuk SSH, IP runner GitHub berubah-ubah;
+  pastikan port SSH terbuka dari internet (autentikasi hanya kunci).
+- Dua deploy beruntun tidak tumpang tindih: workflow memakai antrean (*concurrency*)
+  dan skrip memakai kunci `/run/kosalla-deploy.lock`.
+- Cek `/up` hanya membuktikan aplikasi hidup; versi yang jalan dilihat dari tab
+  *Deployments* Dokploy / `docker inspect`.
+- Skrip hanya menghapus image *dangling* berlabel repo Kosalla; tidak ada
+  `docker image prune` global (server dipakai proyek lain).
+
+## Cara rollback ke image sebelumnya
+
+Setiap build juga diberi tag sha pendek (7 karakter commit, lihat tab *Actions* atau
+`git log --oneline main`). Untuk kembali ke build `<sha>`:
+
+```
+dev$ for i in api web backup; do
+       DOCKER_CONFIG=/root/.docker-kosalla docker pull ghcr.io/viriyadb/kosalla/$i:<sha> &&
+       docker tag ghcr.io/viriyadb/kosalla/$i:<sha> ghcr.io/viriyadb/kosalla/$i:latest
+     done
+```
+
+Lalu Dokploy → service Kosalla → klik **Deploy** (JANGAN jalankan
+`/root/kosalla-deploy.sh`, karena skrip menarik ulang `:latest` terbaru dari GHCR).
+
+- Rollback ini sementara: merge berikutnya ke `main` akan men-deploy `:latest` baru.
+  Untuk menetapkan, *revert* commit bermasalah di `main` (lewat PR).
+- Rollback image **tidak** membatalkan migrasi database. Bila build bermasalah membawa
+  migrasi, periksa dulu kecocokan skema sebelum rollback.
 
 ## Lampiran: perintah berguna (server dev)
 
@@ -196,4 +296,5 @@ docker logs -f --tail 100 <container>                         # log
 docker exec -it <container api> php artisan about             # artisan
 docker exec <container backup> /usr/local/bin/backup.sh       # backup manual
 docker exec -i <container db> psql -U kosalla -d kosalla < check-counts.sql
+tail -n 50 /var/log/kosalla-deploy.log                        # riwayat deploy otomatis
 ```
