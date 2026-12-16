@@ -15,6 +15,7 @@ import {
   Timer,
   FileStack,
   MessagesSquare,
+  TrendingUp,
   User,
   Menu,
   X,
@@ -63,6 +64,8 @@ const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
       { label: "Dokumen AI", href: "/portal/ai-documents", icon: FileStack, staffOnly: true },
       // Asisten AI (G4 fitur 23): percakapan customer organisasi tim.
       { label: "Percakapan Asisten", href: "/portal/assistant-conversations", icon: MessagesSquare, staffOnly: true },
+      // Topik masalah terbanyak (G4 fitur 25).
+      { label: "Topik masalah", href: "/portal/ai-topics", icon: TrendingUp, staffOnly: true },
       {
         label: "Create Ticket",
         href: "/portal/tickets/new",

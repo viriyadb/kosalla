@@ -6,6 +6,7 @@ import { Ticket as TicketIcon, CheckCircle2, Timer } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatDurationShort } from "@/lib/dashboard";
+import TopTopicsCard from "@/components/ai-topics/TopTopicsCard";
 
 type PortalTicket = {
   id: number;
@@ -227,6 +228,9 @@ export default function PortalDashboardPage() {
           label="Avg. Response"
         />
       </div>
+
+      {/* Topik masalah terbanyak (G4 fitur 25): hanya staf; tersembunyi bila fitur mati / belum ada rekap. */}
+      {[1, 2].includes(Number(me?.master_role_id)) && <TopTopicsCard href="/portal/ai-topics" />}
 
       {/* Bottom row */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
