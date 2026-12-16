@@ -58,7 +58,7 @@ class AssistantServiceTest extends ApiTestCase
         $m = $this->svc->reply($c, 'Bagaimana restart layanan?');
 
         $this->assertSame('assistant', $m->role);
-        $this->assertSame("Silakan buka menu Layanan.\nSumber: panduan.pdf hlm. 3", $m->content);
+        $this->assertSame('Silakan buka menu Layanan.', $m->content);
         $this->assertSame([['type' => 'document', 'title' => 'panduan.pdf', 'page' => 3]], $m->sources);
         $this->assertFalse($m->unanswered);
         $this->assertSame(['user', 'assistant'], $c->messages()->pluck('role')->all());
@@ -85,16 +85,49 @@ class AssistantServiceTest extends ApiTestCase
         $this->assertSame(1, $this->usage()->unanswered);
     }
 
-    public function test_marker_in_middle_is_not_unanswered(): void
+    public function test_marker_in_middle_is_not_unanswered_but_never_shown(): void
     {
         $c = $this->conv();
-        $this->aiReplies('lanjut', 'Jawaban biasa [[BELUM_TERJAWAB]] di tengah.');
+        $this->aiReplies('lanjut', "Jawaban biasa.\n\n[[BELUM_TERJAWAB]]\n\nLangkah 1.");
 
         $m = $this->svc->reply($c, 'Tanya');
 
         $this->assertFalse($m->unanswered);
-        $this->assertSame('Jawaban biasa [[BELUM_TERJAWAB]] di tengah.', $m->content);
+        $this->assertSame("Jawaban biasa.\n\nLangkah 1.", $m->content);
         $this->assertNull($c->fresh()->outcome);
+    }
+
+    public function test_model_written_sources_line_is_removed(): void
+    {
+        $this->document('Restart layanan lewat menu Layanan.', 'customer', 'panduan.pdf');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', "Buka menu Layanan.\n\nSumber: Panduan, hlm. 1-2");
+
+        $m = $this->svc->reply($c, 'Bagaimana restart layanan?');
+
+        $this->assertSame('Buka menu Layanan.', $m->content);
+        $this->assertSame([['type' => 'document', 'title' => 'panduan.pdf', 'page' => 3]], $m->sources);
+    }
+
+    public function test_answerer_refusal_is_treated_as_blocked(): void
+    {
+        $this->document('Panduan umum.', 'customer', 'panduan.pdf');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'Maaf, Asisten hanya dapat membantu seputar produk dan layanan Viriya yang Anda gunakan.');
+
+        $m = $this->svc->reply($c, 'Di mana server backup kami?');
+
+        $this->assertTrue($m->blocked);
+        $this->assertSame(AssistantPrompts::BLOCKED_REPLY, $m->content);
+        $this->assertEmpty($m->sources);
+        $this->assertSame('luar_lingkup', $c->fresh()->outcome);
+    }
+
+    public function test_answer_prompt_forbids_sources_and_system_error_wording(): void
+    {
+        $this->assertStringNotContainsString('Tutup dengan baris "Sumber:"', AssistantPrompts::ANSWER);
+        $this->assertStringContainsString('Jangan menulis daftar sumber', AssistantPrompts::ANSWER);
+        $this->assertStringContainsString('kesalahan sistem', AssistantPrompts::ANSWER);
     }
 
     public function test_guard_block_returns_fixed_reply_without_answer_call(): void

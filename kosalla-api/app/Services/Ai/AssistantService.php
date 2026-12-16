@@ -68,6 +68,15 @@ class AssistantService
         ]), $this->slotWait());
 
         [$content, $unanswered] = self::stripMarker($raw);
+        if (!$unanswered && self::isRefusal($content)) {
+            // Sama dengan penolakan penyaring: kalimat tetap, tanpa sumber dan umpan balik.
+            $message = $c->messages()->create(['role' => 'assistant', 'content' => AssistantPrompts::BLOCKED_REPLY, 'blocked' => true]);
+            $this->setOutcome($c, 'luar_lingkup');
+            $this->usage->record($c->organization_id, 'assistant');
+            $c->touch();
+
+            return $message;
+        }
         $message = $c->messages()->create([
             'role' => 'assistant',
             'content' => $content,
@@ -163,13 +172,25 @@ class AssistantService
     /** @return array{0:string,1:bool} isi tanpa penanda + apakah belum terjawab */
     public static function stripMarker(string $reply): array
     {
-        $text = ltrim($reply);
-        if (!str_starts_with($text, AssistantPrompts::UNANSWERED_MARKER)) {
-            return [trim($reply), false];
-        }
-        $content = trim(substr($text, strlen(AssistantPrompts::UNANSWERED_MARKER)));
+        // Hanya penanda di AWAL yang berarti "belum terjawab"; di mana pun letaknya,
+        // penanda tidak pernah ditampilkan ke customer.
+        $unanswered = str_starts_with(ltrim($reply), AssistantPrompts::UNANSWERED_MARKER);
+        $content = str_replace(AssistantPrompts::UNANSWERED_MARKER, '', $reply);
+        // Baris "Sumber: …" tulisan model sendiri: sumber sudah ditampilkan sistem.
+        $content = preg_replace('/^\s*\**Sumber\**\s*:.*$/mi', '', $content);
+        $content = trim(preg_replace("/\n{3,}/", "\n\n", $content));
 
-        return [$content !== '' ? $content : self::UNANSWERED_FALLBACK, true];
+        if ($unanswered) {
+            return [$content !== '' ? $content : self::UNANSWERED_FALLBACK, true];
+        }
+
+        return [$content, false];
+    }
+
+    /** Penjawab sendiri menolak dengan kalimat penolakan lingkup (meniru penyaring). */
+    private static function isRefusal(string $content): bool
+    {
+        return str_contains(mb_strtolower($content), 'hanya dapat membantu seputar produk dan layanan viriya');
     }
 
     private function ensureAllowed(?int $organizationId): void
