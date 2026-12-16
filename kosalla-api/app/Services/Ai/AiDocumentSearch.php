@@ -34,7 +34,7 @@ class AiDocumentSearch
             return [];
         }
 
-        $vector = ProcessAiDocument::vectorLiteral($this->embedder->embed([Redactor::redact($query)])[0] ?? []);
+        $vector = ProcessAiDocument::vectorLiteral($this->embedder->embed([Redactor::redact($query)], 'query')[0] ?? []);
 
         $scope = [];
         $scopeBindings = [];

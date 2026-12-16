@@ -31,7 +31,15 @@ class AppServiceProvider extends ServiceProvider
             \App\Services\Ai\Contracts\DocumentReader::class => [\App\Services\Ai\Http\HttpDocumentReader::class, \App\Services\Ai\Fake\FakeDocumentReader::class],
         ];
         foreach ($ai as $abstract => [$http, $fake]) {
-            $this->app->bind($abstract, fn ($app) => $app->make(config('ai.driver') === 'http' ? $http : $fake));
+            $this->app->bind($abstract, function ($app) use ($abstract, $http, $fake) {
+                $useHttp = config('ai.driver') === 'http';
+                // Tanpa AI_DOCLING_URL (mis. uji lokal dengan provider NVIDIA): pembaca dokumen palsu.
+                if ($abstract === \App\Services\Ai\Contracts\DocumentReader::class && (string) config('ai.docling_url') === '') {
+                    $useHttp = false;
+                }
+
+                return $app->make($useHttp ? $http : $fake);
+            });
         }
     }
 

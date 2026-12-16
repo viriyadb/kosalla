@@ -10,7 +10,7 @@ class FakeEmbedClient implements EmbedClient
 {
     public bool $fail = false;
 
-    public function embed(array $texts): array
+    public function embed(array $texts, string $purpose = 'passage'): array
     {
         if ($this->fail) {
             throw new AiUnavailable('Embedding palsu disetel gagal.');

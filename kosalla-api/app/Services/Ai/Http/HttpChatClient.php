@@ -16,24 +16,8 @@ class HttpChatClient implements ChatClient
 {
     public function complete(array $messages, array $opts = []): string
     {
-        $constrained = isset($opts['choice']) || isset($opts['json']);
-
-        $body = [
-            'model' => config('ai.chat_model'),
-            'messages' => $messages,
-            'stream' => false,
-            'chat_template_kwargs' => ['enable_thinking' => false],
-            'temperature' => $constrained ? 0 : 0.3,
-            'top_p' => 0.8,
-            'top_k' => 20,
-            'max_tokens' => $opts['max_tokens']
-                ?? (isset($opts['choice']) ? 16 : (isset($opts['json']) ? 3072 : 1536)),
-        ];
-        if (isset($opts['choice'])) {
-            $body['structured_outputs'] = ['choice' => array_values($opts['choice'])];
-        } elseif (isset($opts['json'])) {
-            $body['structured_outputs'] = ['json' => $opts['json']];
-        }
+        $nvidia = config('ai.provider') === 'nvidia';
+        $body = $nvidia ? $this->nvidiaBody($messages, $opts) : $this->vllmBody($messages, $opts);
 
         try {
             $res = Http::withToken((string) config('ai.api_key'))
@@ -49,7 +33,96 @@ class HttpChatClient implements ChatClient
             throw new AiUnavailable('Server AI tidak memberi jawaban (HTTP ' . $res->status() . ').');
         }
 
-        return $content;
+        return $nvidia ? self::tidyNvidia($content, $opts) : $content;
+    }
+
+    /** vLLM server Viriya (meniru ROSA): Qwen3 tanpa berpikir, batasan lewat `structured_outputs`. */
+    private function vllmBody(array $messages, array $opts): array
+    {
+        $body = [
+            'model' => config('ai.chat_model'),
+            'messages' => $messages,
+            'stream' => false,
+            'chat_template_kwargs' => ['enable_thinking' => false],
+            'temperature' => self::constrained($opts) ? 0 : 0.3,
+            'top_p' => 0.8,
+            'top_k' => 20,
+            'max_tokens' => self::maxTokens($opts),
+        ];
+        if (isset($opts['choice'])) {
+            $body['structured_outputs'] = ['choice' => array_values($opts['choice'])];
+        } elseif (isset($opts['json'])) {
+            $body['structured_outputs'] = ['json' => $opts['json']];
+        }
+
+        return $body;
+    }
+
+    /**
+     * API NVIDIA (uji lokal): hanya parameter OpenAI standar. Batasan pilihan/JSON
+     * disampaikan sebagai instruksi tambahan di pesan sistem, lalu jawaban dirapikan.
+     */
+    private function nvidiaBody(array $messages, array $opts): array
+    {
+        $rule = isset($opts['choice'])
+            ? 'Jawab HANYA dengan salah satu kata berikut, tanpa teks lain: ' . implode(', ', $opts['choice']) . '.'
+            : (isset($opts['json'])
+                ? 'Jawab HANYA dengan satu objek JSON valid sesuai format yang diminta, tanpa teks lain dan tanpa ```. Skema: '
+                    . json_encode($opts['json'], JSON_UNESCAPED_UNICODE)
+                : null);
+
+        if ($rule !== null) {
+            if (($messages[0]['role'] ?? null) === 'system') {
+                $messages[0]['content'] .= "\n\n" . $rule;
+            } else {
+                array_unshift($messages, ['role' => 'system', 'content' => $rule]);
+            }
+        }
+
+        return [
+            'model' => config('ai.chat_model'),
+            'messages' => $messages,
+            'stream' => false,
+            'temperature' => self::constrained($opts) ? 0 : 0.3,
+            'top_p' => 0.8,
+            'max_tokens' => self::maxTokens($opts),
+        ];
+    }
+
+    /** Buang blok <think>, ambil label pilihan pertama yang disebut, atau objek JSON di dalam teks. */
+    private static function tidyNvidia(string $content, array $opts): string
+    {
+        $text = trim(preg_replace('/<think>.*?<\/think>/is', '', $content));
+
+        if (isset($opts['choice'])) {
+            $lower = mb_strtolower($text);
+            foreach ($opts['choice'] as $label) {
+                if (preg_match('/(^|[^\p{L}_])' . preg_quote(mb_strtolower($label), '/') . '($|[^\p{L}_])/u', $lower)) {
+                    return $label;
+                }
+            }
+
+            return $text;
+        }
+
+        if (isset($opts['json'])) {
+            $start = strpos($text, '{');
+            $end = strrpos($text, '}');
+
+            return $start !== false && $end !== false && $end > $start ? substr($text, $start, $end - $start + 1) : $text;
+        }
+
+        return $text;
+    }
+
+    private static function constrained(array $opts): bool
+    {
+        return isset($opts['choice']) || isset($opts['json']);
+    }
+
+    private static function maxTokens(array $opts): int
+    {
+        return (int) ($opts['max_tokens'] ?? (isset($opts['choice']) ? 16 : (isset($opts['json']) ? 3072 : 1536)));
     }
 
     public function ping(): bool

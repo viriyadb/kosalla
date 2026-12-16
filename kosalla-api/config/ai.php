@@ -8,6 +8,11 @@
 return [
     'driver' => env('AI_DRIVER', 'fake'),
 
+    // Format permintaan ke server AI: vllm = server GPU Viriya (produksi);
+    // nvidia = API NVIDIA (build.nvidia.com) KHUSUS uji lokal dengan data contoh —
+    // data dikirim ke cloud luar, jangan dipakai dengan data customer.
+    'provider' => env('AI_PROVIDER', 'vllm'),
+
     'base_url' => rtrim((string) env('AI_BASE_URL', ''), '/'),
     'api_key' => env('AI_API_KEY', ''),
     'chat_model' => env('AI_CHAT_MODEL', ''),

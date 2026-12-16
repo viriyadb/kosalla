@@ -10,7 +10,7 @@ use Throwable;
 /** Model "ingatan" (embedding) di vllm-embed, endpoint OpenAI `/embeddings`. */
 class HttpEmbedClient implements EmbedClient
 {
-    public function embed(array $texts): array
+    public function embed(array $texts, string $purpose = 'passage'): array
     {
         if ($texts === []) {
             return [];
@@ -20,10 +20,7 @@ class HttpEmbedClient implements EmbedClient
             $res = Http::withToken((string) config('ai.api_key'))
                 ->timeout((int) config('ai.timeout'))
                 ->acceptJson()
-                ->post(config('ai.embed_base_url') . '/embeddings', [
-                    'model' => config('ai.embed_model'),
-                    'input' => array_values($texts),
-                ]);
+                ->post(config('ai.embed_base_url') . '/embeddings', $this->body($texts, $purpose));
         } catch (Throwable $e) {
             throw new AiUnavailable('Server embedding tidak bisa dihubungi: ' . $e->getMessage(), 0, $e);
         }
@@ -36,5 +33,20 @@ class HttpEmbedClient implements EmbedClient
         usort($rows, fn ($a, $b) => ($a['index'] ?? 0) <=> ($b['index'] ?? 0));
 
         return array_map(fn ($r) => array_map('floatval', $r['embedding'] ?? []), $rows);
+    }
+
+    /** NVIDIA (nv-embedqa) membedakan pertanyaan dan potongan dokumen; vLLM tidak. */
+    private function body(array $texts, string $purpose): array
+    {
+        $body = ['model' => config('ai.embed_model'), 'input' => array_values($texts)];
+        if (config('ai.provider') === 'nvidia') {
+            $body += [
+                'input_type' => $purpose === 'query' ? 'query' : 'passage',
+                'encoding_format' => 'float',
+                'truncate' => 'END',
+            ];
+        }
+
+        return $body;
     }
 }
