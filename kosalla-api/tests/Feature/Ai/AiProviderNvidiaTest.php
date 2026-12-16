@@ -50,12 +50,23 @@ class AiProviderNvidiaTest extends TestCase
         Http::assertSent(function (Request $r) {
             $b = $r->data();
 
-            return !isset($b['structured_outputs']) && !isset($b['chat_template_kwargs']) && !isset($b['top_k'])
+            return !isset($b['structured_outputs']) && !isset($b['top_k'])
+                && ($b['chat_template_kwargs'] ?? null) === ['enable_thinking' => false]
                 && $b['model'] === 'meta/llama-3.1-8b-instruct'
                 && $b['temperature'] === 0
                 && str_contains($b['messages'][0]['content'], 'Ringkas.')
                 && str_contains($b['messages'][0]['content'], 'Jawab HANYA dengan satu objek JSON');
         });
+    }
+
+    public function test_nvidia_thinking_switch_can_be_omitted_for_models_without_it(): void
+    {
+        config(['ai.nvidia_disable_thinking' => false]);
+        $this->chatReplies('Halo');
+
+        app(ChatClient::class)->complete([['role' => 'user', 'content' => 'x']]);
+
+        Http::assertSent(fn (Request $r) => !array_key_exists('chat_template_kwargs', $r->data()));
     }
 
     public function test_nvidia_choice_reply_is_normalized(): void

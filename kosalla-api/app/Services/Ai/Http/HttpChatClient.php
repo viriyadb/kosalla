@@ -79,7 +79,7 @@ class HttpChatClient implements ChatClient
             }
         }
 
-        return [
+        $body = [
             'model' => config('ai.chat_model'),
             'messages' => $messages,
             'stream' => false,
@@ -87,6 +87,11 @@ class HttpChatClient implements ChatClient
             'top_p' => 0.8,
             'max_tokens' => self::maxTokens($opts),
         ];
+        if (config('ai.nvidia_disable_thinking', true)) {
+            $body['chat_template_kwargs'] = ['enable_thinking' => false];
+        }
+
+        return $body;
     }
 
     /** Buang blok <think>, ambil label pilihan pertama yang disebut, atau objek JSON di dalam teks. */

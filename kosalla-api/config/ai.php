@@ -12,6 +12,9 @@ return [
     // nvidia = API NVIDIA (build.nvidia.com) KHUSUS uji lokal dengan data contoh —
     // data dikirim ke cloud luar, jangan dipakai dengan data customer.
     'provider' => env('AI_PROVIDER', 'vllm'),
+    // Model "berpikir" NVIDIA (mis. nemotron-3.5): matikan mode berpikir supaya cepat dan
+    // jawaban satu kata penyaring tidak habis dipakai berpikir. false = jangan kirim saklarnya.
+    'nvidia_disable_thinking' => (bool) env('AI_NVIDIA_DISABLE_THINKING', true),
 
     'base_url' => rtrim((string) env('AI_BASE_URL', ''), '/'),
     'api_key' => env('AI_API_KEY', ''),
