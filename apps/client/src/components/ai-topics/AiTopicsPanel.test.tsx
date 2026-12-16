@@ -64,6 +64,18 @@ describe("AiTopicsPanel", () => {
     expect(await within(await rowOf("Tablespace penuh")).findByText("Artikel sudah ada.")).toBeTruthy();
   });
 
+  it("admin variant shows draft number without a dead portal link", async () => {
+    render(<AiTopicsPanel linkArticles={false} />);
+
+    const second = await rowOf("Login gagal");
+    expect(within(second).queryByRole("link")).toBeNull();
+    expect(within(second).getByText("Artikel sudah ada (draf #44)")).toBeTruthy();
+
+    fireEvent.click(within(await rowOf("Tablespace penuh")).getByRole("button", { name: "✦ Buat artikel KB" }));
+    expect(await screen.findByText("Draf #50 dibuat. Buka lewat portal staf → Knowledge Base; draf masuk alur tinjau seperti biasa.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Buka draf artikel" })).toBeNull();
+  });
+
   it("empty state text", async () => {
     list.mockResolvedValue({ recap_date: null, topics: [] });
     render(<AiTopicsPanel />);

@@ -9,14 +9,17 @@ import { approx, articleUrl, createTopicArticle, listAiTopics, type TopicsPayloa
 const fmtDate = (d: string | null) =>
   d ? new Date(`${d}T00:00:00`).toLocaleDateString("id-ID", { dateStyle: "long" }) : "";
 
-type RowState = { busy?: boolean; draftUrl?: string; message?: string };
+type RowState = { busy?: boolean; draftId?: number; message?: string };
 
 /**
  * Halaman "Topik masalah" (G4 fitur 25): rekap harian tiket 7 hari terakhir,
  * sesuai organisasi yang boleh dilihat. "✦ Buat artikel KB" menyiapkan draf yang
  * masuk alur tinjau artikel seperti biasa (tidak terbit sendiri).
  */
-export default function AiTopicsPanel() {
+export default function AiTopicsPanel({ linkArticles = true }: {
+  /** false di Admin: editor artikel hanya ada di portal staf (superadmin dialihkan dari portal). */
+  linkArticles?: boolean;
+}) {
   const [data, setData] = useState<TopicsPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<Record<number, RowState>>({});
@@ -31,7 +34,7 @@ export default function AiTopicsPanel() {
     setRows((r) => ({ ...r, [id]: { busy: true } }));
     try {
       const res = await createTopicArticle(id);
-      setRows((r) => ({ ...r, [id]: { draftUrl: articleUrl(res.user_article_id) } }));
+      setRows((r) => ({ ...r, [id]: { draftId: res.user_article_id } }));
     } catch (e) {
       setRows((r) => ({ ...r, [id]: { message: (e as Error).message || "Draf artikel gagal dibuat." } }));
     }
@@ -80,17 +83,23 @@ export default function AiTopicsPanel() {
                       <td className="py-2.5 pr-4 text-slate-700">{t.product?.name ?? "—"}</td>
                       <td className="py-2.5 pr-4 tabular-nums text-slate-700">{approx(t.approx_count)}</td>
                       <td className="py-2.5">
-                        {st.draftUrl ? (
+                        {st.draftId && linkArticles ? (
                           <div className="space-y-1">
-                            <Link href={st.draftUrl} className="text-sm font-semibold text-teal-700 underline">
+                            <Link href={articleUrl(st.draftId)} className="text-sm font-semibold text-teal-700 underline">
                               Buka draf artikel
                             </Link>
                             <p className="text-xs text-slate-500">Draf masuk alur tinjau seperti biasa; tidak terbit sendiri.</p>
                           </div>
-                        ) : t.user_article_id ? (
+                        ) : st.draftId ? (
+                          <p className="text-xs text-slate-600">
+                            Draf #{st.draftId} dibuat. Buka lewat portal staf → Knowledge Base; draf masuk alur tinjau seperti biasa.
+                          </p>
+                        ) : t.user_article_id && linkArticles ? (
                           <Link href={articleUrl(t.user_article_id)} className="text-sm text-teal-700 underline">
                             Artikel sudah ada
                           </Link>
+                        ) : t.user_article_id ? (
+                          <span className="text-sm text-slate-600">Artikel sudah ada (draf #{t.user_article_id})</span>
                         ) : t.can_create_article ? (
                           <div className="space-y-1">
                             <button type="button" className={adminGhostBtn} disabled={st.busy} onClick={() => createArticle(t.id)}>
