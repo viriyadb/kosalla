@@ -62,6 +62,10 @@ jobs:
           tags: |
             ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}:latest
             ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}:${{ steps.vars.outputs.short_sha }}
+          # Menghubungkan package GHCR ke repo agar hak akses mengikuti repo
+          # (tanpa label ini hanya admin organisasi yang bisa docker pull).
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
           # Nilai publik (sama dengan deploy.yml lama); hanya dipakai image web.
           build-args: |
             NEXT_PUBLIC_API_URL=https://api.kosalla.viriyadb.com
