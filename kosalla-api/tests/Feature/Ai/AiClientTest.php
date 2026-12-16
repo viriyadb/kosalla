@@ -175,4 +175,17 @@ class AiClientTest extends TestCase
 
         $this->assertSame(['masalah' => 'Contoh masalah dari AI palsu.', 'inventory_item_id' => null], json_decode($reply, true));
     }
+
+    public function test_fake_client_answers_nested_json(): void
+    {
+        $reply = (new FakeChatClient())->complete([['role' => 'user', 'content' => 'x']], ['json' => [
+            'type' => 'object',
+            'properties' => ['topics' => ['type' => 'array', 'items' => [
+                'type' => 'object',
+                'properties' => ['label' => ['type' => 'string'], 'nomor' => ['type' => 'array', 'items' => ['type' => 'integer']]],
+            ]]],
+        ]]);
+
+        $this->assertSame(['topics' => [['label' => 'Contoh label dari AI palsu.', 'nomor' => [1]]]], json_decode($reply, true));
+    }
 }

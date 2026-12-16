@@ -29,16 +29,32 @@ class FakeChatClient implements ChatClient
         }
 
         if (isset($opts['json'])) {
-            // JSON contoh dari skema, supaya uji browser fitur berbasis JSON (ringkasan, draf tiket) berjalan.
-            $sample = [];
-            foreach ((array) ($opts['json']['properties'] ?? []) as $name => $p) {
-                $sample[$name] = ($p['type'] ?? null) === 'string' ? "Contoh {$name} dari AI palsu." : null;
-            }
-
-            return (string) json_encode((object) $sample);
+            // JSON contoh dari skema, supaya uji browser fitur berbasis JSON (ringkasan, draf, topik) berjalan.
+            return (string) json_encode(self::sample($opts['json'], 'nilai'));
         }
 
         return isset($opts['choice']) ? (string) $opts['choice'][0] : 'Jawaban contoh dari AI palsu.';
+    }
+
+    /** Contoh nilai dari skema JSON: string → teks contoh, angka → 1, array → satu item, union → null. */
+    private static function sample(array $schema, string $name): mixed
+    {
+        if (($schema['type'] ?? null) === 'object') {
+            $out = [];
+            foreach ((array) ($schema['properties'] ?? []) as $key => $prop) {
+                $out[$key] = self::sample((array) $prop, (string) $key);
+            }
+
+            return (object) $out;
+        }
+
+        return match ($schema['type'] ?? null) {
+            'string' => "Contoh {$name} dari AI palsu.",
+            'integer', 'number' => 1,
+            'boolean' => false,
+            'array' => [self::sample((array) ($schema['items'] ?? []), $name)],
+            default => null,
+        };
     }
 
     public function ping(): bool
