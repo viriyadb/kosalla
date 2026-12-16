@@ -1,7 +1,9 @@
 # Kosalla di Dokploy - versi image (Provider: Raw). Tempel isi file ini ke Dokploy.
 # Image dibangun GitHub Actions (.github/workflows/build-images.yml) ke GHCR:
 #   ghcr.io/viriyadb/kosalla/{api,web,backup}:latest
-# Server dev harus sudah "docker login ghcr.io" (PAT read:packages).
+# Image ditarik MANUAL di server dev sebelum Deploy (login GHCR terpisah):
+#   for i in api web backup; do DOCKER_CONFIG=/root/.docker-kosalla docker pull ghcr.io/viriyadb/kosalla/$i:latest; done
+# pull_policy: never -> Dokploy memakai image lokal (login global root dipakai Cakrawala).
 # Nilai ${VAR} dari tab Environment Dokploy (contoh: .env.dokploy.example).
 # NEXT_PUBLIC_* sudah di-bake saat build di Actions (domain asli).
 # Domain & HTTPS diatur di tab Domains (web -> port 3000, api -> port 80);
@@ -69,7 +71,7 @@ services:
 
   api:
     image: ghcr.io/viriyadb/kosalla/api:latest
-    pull_policy: always
+    pull_policy: never
     restart: unless-stopped
     environment:
       <<: *api-env
@@ -91,7 +93,7 @@ services:
 
   worker:
     image: ghcr.io/viriyadb/kosalla/api:latest
-    pull_policy: always
+    pull_policy: never
     restart: unless-stopped
     environment:
       <<: *api-env
@@ -105,7 +107,7 @@ services:
 
   scheduler:
     image: ghcr.io/viriyadb/kosalla/api:latest
-    pull_policy: always
+    pull_policy: never
     restart: unless-stopped
     environment:
       <<: *api-env
@@ -119,7 +121,7 @@ services:
 
   web:
     image: ghcr.io/viriyadb/kosalla/web:latest
-    pull_policy: always
+    pull_policy: never
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -132,7 +134,7 @@ services:
 
   backup:
     image: ghcr.io/viriyadb/kosalla/backup:latest
-    pull_policy: always
+    pull_policy: never
     restart: unless-stopped
     environment:
       TZ: Asia/Jakarta

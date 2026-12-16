@@ -37,11 +37,18 @@ prod = 61 file = `main`; jalur SSH backup server dev → cPanel port 64000 OK.
 1. **Image siap**: push branch `deploy/dokploy` → tab *Actions* GitHub →
    workflow **Build images (GHCR)** hijau untuk `api`, `web`, `backup`.
    Image ada di *Packages* repo/organisasi `viriyadb`.
-2. **Login GHCR di server dev** (sekali). Buat PAT GitHub (classic) dengan scope
-   **`read:packages`** saja, lalu:
+2. **Login GHCR di server dev** (sekali), TERPISAH dari login global root
+   (login global dipakai Cakrawala; Docker hanya menyimpan satu login per
+   registry). Buat PAT GitHub (classic) dengan scope **`read:packages`** saja, lalu:
    ```
-   dev$ docker login ghcr.io -u <username-github>
+   dev$ mkdir -p /root/.docker-kosalla
+   dev$ DOCKER_CONFIG=/root/.docker-kosalla docker login ghcr.io -u <username-github>
    # Password: tempel PAT
+   ```
+   **Tarik image** (diulang setiap ada build baru, SEBELUM klik Deploy di Dokploy;
+   compose memakai `pull_policy: never` sehingga Dokploy memakai image lokal):
+   ```
+   dev$ for i in api web backup; do DOCKER_CONFIG=/root/.docker-kosalla docker pull ghcr.io/viriyadb/kosalla/$i:latest; done
    ```
 3. **Dokploy**: *Create Project* `Kosalla` → *Create Service* → **Compose** →
    *Provider*: **Raw** → tempel isi `deploy/dokploy-compose.yml` → Save.
