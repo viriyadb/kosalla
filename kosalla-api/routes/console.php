@@ -44,6 +44,21 @@ Artisan::command('assistant:prune', function () {
 
 Schedule::command('assistant:prune')->dailyAt('01:30')->timezone('Asia/Jakarta');
 
+// Topik masalah terbanyak (G4 fitur 25): rekap harian 06.00 WIB di antrean `ai`.
+// --sync = jalankan langsung (uji lokal / rekap manual).
+Artisan::command('ai:topics {--sync}', function () {
+    if ($this->option('sync')) {
+        $n = app(\App\Services\Ai\TopicRecapService::class)->recap();
+        $this->info("Topik ditulis: {$n}");
+
+        return;
+    }
+    \App\Jobs\RecapTopics::dispatch();
+    $this->info('Rekap topik masuk antrean ai.');
+})->purpose('Rekap topik masalah 7 hari terakhir per organisasi × produk');
+
+Schedule::command('ai:topics')->dailyAt('06:00')->timezone('Asia/Jakarta');
+
 // Pengingat kontrak (fitur 20): ringkasan ke superadmin tiap Senin 07.00 WIB,
 // tidak dikirim kalau kosong. Butuh cron server: * * * * * php artisan schedule:run.
 Artisan::command('contracts:remind', function () {
