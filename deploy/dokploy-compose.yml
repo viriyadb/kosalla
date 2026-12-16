@@ -1,7 +1,11 @@
 # Kosalla di Dokploy - versi image (Provider: Raw). Tempel isi file ini ke Dokploy.
 # Image dibangun GitHub Actions (.github/workflows/build-images.yml) ke GHCR:
 #   ghcr.io/viriyadb/kosalla/{api,web,backup}:latest
-# Image ditarik MANUAL di server dev sebelum Deploy (login GHCR terpisah):
+# Deploy OTOMATIS: merge ke main -> Actions build image -> SSH (kunci forced
+# command) -> /root/kosalla-deploy.sh (deploy/server/kosalla-deploy.sh) menarik
+# image dengan login GHCR terpisah lalu memicu webhook Dokploy.
+# Lihat docs/migrasi/RUNBOOK.md bagian "Deploy otomatis".
+# Tarik manual (bila perlu, sebelum klik Deploy):
 #   for i in api web backup; do DOCKER_CONFIG=/root/.docker-kosalla docker pull ghcr.io/viriyadb/kosalla/$i:latest; done
 # pull_policy: never -> Dokploy memakai image lokal (login global root dipakai Cakrawala).
 # Nilai ${VAR} dari tab Environment Dokploy (contoh: .env.dokploy.example).
