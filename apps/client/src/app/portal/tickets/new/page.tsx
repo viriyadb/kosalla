@@ -20,7 +20,7 @@ import AttachmentPicker from "@/components/portal/AttachmentPicker";
 import { useUploadQueue } from "@/hooks/useUploadQueue";
 import { missingUploadIds } from "@/lib/uploads";
 
-import ProjectSelect from "@/components/portal/ProjectSelect";
+import ProjectSelect, { projectError } from "@/components/portal/ProjectSelect";
 import { getPortalProjects, type PortalProject } from "@/lib/projects";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -334,6 +334,8 @@ export default function CreateTicketPage() {
     if (!subject.trim()) return setError("Subject wajib diisi.");
     if (!category.trim()) return setError("Category wajib diisi.");
     if (!inventoryItemId) return setError("Product wajib dipilih.");
+    const projectMsg = projectError(projects, projectId);
+    if (projectMsg) return setError(projectMsg);
 
     const stripped = descriptionHtml.replace(/<[^>]*>/g, "").trim();
     if (!stripped) return setError("Description wajib diisi.");
