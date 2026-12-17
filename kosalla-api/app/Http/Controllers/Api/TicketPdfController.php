@@ -101,7 +101,8 @@ class TicketPdfController extends Controller
         }
 
         $user = $request->user();
-        if (!$this->visibility->canSeeOrganization($user, (int) $ticket->organization_id)) {
+        if (!$this->visibility->canSeeOrganization($user, (int) $ticket->organization_id)
+            || ($ticket->is_internal && !app(\App\Services\TicketAccessService::class)->canView($user, $ticket))) {
             return response()->json(['message' => 'Anda tidak punya akses ke tiket ini.'], 403);
         }
 

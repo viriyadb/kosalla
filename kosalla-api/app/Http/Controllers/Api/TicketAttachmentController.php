@@ -54,7 +54,9 @@ class TicketAttachmentController extends Controller
                 : response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
-        if (!$user?->organization_id || (int)$ticket->organization_id !== (int)$user->organization_id) {
+        // Tiket internal (ke RND) tidak pernah boleh dibuka customer.
+        if ($ticket->is_internal
+            || !$user?->organization_id || (int)$ticket->organization_id !== (int)$user->organization_id) {
             return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
         return null;

@@ -63,6 +63,11 @@ class TicketCommentController extends Controller
                 : response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
+        // Tiket internal (ke RND) tidak pernah boleh dibuka customer.
+        if ($ticket->is_internal) {
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
+        }
+
         // non-internal wajib match org
         if (!$user?->organization_id) {
             return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);

@@ -68,7 +68,8 @@ class BellService
 
     private function handleEvent(TicketEvent $event): void
     {
-        $ticket = Ticket::find($event->ticket_id);
+        // Tanpa scope: lonceng juga untuk tiket internal (ke RND).
+        $ticket = Ticket::withoutGlobalScope(\App\Models\Scopes\ExcludeInternalTickets::class)->find($event->ticket_id);
         if (!$ticket) {
             return;
         }

@@ -110,16 +110,19 @@ class PortalReassignController extends Controller
         }
 
         foreach ($plan as $p) {
-            $this->notifier->notify(Ticket::findOrFail($p['ticket_id']), $actor, $user, $reason, $note);
+            $this->notifier->notify(
+                Ticket::withoutGlobalScope(\App\Models\Scopes\ExcludeInternalTickets::class)->findOrFail($p['ticket_id']),
+                $actor, $user, $reason, $note
+            );
         }
 
         return response()->json(['message' => count($plan) . ' tiket dialihkan.', 'data' => $plan]);
     }
 
-    /** Tiket aktif $userId yang divisinya $teamId. */
+    /** Tiket aktif $userId yang divisinya $teamId (termasuk tiket internal ke tim ini). */
     private function activeTickets(int $teamId, int $userId)
     {
-        return Ticket::query()
+        return Ticket::withoutGlobalScope(\App\Models\Scopes\ExcludeInternalTickets::class)
             ->where('team_group_id', $teamId)
             ->where('assigned_to', $userId)
             ->whereNotIn('status', PicPicker::CLOSED_STATUSES);

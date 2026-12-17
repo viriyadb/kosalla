@@ -51,6 +51,16 @@ class NotificationRecipientService
      */
     public function getRecipientsForTicket(Ticket $ticket, bool $includeOrganizationUsers = true): Collection
     {
+        if ($ticket->is_internal) {
+            // Tiket internal: penangan (PIC/Lead/tim tujuan) + pelapor; tidak ke
+            // CEO atau seluruh user organisasi Viriya.
+            return $this->internalRecipients($ticket)
+                ->push(User::find($ticket->created_by))
+                ->filter(fn ($u) => $u && !empty($u->email) && $u->isActive())
+                ->unique('id')
+                ->values();
+        }
+
         $team = $this->getTeamRecipientsForTicket($ticket)->merge($this->ceos());
 
         if (!$includeOrganizationUsers) {
