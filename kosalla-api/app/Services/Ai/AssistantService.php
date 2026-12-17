@@ -215,11 +215,35 @@ class AssistantService
         $content = preg_replace('/^\s*\**Sumber\**\s*:.*$/mi', '', $content);
         $content = trim(preg_replace("/\n{3,}/", "\n\n", $content));
 
+        $content = self::tidy($content);
+
         if ($unanswered) {
             return [$content !== '' ? $content : self::UNANSWERED_FALLBACK, true];
         }
 
         return [$content, false];
+    }
+
+    /**
+     * Pengaman gaya bila model tetap menulis basa-basi: buang paragraf pembuka salam/maaf,
+     * penutup "Apakah ada pertanyaan lain", dan frasa "Berdasarkan Konteks". Hanya bila
+     * masih ada isi lain, supaya balasan sapaan ("Halo! Ada yang bisa dibantu?") tetap utuh.
+     */
+    public static function tidy(string $content): string
+    {
+        $paras = array_values(array_filter(preg_split('/\n\s*\n/', $content), fn ($p) => trim($p) !== ''));
+        $opening = '/^\s*(halo|hai|selamat (datang|pagi|siang|sore|malam)|terima kasih)\b.*(maaf|terima kasih|selamat datang|saya adalah|asisten|menghubungi)/isu';
+        $closing = '/^\s*(apakah ada (pertanyaan|hal) lain|semoga\b[^\n]*membantu|terima kasih\.?\s*$)/iu';
+        if (count($paras) > 1 && preg_match($opening, $paras[0])) {
+            array_shift($paras);
+        }
+        if (count($paras) > 1 && preg_match($closing, end($paras))) {
+            array_pop($paras);
+        }
+        $text = implode("\n\n", $paras);
+        $text = preg_replace('/\bberdasarkan (konteks|artikel|informasi|data|kb)\b[^,.:\n]*[,:]\s*/iu', '', $text);
+
+        return trim(preg_replace_callback('/(^|\n\n)(\p{Ll})/u', fn ($m) => $m[1] . mb_strtoupper($m[2]), $text));
     }
 
     /** Penjawab sendiri menolak dengan kalimat penolakan lingkup (meniru penyaring). */

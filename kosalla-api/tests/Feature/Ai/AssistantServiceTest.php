@@ -441,4 +441,28 @@ class AssistantServiceTest extends ApiTestCase
         $this->assertSame([], $m->sources);
         $this->assertTrue($m->unanswered);
     }
+
+    public function test_pembuka_basa_basi_dan_istilah_konteks_dibuang(): void
+    {
+        $this->document('Cek listener lalu restart service.', 'customer', 'panduan.pdf');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', "Halo Bapak/Ibu, maaf menjawab pertanyaan seputar produk Viriya.\n\nBerdasarkan Konteks, cek listener lalu restart service.\n\nApakah ada pertanyaan lain seputar produk Viriya yang bisa saya bantu?");
+
+        $m = $this->svc->reply($c, 'koneksi oracle terputus');
+
+        $this->assertSame('Cek listener lalu restart service.', $m->content);
+    }
+
+    public function test_prompt_jawaban_mengatur_gaya_ringkas(): void
+    {
+        foreach (['Kalimat pertama langsung menjawab', 'Jangan menyebut "Konteks"', 'tabel Markdown', 'Jangan menambah tafsiran'] as $rule) {
+            $this->assertStringContainsString($rule, AssistantPrompts::ANSWER);
+        }
+    }
+
+    public function test_penutup_semoga_membantu_variasi_dibuang(): void
+    {
+        $this->assertSame('Isi jawaban.', AssistantService::tidy("Isi jawaban.\n\nSemoga informasi di atas membantu!"));
+        $this->assertSame('Halo! Ada yang bisa dibantu?', AssistantService::tidy('Halo! Ada yang bisa dibantu?'));
+    }
 }
