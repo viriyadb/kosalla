@@ -204,22 +204,12 @@ class PortalTicketController extends Controller
             ], 403);
         }
 
-        // Routing via PM (fitur 12): proyek harus aktif dan milik organisasi pelapor.
-        $project = null;
-        if (!empty($payload['project_id'])) {
-            $project = \App\Models\Project::query()
-                ->whereKey((int) $payload['project_id'])
-                ->where('organization_id', $user->organization_id)
-                ->where('is_active', true)
-                ->first();
-
-            if (!$project) {
-                return response()->json([
-                    'message' => 'Proyek tidak ditemukan atau sudah tidak aktif.',
-                    'errors'  => ['project_id' => ['Proyek tidak ditemukan atau sudah tidak aktif.']],
-                ], 422);
-            }
-        }
+        // Routing via PM (fitur 12) + proyek wajib (fitur A): proyek harus aktif
+        // dan milik organisasi pelapor; organisasi yang punya proyek aktif wajib memakainya.
+        $project = app(\App\Services\TicketProjectResolver::class)->resolve(
+            (int) $user->organization_id,
+            !empty($payload['project_id']) ? (int) $payload['project_id'] : null,
+        );
 
         // PIC dipilih sistem (paket penugasan, fitur 9). Field assigned_to dari
         // klien lama tetap diterima validasi tapi DIABAIKAN.
