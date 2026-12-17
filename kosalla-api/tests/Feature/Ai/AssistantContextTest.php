@@ -155,4 +155,15 @@ class AssistantContextTest extends ApiTestCase
         $this->assertSame(['Reset password user database'], app(AiKbSearch::class)->suggestions([$this->product->id]));
         $this->assertSame([], app(AiKbSearch::class)->suggestions([]));
     }
+
+    public function test_kb_search_kode_reason_code_langsung_cocok(): void
+    {
+        $this->article('Reason code U171 - Online Authorization Exception', '<p>Transaksi timeout, RFI tidak merespons. Cek status dengan PSR.</p>');
+        $this->article('Reason code U194 - Insufficient Liquidity to process payment', '<p>Likuiditas tidak cukup. Lakukan top-up likuiditas.</p>');
+        $kb = app(AiKbSearch::class);
+
+        $this->assertSame(['Reason code U171 - Online Authorization Exception'], array_column($kb->search('U171 artinya apa?', [$this->product->id]), 'title'));
+        $this->assertSame(['Reason code U194 - Insufficient Liquidity to process payment'], array_column($kb->search('transaksi saya ditolak kode u194, harus ngapain', [$this->product->id]), 'title'));
+        $this->assertSame([], $kb->search('U999 artinya apa?', [$this->product->id]));
+    }
 }

@@ -44,6 +44,11 @@ class AiKbSearch
             return [];
         }
 
+        // Kode (mis. reason code BI-FAST "U171"): artikel yang memuat kode itu langsung
+        // relevan, walau pertanyaannya pendek ("U171 artinya apa?"); artikel lain tidak.
+        // Dicari dengan kodenya saja supaya kata umum ("transaksi") tidak menggeser hasilnya.
+        $codes = array_values(array_filter($words, fn ($w) => preg_match('/^\p{L}\d{2,}$/u', $w)));
+
         $in = implode(',', array_fill(0, count($productIds), '?'));
         $doc = "setweight(to_tsvector('simple', coalesce(a.title, '')), 'A') || "
             . "setweight(to_tsvector('simple', regexp_replace(coalesce(a.body_html, ''), '<[^>]+>', ' ', 'g')), 'B')";
@@ -56,14 +61,17 @@ class AiKbSearch
                and ({$doc}) @@ q
              order by rank desc, a.id desc
              limit ?",
-            [implode(' | ', $words), ...$productIds, max(1, $k) * 4]
+            [implode(' | ', $codes ?: $words), ...$productIds, max(1, $k) * 4]
         );
 
         // Full-text OR cukup satu kata cocok: buang artikel yang hanya kebetulan sama
         // satu-dua kata, supaya sumber yang tampil memang menjawab pertanyaannya.
         $need = max(min(2, count($words)), (int) ceil(count($words) * self::MIN_COVERAGE));
-        $rows = array_filter($rows, function ($r) use ($words, $need) {
+        $rows = array_filter($rows, function ($r) use ($words, $need, $codes) {
             $text = mb_strtolower($r->title . ' ' . self::plain((string) $r->body_html, PHP_INT_MAX));
+            if ($codes !== []) {
+                return count(array_filter($codes, fn ($c) => preg_match('/(?<![\p{L}\p{N}])' . preg_quote($c, '/') . '(?![\p{L}\p{N}])/u', $text))) > 0;
+            }
 
             return count(array_filter($words, fn ($w) => str_contains($text, $w))) >= $need;
         });
