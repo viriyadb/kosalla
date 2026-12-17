@@ -255,3 +255,15 @@
     background: color-mix(in oklab, var(--foreground) 6%, transparent);
   }
 }
+/* Sala, Asisten AI Kosalla (components/assistant/SalaAvatar): tunas bergoyang, mata berkedip & melirik. */
+.sala-sprout { transform-box: fill-box; transform-origin: 50% 100%; animation: sala-sway 3s ease-in-out infinite; }
+.sala-thinking .sala-sprout { animation: sala-grow 0.9s ease-in-out infinite; }
+.sala-eye { transform-box: fill-box; transform-origin: center; animation: sala-blink 4.4s infinite; }
+.sala-look { transition: transform 0.35s; transform: translateX(var(--sala-look, 0px)); }
+@keyframes sala-sway { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+@keyframes sala-grow { 0%, 100% { transform: rotate(-12deg) scale(1); } 50% { transform: rotate(12deg) scale(1.18); } }
+@keyframes sala-blink { 0%, 91%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .sala-sprout, .sala-eye { animation: none; }
+  .sala-look { transition: none; }
+}

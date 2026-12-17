@@ -31,13 +31,14 @@ describe("FloatingAssistant", () => {
   it("opens the chat panel from the floating button", async () => {
     render(<FloatingAssistant />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Buka Asisten AI" }));
-    expect(screen.getByLabelText("Pertanyaan untuk Asisten")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Tanya Sala" }));
+    expect(screen.getByLabelText("Pertanyaan untuk Sala")).toBeTruthy();    expect(screen.getByText("Asisten AI Kosalla")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tutup Sala" })).toBeTruthy();
   });
 
   it("panel can be enlarged and shrunk again", async () => {
     render(<FloatingAssistant />);
-    fireEvent.click(await screen.findByRole("button", { name: "Buka Asisten AI" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tanya Sala" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Perbesar panel" }));
     expect(screen.getByRole("button", { name: "Kecilkan panel" })).toBeTruthy();
@@ -51,7 +52,7 @@ describe("FloatingAssistant", () => {
     render(<FloatingAssistant />);
 
     await waitFor(() => expect(caps).toHaveBeenCalled());
-    expect(screen.queryByRole("button", { name: "Buka Asisten AI" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tanya Sala" })).toBeNull();
   });
 
   it("hidden on /portal/tickets/new", async () => {
@@ -59,7 +60,7 @@ describe("FloatingAssistant", () => {
     render(<FloatingAssistant />);
 
     await waitFor(() => expect(caps).toHaveBeenCalled());
-    expect(screen.queryByRole("button", { name: "Buka Asisten AI" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tanya Sala" })).toBeNull();
   });
 
   it("Buat tiket closes the panel and forgets the conversation", async () => {
@@ -67,19 +68,19 @@ describe("FloatingAssistant", () => {
     get.mockResolvedValue({ id: 5, outcome: "belum_terjawab", ticket_id: null, offer_ticket: true, messages: [] });
     render(<FloatingAssistant />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Buka Asisten AI" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tanya Sala" }));
     fireEvent.click(await screen.findByRole("button", { name: "Buat tiket" }));
 
     expect(nav.push).toHaveBeenCalledWith("/portal/tickets/new?percakapan=5");
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
-    expect(screen.queryByLabelText("Pertanyaan untuk Asisten")).toBeNull();
+    expect(screen.queryByLabelText("Pertanyaan untuk Sala")).toBeNull();
   });
 
   it("restores conversation from sessionStorage", async () => {
     sessionStorage.setItem(STORAGE_KEY, "5");
     render(<FloatingAssistant />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Buka Asisten AI" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tanya Sala" }));
     await waitFor(() => expect(get).toHaveBeenCalledWith(5));
   });
 });

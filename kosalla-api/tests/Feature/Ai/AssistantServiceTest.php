@@ -115,7 +115,7 @@ class AssistantServiceTest extends ApiTestCase
     {
         $this->document('Panduan umum.', 'customer', 'panduan.pdf');
         $c = $this->conv();
-        $this->aiReplies('lanjut', 'Maaf, Asisten hanya dapat membantu seputar produk dan layanan Viriya yang Anda gunakan.');
+        $this->aiReplies('lanjut', 'Maaf, Sala hanya dapat membantu seputar produk dan layanan Viriya yang Anda gunakan.');
 
         $m = $this->svc->reply($c, 'Di mana server backup kami?');
 
@@ -464,5 +464,12 @@ class AssistantServiceTest extends ApiTestCase
     {
         $this->assertSame('Isi jawaban.', AssistantService::tidy("Isi jawaban.\n\nSemoga informasi di atas membantu!"));
         $this->assertSame('Halo! Ada yang bisa dibantu?', AssistantService::tidy('Halo! Ada yang bisa dibantu?'));
+    }
+
+    public function test_prompt_memakai_nama_sala_dan_arahan_tiket(): void
+    {
+        $this->assertStringContainsString('Anda adalah Sala', AssistantPrompts::ANSWER);
+        $this->assertStringContainsString('kapan perlu membuat tiket', AssistantPrompts::ANSWER);
+        $this->assertStringStartsWith('Maaf, Sala hanya dapat membantu', AssistantPrompts::BLOCKED_REPLY);
     }
 }

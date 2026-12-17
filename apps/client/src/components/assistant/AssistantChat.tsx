@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import SimpleMarkdown from "@/components/assistant/SimpleMarkdown";
+import SalaAvatar from "@/components/assistant/SalaAvatar";
 import {
   getConversation,
   getSuggestions,
@@ -21,22 +22,29 @@ type Props = {
   onConversation(id: number | null): void;
   onOfferTicket?(c: ConvRow): void;
   onUpdate?(c: ConvRow): void;
+  /** true selama Sala menyiapkan jawaban (untuk wajah berpikir di kepala panel). */
+  onBusy?(busy: boolean): void;
   footer?: React.ReactNode;
   className?: string;
 };
 
 /**
- * Inti percakapan Asisten AI (G4 fitur 23), dipakai floating chat dan kotak di
- * halaman Buat tiket. Galat server (503/429/403) tampil sebagai catatan abu-abu;
+ * Inti percakapan Sala, Asisten AI Kosalla (G4 fitur 23), dipakai floating chat dan
+ * kotak di halaman Buat tiket. Galat server (503/429/403) tampil sebagai catatan abu-abu;
  * input tetap aktif supaya customer bisa mencoba lagi.
  */
-export default function AssistantChat({ conversationId, onConversation, onOfferTicket, onUpdate, footer, className }: Props) {
+export default function AssistantChat({ conversationId, onConversation, onOfferTicket, onUpdate, onBusy, footer, className }: Props) {
   const [conv, setConv] = useState<ConvRow | null>(null);
   const [text, setText] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [examples, setExamples] = useState<string[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onBusy?.(pending !== null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending]);
 
   function update(c: ConvRow) {
     setConv(c);
@@ -91,7 +99,7 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
       }
       update(await sendMessage(id, question));
     } catch (err) {
-      setNote((err as Error).message || "Asisten sedang tidak tersedia, coba lagi nanti.");
+      setNote((err as Error).message || "Sala sedang tidak tersedia, coba lagi nanti.");
       if (conv?.id || conversationId) {
         getConversation((conv?.id ?? conversationId) as number).then(update).catch(() => {});
       }
@@ -116,7 +124,7 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
         {messages.length === 0 && !pending && (
           <div className="space-y-2">
             <p className="text-sm text-slate-500">
-              Tanyakan masalah Anda. Asisten menjawab dari Knowledge Base dan dokumen produk Anda.
+              Tanyakan masalah Anda. Sala menjawab dari Knowledge Base dan dokumen produk Anda.
             </p>
             {examples.length > 0 && (
               <div className="space-y-1.5">
@@ -137,7 +145,14 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
         )}
         {messages.map((m) => (
           <div key={m.id} className={cn("flex flex-col", m.role === "user" ? "items-end" : "items-start")}>
-            <span className="mb-0.5 text-[11px] font-semibold text-slate-500">{m.role === "user" ? "Anda" : "✦ Asisten AI"}</span>
+            {m.role === "user" ? (
+              <span className="mb-0.5 text-[11px] font-semibold text-slate-500">Anda</span>
+            ) : (
+              <span className="mb-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                <SalaAvatar size={14} />
+                Sala
+              </span>
+            )}
             <div
               className={cn(
                 "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
@@ -176,7 +191,10 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
               <span className="mb-0.5 text-[11px] font-semibold text-slate-500">Anda</span>
               <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-teal-600 px-3 py-2 text-sm text-white">{pending}</div>
             </div>
-            <p className="text-xs italic text-slate-500">Asisten sedang mengetik…</p>
+            <p className="inline-flex items-center gap-2 text-xs italic text-slate-500">
+              <SalaAvatar size={22} thinking />
+              Sala sedang menyiapkan jawaban…
+            </p>
           </>
         )}
         {note && <p className="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">{note}</p>}
@@ -196,7 +214,7 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
       </div>
       <form onSubmit={submit} className="flex items-end gap-2 border-t border-slate-200 p-2">
         <textarea
-          aria-label="Pertanyaan untuk Asisten"
+          aria-label="Pertanyaan untuk Sala"
           rows={2}
           maxLength={2000}
           value={text}

@@ -10,7 +10,7 @@ export default function ConversationTranscript({ messages }: { messages: Message
     <div className="space-y-3">
       {messages.map((m) => (
         <div key={m.id} className={cn("flex flex-col", m.role === "user" ? "items-start" : "items-end")}>
-          <span className="mb-0.5 text-[11px] font-semibold text-slate-500">{m.role === "user" ? "Customer" : "✦ Asisten AI"}</span>
+          <span className="mb-0.5 text-[11px] font-semibold text-slate-500">{m.role === "user" ? "Customer" : "Sala"}</span>
           <div
             className={cn(
               "max-w-[85%] rounded-2xl px-3 py-2 text-sm",

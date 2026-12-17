@@ -54,7 +54,7 @@ describe("AssistantChat", () => {
 
     expect(await screen.findByText("Buka menu Layanan.")).toBeTruthy();
     expect(screen.getByText("Anda")).toBeTruthy();
-    expect(screen.getByText("✦ Asisten AI")).toBeTruthy();
+    expect(screen.getByText("Sala")).toBeTruthy();
     expect(screen.getByText("Sumber: panduan.pdf hlm. 3")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Terjawab, terima kasih" }));
@@ -68,16 +68,16 @@ describe("AssistantChat", () => {
     const onConversation = vi.fn();
     render(<AssistantChat conversationId={null} onConversation={onConversation} />);
 
-    fireEvent.change(screen.getByLabelText("Pertanyaan untuk Asisten"), { target: { value: "Cara restart?" } });
+    fireEvent.change(screen.getByLabelText("Pertanyaan untuk Sala"), { target: { value: "Cara restart?" } });
     fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
 
-    expect(await screen.findByText("Asisten sedang mengetik…")).toBeTruthy();
+    expect(await screen.findByText("Sala sedang menyiapkan jawaban…")).toBeTruthy();
     await waitFor(() => expect(start).toHaveBeenCalled());
     expect(onConversation).toHaveBeenCalledWith(7);
     expect(send).toHaveBeenCalledWith(7, "Cara restart?");
     resolve(answered);
     expect(await screen.findByText("Buka menu Layanan.")).toBeTruthy();
-    expect(screen.queryByText("Asisten sedang mengetik…")).toBeNull();
+    expect(screen.queryByText("Sala sedang menyiapkan jawaban…")).toBeNull();
   });
 
   it("shows friendly error on 503 and keeps input enabled", async () => {
@@ -85,11 +85,11 @@ describe("AssistantChat", () => {
     render(<AssistantChat conversationId={7} onConversation={() => {}} />);
     await screen.findByText("Buka menu Layanan.");
 
-    fireEvent.change(screen.getByLabelText("Pertanyaan untuk Asisten"), { target: { value: "Halo" } });
+    fireEvent.change(screen.getByLabelText("Pertanyaan untuk Sala"), { target: { value: "Halo" } });
     fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
 
     expect(await screen.findByText("Asisten sedang tidak tersedia, coba lagi nanti.")).toBeTruthy();
-    expect((screen.getByLabelText("Pertanyaan untuk Asisten") as HTMLTextAreaElement).disabled).toBe(false);
+    expect((screen.getByLabelText("Pertanyaan untuk Sala") as HTMLTextAreaElement).disabled).toBe(false);
   });
 
   it("shows Buat tiket when offer_ticket", async () => {
@@ -153,5 +153,17 @@ describe("AssistantChat", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reset password user database" }));
 
     await waitFor(() => expect(send).toHaveBeenCalledWith(7, "Reset password user database"));
+  });
+
+  it("saat menunggu jawaban, Sala tampil sedang berpikir", async () => {
+    send.mockReturnValueOnce(new Promise(() => {}));
+    const { container } = render(<AssistantChat conversationId={7} onConversation={() => {}} />);
+    await screen.findByText("Buka menu Layanan.");
+
+    fireEvent.change(screen.getByLabelText("Pertanyaan untuk Sala"), { target: { value: "U171?" } });
+    fireEvent.submit(screen.getByLabelText("Pertanyaan untuk Sala").closest("form")!);
+
+    expect(await screen.findByText("Sala sedang menyiapkan jawaban…")).toBeTruthy();
+    expect(container.querySelector("svg.sala-thinking")).toBeTruthy();
   });
 });

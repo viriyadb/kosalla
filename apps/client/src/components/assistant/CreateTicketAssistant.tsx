@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import SalaAvatar from "@/components/assistant/SalaAvatar";
 import AssistantChat from "@/components/assistant/AssistantChat";
 import { getTicketDraft, resolveConversation, type ConvRow, type TicketDraft } from "@/lib/assistant";
 
@@ -24,6 +24,7 @@ export default function CreateTicketAssistant({ initialConversationId = null, au
   const [conversationId, setConversationId] = useState<number | null>(initialConversationId);
   const [conv, setConv] = useState<ConvRow | null>(null);
   const [busy, setBusy] = useState(false);
+  const [answering, setAnswering] = useState(false);
   const autoStarted = useRef(false);
 
   async function continueToForm(id: number | null) {
@@ -60,9 +61,9 @@ export default function CreateTicketAssistant({ initialConversationId = null, au
   return (
     <div className="overflow-hidden rounded-2xl border border-teal-200 bg-white shadow-sm">
       <div className="flex items-center gap-2 border-b border-teal-100 bg-teal-50 px-4 py-3">
-        <Sparkles className="size-4 text-teal-600" />
+        <SalaAvatar size={30} thinking={busy || answering} />
         <div>
-          <p className="text-sm font-semibold text-teal-900">Tanya Asisten AI dulu</p>
+          <p className="text-sm font-semibold text-teal-900">Tanya Sala dulu</p>
           <p className="text-xs text-teal-700">Mungkin jawabannya sudah ada, tanpa perlu menunggu tiket.</p>
         </div>
       </div>
@@ -71,6 +72,7 @@ export default function CreateTicketAssistant({ initialConversationId = null, au
         conversationId={conversationId}
         onConversation={setConversationId}
         onUpdate={setConv}
+        onBusy={setAnswering}
         onOfferTicket={(c) => continueToForm(c.id)}
       />
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3">

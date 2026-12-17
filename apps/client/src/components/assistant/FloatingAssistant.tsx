@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Maximize2, Minimize2, Sparkles, X } from "lucide-react";
+import { Maximize2, Minimize2, X } from "lucide-react";
 import AssistantChat from "@/components/assistant/AssistantChat";
+import SalaAvatar from "@/components/assistant/SalaAvatar";
 import { cn } from "@/lib/utils";
 import { getAiCapabilities } from "@/lib/assistant";
 
@@ -29,7 +30,7 @@ function writeStored(id: number | null) {
 }
 
 /**
- * Floating chat Asisten AI di pojok kanan bawah portal customer (G4 fitur 23).
+ * Floating chat Sala, Asisten AI Kosalla, di pojok kanan bawah portal customer (G4 fitur 23).
  * Tampil hanya bila Asisten nyala untuk organisasi customer. Percakapan bertahan
  * selama sesi browser (sessionStorage).
  */
@@ -39,6 +40,7 @@ export default function FloatingAssistant() {
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(false);
   const [wide, setWide] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [conversationId, setConversationId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -64,8 +66,16 @@ export default function FloatingAssistant() {
             wide ? "h-[calc(100vh-7rem)] w-[760px]" : "h-[620px] w-[440px]"
           )}
         >
-          <div className="flex items-center justify-between border-b border-slate-200 bg-teal-600 px-4 py-3 text-white">
-            <span className="text-sm font-semibold">✦ Asisten AI</span>
+          <div className="flex items-center justify-between border-b border-slate-200 bg-gradient-to-r from-teal-800 to-teal-600 px-4 py-2.5 text-white">
+            <span className="flex items-center gap-2.5">
+              <span className="grid size-9 place-items-center rounded-full bg-white/15">
+                <SalaAvatar size={26} thinking={busy} />
+              </span>
+              <span className="leading-tight">
+                <span className="block text-sm font-semibold">Sala</span>
+                <span className="block text-[11px] text-teal-50/90">Asisten AI Kosalla</span>
+              </span>
+            </span>
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -76,7 +86,7 @@ export default function FloatingAssistant() {
               >
                 {wide ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
               </button>
-              <button type="button" aria-label="Tutup Asisten AI" onClick={() => setOpen(false)} className="rounded p-1 hover:bg-teal-700">
+              <button type="button" aria-label="Tutup panel" onClick={() => setOpen(false)} className="rounded p-1 hover:bg-teal-700">
                 <X className="size-4" />
               </button>
             </div>
@@ -85,6 +95,7 @@ export default function FloatingAssistant() {
             className="flex-1"
             conversationId={conversationId}
             onConversation={changeConversation}
+            onBusy={setBusy}
             onOfferTicket={(c) => {
               // Percakapan ini pindah ke halaman Buat tiket (lalu jadi catatan tiket);
               // floating chat mulai dari awal supaya pesan baru tidak menempel ke tiket itu.
@@ -95,14 +106,26 @@ export default function FloatingAssistant() {
           />
         </div>
       )}
-      <button
-        type="button"
-        aria-label={open ? "Tutup Asisten AI" : "Buka Asisten AI"}
-        onClick={() => setOpen((o) => !o)}
-        className="inline-flex size-14 items-center justify-center rounded-full bg-teal-600 text-white shadow-lg hover:bg-teal-700"
-      >
-        {open ? <X className="size-6" /> : <Sparkles className="size-6" />}
-      </button>
+      {open ? (
+        <button
+          type="button"
+          aria-label="Tutup Sala"
+          onClick={() => setOpen(false)}
+          className="inline-flex size-12 items-center justify-center rounded-full bg-teal-600 text-white shadow-lg hover:bg-teal-700"
+        >
+          <X className="size-5" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          aria-label="Tanya Sala"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1.5 pl-2 pr-5 text-sm font-bold text-slate-900 shadow-lg transition-transform hover:-translate-y-0.5 active:scale-95"
+        >
+          <SalaAvatar size={34} />
+          Tanya Sala
+        </button>
+      )}
     </div>
   );
 }
