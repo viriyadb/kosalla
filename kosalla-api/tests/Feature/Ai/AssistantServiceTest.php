@@ -414,4 +414,31 @@ class AssistantServiceTest extends ApiTestCase
 
         $this->assertStringContainsString('Aplikasi gudang error saat cetak laporan', $this->promptText());
     }
+
+    public function test_permintaan_lanjutan_mundur_ke_pertanyaan_yang_punya_sumber(): void
+    {
+        $this->kbArticle('Reason code U194 - Insufficient Liquidity to process payment', '<p>Lakukan top-up likuiditas.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'Top-up likuiditas.', 'lanjut', 'Top-up liquidity.', 'lanjut', 'Top-up likuiditas.');
+
+        $this->svc->reply($c, 'transaksi ditolak U194 harus ngapain');
+        $this->svc->reply($c, 'in english');
+        $m = $this->svc->reply($c, 'bahasa indo');
+
+        $this->assertFalse($m->unanswered);
+        $this->assertSame('Reason code U194 - Insufficient Liquidity to process payment', $m->sources[0]['title'] ?? null);
+    }
+
+    public function test_pertanyaan_berkode_tidak_meminjam_sumber_pertanyaan_lain(): void
+    {
+        $this->kbArticle('Reason code U312 - Request For Pay Not Found', '<p>Cek status RFP dengan PSR.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'PSR dipakai cek status.', 'lanjut', 'U555 belum ada.');
+
+        $this->svc->reply($c, 'apa itu PSR');
+        $m = $this->svc->reply($c, 'u555 itu knp');
+
+        $this->assertSame([], $m->sources);
+        $this->assertTrue($m->unanswered);
+    }
 }

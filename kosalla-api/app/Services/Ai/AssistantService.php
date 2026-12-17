@@ -18,6 +18,9 @@ use Throwable;
  */
 class AssistantService
 {
+    /** Berapa pertanyaan sebelumnya yang dicoba untuk permintaan lanjutan. */
+    private const FOLLOW_UP_LOOKBACK = 3;
+
     private const UNANSWERED_FALLBACK = 'Maaf, informasinya belum tersedia. Silakan buat tiket agar engineer Viriya membantu.';
 
     private const DRAFT_SUBJECT_CHARS = 120;
@@ -61,9 +64,16 @@ class AssistantService
         $smallTalk = AiKbSearch::isSmallTalk($text);
         if ($smallTalk) {
             $ctx = ['text' => '', 'sources' => []];
-        } elseif ($ctx['sources'] === [] && ($previous = self::previousQuestion($history)) !== null) {
-            // Pertanyaan lanjutan ("lalu bagaimana?"): cari sumber dari pertanyaan sebelumnya.
-            $ctx = $this->context->build($previous, $c->organization_id);
+        } elseif ($ctx['sources'] === [] && AiKbSearch::codes($text) === []) {
+            // Pertanyaan lanjutan ("lalu bagaimana?", "bahasa indo"): mundur ke pertanyaan
+            // sebelumnya yang punya sumber. Pertanyaan berkode ("U555?") tidak meminjam
+            // sumber kode lain.
+            foreach (array_slice(self::previousQuestions($history), 0, self::FOLLOW_UP_LOOKBACK) as $previous) {
+                $ctx = $this->context->build($previous, $c->organization_id);
+                if ($ctx['sources'] !== []) {
+                    break;
+                }
+            }
         }
         // Pertanyaan sungguhan (bukan sapaan/basa-basi) tanpa satu pun sumber relevan =
         // belum terjawab, apa pun tulisan AI. Tidak bergantung pada AI menulis penanda.
@@ -185,14 +195,13 @@ class AssistantService
         });
     }
 
-    /** Pertanyaan customer sebelum pesan terakhir (riwayat sudah disensor), atau null. */
-    private static function previousQuestion(array $history): ?string
+    /** Pertanyaan customer sebelum pesan terakhir, terbaru dulu (riwayat sudah disensor). */
+    private static function previousQuestions(array $history): array
     {
         $users = array_values(array_filter($history, fn ($m) => $m['role'] === 'user'));
         array_pop($users);
-        $prev = end($users);
 
-        return $prev ? $prev['content'] : null;
+        return array_reverse(array_column($users, 'content'));
     }
 
     /** @return array{0:string,1:bool} isi tanpa penanda + apakah belum terjawab */

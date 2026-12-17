@@ -47,7 +47,7 @@ class AiKbSearch
         // Kode (mis. reason code BI-FAST "U171"): artikel yang memuat kode itu langsung
         // relevan, walau pertanyaannya pendek ("U171 artinya apa?"); artikel lain tidak.
         // Dicari dengan kodenya saja supaya kata umum ("transaksi") tidak menggeser hasilnya.
-        $codes = array_values(array_filter($words, fn ($w) => preg_match('/^\p{L}\d{2,}$/u', $w)));
+        $codes = self::codes($query);
 
         $in = implode(',', array_fill(0, count($productIds), '?'));
         $doc = "setweight(to_tsvector('simple', coalesce(a.title, '')), 'A') || "
@@ -117,6 +117,12 @@ class AiKbSearch
         $parts = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         return array_diff($parts, self::SMALL_TALK) === [];
+    }
+
+    /** Kode di pertanyaan (huruf diikuti ≥ 2 angka, mis. reason code "u171"), huruf kecil. */
+    public static function codes(string $query): array
+    {
+        return array_values(array_filter(self::words($query), fn ($w) => preg_match('/^\p{L}\d{2,}$/u', $w)));
     }
 
     /** Kata penting pertanyaan (tanpa kata umum/sapaan); dipakai juga untuk "pertanyaan sungguhan". */
