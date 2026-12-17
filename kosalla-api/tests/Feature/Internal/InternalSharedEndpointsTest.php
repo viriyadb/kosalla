@@ -117,6 +117,16 @@ class InternalSharedEndpointsTest extends ApiTestCase
         $this->assertSame($to->id, (int) Ticket::internal()->find($this->ticket->id)->assigned_to);
     }
 
+    public function test_pic_tiket_internal_tidak_bisa_dinonaktifkan_sebelum_dialihkan(): void
+    {
+        $this->actingAsRole('superadmin');
+        $holder = User::find($this->ticket->assigned_to);
+
+        $this->postJson("/api/admin/users/{$holder->id}/deactivate", ['reason' => 'Resign'])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Masih memegang 1 tiket aktif. Alihkan dulu lewat Ketersediaan PIC.');
+    }
+
     public function test_pdf_tiket_internal_ditolak_untuk_staf_di_luar_akses(): void
     {
         $support = TeamGroup::factory()->create(['is_active' => true]);

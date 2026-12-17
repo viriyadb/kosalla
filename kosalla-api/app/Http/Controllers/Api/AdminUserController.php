@@ -149,7 +149,9 @@ class AdminUserController extends Controller
             }
         }
 
-        $active = Ticket::where('assigned_to', $user->id)
+        // Termasuk tiket internal (ke RND): jangan sampai menggantung tanpa PIC aktif.
+        $active = Ticket::withoutGlobalScope(\App\Models\Scopes\ExcludeInternalTickets::class)
+            ->where('assigned_to', $user->id)
             ->whereNotIn('status', PicPicker::CLOSED_STATUSES)
             ->count();
         if ($active > 0) {
