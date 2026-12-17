@@ -4,6 +4,7 @@ namespace App\Services\Assignment;
 
 use App\Models\MasterProduct;
 use App\Models\Project;
+use App\Models\Scopes\ExcludeInternalTickets;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
@@ -233,7 +234,9 @@ class TicketAssignmentService
 
     private function lockTicket(Ticket $ticket): bool
     {
-        $locked = Ticket::query()->whereKey($ticket->getKey())->lockForUpdate()->first();
+        // Tanpa scope: tiket internal (ke RND) juga dikunci & ditugaskan di sini.
+        $locked = Ticket::withoutGlobalScope(ExcludeInternalTickets::class)
+            ->whereKey($ticket->getKey())->lockForUpdate()->first();
         if (!$locked) {
             return false;
         }
