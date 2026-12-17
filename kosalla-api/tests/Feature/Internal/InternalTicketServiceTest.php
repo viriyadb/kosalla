@@ -91,6 +91,19 @@ class InternalTicketServiceTest extends ApiTestCase
         $this->assertSame(1, Ticket::internal()->whereKey($t->id)->count());
     }
 
+    public function test_penyapu_menugaskan_tiket_internal_yang_menunggu_pic(): void
+    {
+        [$team] = $this->rnd(false);
+        $t = $this->service->create($this->reporter, $this->data());
+        $this->assertNull($t->assigned_to);
+
+        $member = $this->userWithRole('viriyastaff', ['organization_id' => $this->viriya->id]);
+        $team->users()->attach($member->id, ['role' => 'engineer-staff', 'is_active' => true]);
+        $this->artisan('tickets:assign-waiting')->assertSuccessful();
+
+        $this->assertSame($member->id, (int) Ticket::internal()->find($t->id)->assigned_to);
+    }
+
     public function test_tim_tujuan_belum_diatur(): void
     {
         $this->expectException(InternalTargetMissing::class);

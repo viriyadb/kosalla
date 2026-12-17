@@ -35,7 +35,8 @@ class AssignWaitingTickets extends Command
         $waiting = 0;
         $skipped = 0;
 
-        Ticket::query()
+        // Termasuk tiket internal (ke RND) yang menunggu PIC.
+        Ticket::withoutGlobalScope(\App\Models\Scopes\ExcludeInternalTickets::class)
             ->whereNotNull('assignment_waiting_since')
             ->whereNull('assigned_to')
             ->whereNotNull('team_group_id')
