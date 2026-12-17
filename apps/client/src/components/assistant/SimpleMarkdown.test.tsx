@@ -47,4 +47,47 @@ describe("SimpleMarkdown", () => {
     expect(out).not.toContain("<img");
     expect(out).toContain("&lt;img");
   });
+
+  it("renders markdown tables (with alignment row) as real tables", () => {
+    const { container } = render(
+      <SimpleMarkdown
+        text={[
+          "Halo, ini tabelnya:",
+          "",
+          "| Fitur | U171 | U173 |",
+          "| :--- | :--- | :--- |",
+          "| Arti | Online Authorization Exception | **Timeout** |",
+          "| Tindakan | cek `PSR` | retry |",
+          "",
+          "Semoga membantu.",
+        ].join("\n")}
+      />
+    );
+
+    const table = container.querySelector("table");
+    expect(table).toBeTruthy();
+    expect(Array.from(table!.querySelectorAll("th")).map((th) => th.textContent)).toEqual(["Fitur", "U171", "U173"]);
+    const rows = table!.querySelectorAll("tbody tr");
+    expect(rows.length).toBe(2);
+    expect(rows[0].querySelectorAll("td")[1].textContent).toBe("Online Authorization Exception");
+    expect(rows[0].querySelector("strong")?.textContent).toBe("Timeout");
+    expect(rows[1].querySelector("code")?.textContent).toBe("PSR");
+    expect(container.textContent).not.toContain(":---");
+    expect(container.textContent).toContain("Semoga membantu.");
+  });
+
+  it("renders italics and horizontal rules", () => {
+    const { container } = render(<SimpleMarkdown text={["Kode *Alias Not Found* dan _Inactive_", "", "---", "", "Selesai"].join("\n")} />);
+
+    expect(Array.from(container.querySelectorAll("em")).map((e) => e.textContent)).toEqual(["Alias Not Found", "Inactive"]);
+    expect(container.querySelector("hr")).toBeTruthy();
+    expect(container.textContent).not.toContain("---");
+    expect(container.textContent).not.toContain("*");
+  });
+
+  it("a lone line with pipes stays a paragraph", () => {
+    const { container } = render(<SimpleMarkdown text={"pilih A | B saja"} />);
+    expect(container.querySelector("table")).toBeNull();
+    expect(container.textContent).toContain("pilih A | B saja");
+  });
 });

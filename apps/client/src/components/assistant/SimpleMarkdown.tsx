@@ -4,8 +4,9 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Perender Markdown kecil untuk jawaban AI (G4): paragraf, judul, **tebal**,
- * `kode`, daftar bernomor/berpoin, dan blok ```kode``` (juga di dalam butir daftar).
+ * Perender Markdown kecil untuk jawaban AI (G4): paragraf, judul, **tebal**, *miring*,
+ * `kode`, daftar bernomor/berpoin, blok ```kode``` (juga di dalam butir daftar),
+ * tabel | a | b |, dan garis ---.
  * Aman: tidak pernah memakai HTML mentah; semua teks dirender sebagai teks React.
  */
 
@@ -14,12 +15,25 @@ type Block =
   | { kind: "p"; lines: string[] }
   | { kind: "h"; text: string }
   | { kind: "code"; code: string }
-  | { kind: "ol" | "ul"; items: Item[] };
+  | { kind: "ol" | "ul"; items: Item[] }
+  | { kind: "table"; head: string[]; rows: string[][] }
+  | { kind: "hr" };
 
 const FENCE = /^\s*```/;
 const HEADING = /^\s{0,3}#{1,6}\s+(.*)$/;
 const OL = /^\s*\d+[.)]\s+(.*)$/;
 const UL = /^\s*[-*•]\s+(.*)$/;
+const HR = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
 
 function readFence(lines: string[], start: number): [string, number] {
   const indent = (lines[start].match(/^\s*/) ?? [""])[0].length;
@@ -61,6 +75,29 @@ function parse(text: string): Block[] {
         blocks.push({ kind: "code", code });
       }
       i = next;
+      continue;
+    }
+
+    // Tabel: baris | a | b | diikuti baris pemisah | --- | :--- |.
+    if (TABLE_ROW.test(line) && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1])) {
+      closePara();
+      closeList();
+      const head = cells(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && TABLE_ROW.test(lines[i])) {
+        rows.push(cells(lines[i]));
+        i++;
+      }
+      blocks.push({ kind: "table", head, rows });
+      continue;
+    }
+
+    if (HR.test(line)) {
+      closePara();
+      closeList();
+      blocks.push({ kind: "hr" });
+      i++;
       continue;
     }
 
@@ -114,7 +151,7 @@ function parse(text: string): Block[] {
 
 function inline(text: string): React.ReactNode[] {
   const out: React.ReactNode[] = [];
-  const re = /(`[^`]+`|\*\*[^*]+\*\*)/g;
+  const re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*?\*|(?<![\p{L}\p{N}])_[^_\s][^_]*?_(?![\p{L}\p{N}]))/gu;
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
@@ -125,8 +162,10 @@ function inline(text: string): React.ReactNode[] {
         <code key={m.index} className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[0.85em]">
           {tok.slice(1, -1)}
         </code>
-      ) : (
+      ) : tok.startsWith("**") ? (
         <strong key={m.index}>{tok.slice(2, -2)}</strong>
+      ) : (
+        <em key={m.index}>{tok.slice(1, -1)}</em>
       )
     );
     last = m.index + tok.length;
@@ -156,6 +195,34 @@ export default function SimpleMarkdown({ text, className }: { text: string; clas
         if (b.kind === "p") return <p key={i}>{withBreaks(b.lines)}</p>;
         if (b.kind === "h") return <p key={i} className="font-semibold">{inline(b.text)}</p>;
         if (b.kind === "code") return <CodeBlock key={i} code={b.code} />;
+        if (b.kind === "hr") return <hr key={i} className="border-slate-300" />;
+        if (b.kind === "table")
+          return (
+            <div key={i} className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr>
+                    {b.head.map((c, j) => (
+                      <th key={j} className="border border-slate-300 bg-slate-200/60 px-2 py-1 font-semibold">
+                        {inline(c)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.rows.map((r, j) => (
+                    <tr key={j}>
+                      {b.head.map((_, k) => (
+                        <td key={k} className="border border-slate-300 bg-white/60 px-2 py-1 align-top">
+                          {inline(r[k] ?? "")}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
         const List = b.kind === "ol" ? "ol" : "ul";
         return (
           <List key={i} className={cn("space-y-1 pl-5", b.kind === "ol" ? "list-decimal" : "list-disc")}>
