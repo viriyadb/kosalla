@@ -87,4 +87,28 @@ describe("DistributionBoard", () => {
     const row = screen.getByText("Integrasi API timeout").closest("tr") as HTMLElement;
     expect(await within(row).findByText("Tiket ini sudah didistribusikan.")).toBeTruthy();
   });
+
+  it("menawarkan 'Sesuai produk' bila divisi produk di luar divisi proyek", () => {
+    const withProduct: Distribution = {
+      ...data,
+      waiting: [{ ...data.waiting[0], product_name: "Oracle Database", product_team: { id: 7, name: "Divisi Oracle" } }],
+    };
+    render(<DistributionBoard data={withProduct} onChanged={vi.fn()} now={new Date("2026-12-01T03:00:00Z")} />);
+
+    const select = screen.getByLabelText(/Divisi untuk/) as HTMLSelectElement;
+    const texts = Array.from(select.options).map((o) => o.text);
+    expect(texts).toContain("Sesuai produk: Oracle Database → Divisi Oracle");
+    expect(Array.from(select.options).find((o) => o.text.startsWith("Sesuai produk"))?.value).toBe("7");
+  });
+
+  it("tidak menggandakan pilihan bila divisi produk sudah divisi proyek", () => {
+    const same: Distribution = {
+      ...data,
+      waiting: [{ ...data.waiting[0], product_name: "Oracle Database", product_team: { id: 3, name: "Divisi Database" } }],
+    };
+    render(<DistributionBoard data={same} onChanged={vi.fn()} now={new Date("2026-12-01T03:00:00Z")} />);
+
+    const texts = Array.from((screen.getByLabelText(/Divisi untuk/) as HTMLSelectElement).options).map((o) => o.text);
+    expect(texts.some((t) => t.startsWith("Sesuai produk"))).toBe(false);
+  });
 });

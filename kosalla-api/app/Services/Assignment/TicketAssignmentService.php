@@ -216,7 +216,11 @@ class TicketAssignmentService
                 ->pluck('team_group_id')
                 ->map(fn ($id) => (int) $id)
                 ->all();
-            if (!in_array($teamGroupId, $teamIds, true)) {
+            // Masalah di luar proyek (mis. produk Oracle di proyek gudang): PM
+            // boleh meneruskan ke divisi PRODUK tiket walau bukan divisi proyek.
+            $productTeamId = $this->productTeamId($ticket);
+            $byProduct = $productTeamId === $teamGroupId && !in_array($teamGroupId, $teamIds, true);
+            if (!in_array($teamGroupId, $teamIds, true) && !$byProduct) {
                 throw new \DomainException('Divisi harus salah satu divisi proyek ini.');
             }
 
@@ -225,11 +229,24 @@ class TicketAssignmentService
             TicketEvent::record($ticket, TicketEvent::DISTRIBUTED, [
                 'actor_id'         => $pm->id,
                 'to_team_group_id' => $teamGroupId,
-                'note'             => 'Dipilih PM dari ' . count($teamIds) . ' divisi proyek',
+                'note'             => $byProduct
+                    ? 'Diteruskan PM sesuai produk (di luar divisi proyek)'
+                    : 'Dipilih PM dari ' . count($teamIds) . ' divisi proyek',
             ]);
 
             return $this->autoAssign($ticket, self::SOURCE_PM);
         });
+    }
+
+    /** Divisi yang menangani produk tiket (aturan routing produk biasa), atau null. */
+    public function productTeamId(Ticket $ticket): ?int
+    {
+        if (!$ticket->inventory_item_id) {
+            return null;
+        }
+        $team = $this->products->resolveTeamGroup((int) $ticket->inventory_item_id, (int) $ticket->organization_id);
+
+        return $team ? (int) $team->id : null;
     }
 
     private function lockTicket(Ticket $ticket): bool

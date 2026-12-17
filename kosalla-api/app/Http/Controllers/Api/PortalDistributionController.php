@@ -38,9 +38,9 @@ class PortalDistributionController extends Controller
             ->whereNull('team_group_id')
             ->whereNull('assigned_to')
             ->whereNotIn('status', PicPicker::CLOSED_STATUSES)
-            ->with('organization:id,name')
+            ->with(['organization:id,name', 'inventoryItem:id,name'])
             ->orderBy('created_at')
-            ->get(['id', 'ticket_number', 'subject', 'priority', 'created_at', 'organization_id', 'project_id']);
+            ->get(['id', 'ticket_number', 'subject', 'priority', 'created_at', 'organization_id', 'project_id', 'inventory_item_id']);
 
         $since = Carbon::now('Asia/Jakarta')->startOfDay()->utc();
         $done = TicketEvent::query()
@@ -66,6 +66,11 @@ class PortalDistributionController extends Controller
                 'organization'  => $t->organization?->name,
                 'project'       => $projects[$t->project_id]->name,
                 'team_groups'   => $projects[$t->project_id]->teamGroups->sortBy('name')->map(fn ($g) => ['id' => $g->id, 'name' => $g->name])->values(),
+                // Pilihan "Sesuai produk": divisi produk tiket (untuk masalah di luar proyek).
+                'product_name'  => $t->inventoryItem?->name,
+                'product_team'  => ($pt = $this->assignment->productTeamId($t))
+                    ? ['id' => $pt, 'name' => TeamGroup::whereKey($pt)->value('name')]
+                    : null,
             ])->values(),
             'done_today' => $done->map(fn (TicketEvent $e) => [
                 'ticket_id'     => (int) $e->ticket_id,

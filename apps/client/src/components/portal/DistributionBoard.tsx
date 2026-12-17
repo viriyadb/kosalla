@@ -115,6 +115,12 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
                               {g.name}
                             </option>
                           ))}
+                          {/* Masalah di luar proyek: teruskan ke divisi produk tiket. */}
+                          {t.product_team && !t.team_groups.some((g) => g.id === t.product_team!.id) && (
+                            <option value={t.product_team.id}>
+                              {`Sesuai produk: ${t.product_name ?? "produk"} → ${t.product_team.name}`}
+                            </option>
+                          )}
                         </select>
                         {rowError[t.id] && <p className="mt-1 text-xs text-rose-700">{rowError[t.id]}</p>}
                       </td>

@@ -33,6 +33,9 @@ export type DistributionTicket = {
   organization: string | null;
   project: string;
   team_groups: Ref[];
+  // Divisi produk tiket: pilihan "Sesuai produk" untuk masalah di luar proyek.
+  product_name?: string | null;
+  product_team?: Ref | null;
 };
 
 export type DistributionDone = { ticket_id: number; ticket_number: string | null; subject?: string | null; team: string | null; pic: string | null };
