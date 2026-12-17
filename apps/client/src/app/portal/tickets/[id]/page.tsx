@@ -25,6 +25,7 @@ import RichTextEditor from "@/components/portal/RichTextEditor";
 import TicketAssignmentCard from "@/components/portal/TicketAssignmentCard";
 import TicketHistory from "@/components/portal/TicketHistory";
 import TicketSlaCard from "@/components/portal/TicketSlaCard";
+import InternalTicketNotice from "@/components/portal/InternalTicketNotice";
 import KbInsertPicker from "@/components/portal/KbInsertPicker";
 import KbArticleCard from "@/components/portal/KbArticleCard";
 import { appendArticles, type KbCandidate, type KbCardArticle } from "@/lib/kb-insert";
@@ -95,6 +96,8 @@ type Ticket = {
   can_transfer?: boolean;
   // Paket penugasan (staf saja; customer = null/false)
   team_group?: { id: number; name: string } | null;
+  // Tiket internal staf Viriya ke tim tujuan (RND)
+  is_internal?: boolean;
   assignment?: TicketAssignment | null;
   can_change_pic?: boolean;
   can_close?: boolean;
@@ -658,6 +661,11 @@ export default function TicketDetailPage() {
                   <span className="font-mono">{ticket.ticket_number}</span>
                   <StatusBadge status={ticket.status} />
                 </div>
+                {ticket.is_internal && (
+                  <div className="mt-3">
+                    <InternalTicketNotice teamName={ticket.team_group?.name ?? null} />
+                  </div>
+                )}
               </>
             ) : null}
           </div>
@@ -766,8 +774,8 @@ export default function TicketDetailPage() {
               />
             )}
 
-            {/* ── SLA DUA ARAH (staf Viriya, fitur 18) ── */}
-            {internal && (
+            {/* ── SLA DUA ARAH (staf Viriya, fitur 18); tiket internal tanpa SLA customer ── */}
+            {internal && !ticket.is_internal && (
               <SectionCard icon={<Timer className="size-4" />} iconBg="bg-indigo-100" iconColor="text-indigo-600" title="SLA tiket ini">
                 <TicketSlaCard ticketId={ticket.id} refreshKey={slaKey + historyKey} />
               </SectionCard>

@@ -1,0 +1,33 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const apiFetch = vi.fn();
+vi.mock("@/lib/api", () => ({ apiFetch: (...a: unknown[]) => apiFetch(...a) }));
+
+import { createInternalTicket, getInternalOptions, listInternalTickets, textToHtml } from "./internal-tickets";
+
+describe("lib/internal-tickets", () => {
+  beforeEach(() => apiFetch.mockReset().mockResolvedValue({}));
+
+  it("mengambil opsi form", async () => {
+    await getInternalOptions();
+    expect(apiFetch).toHaveBeenCalledWith("/portal/internal-tickets/options");
+  });
+
+  it("daftar memakai scope", async () => {
+    apiFetch.mockResolvedValue({ data: [] });
+    await listInternalTickets("division");
+    expect(apiFetch).toHaveBeenCalledWith("/portal/internal-tickets?scope=division");
+  });
+
+  it("membuat tiket internal dengan JSON", async () => {
+    await createInternalTicket({ master_product_id: 7, subject: "Bug", description_html: "<p>x</p>", priority: "high", upload_ids: [3] });
+    const [path, init] = apiFetch.mock.calls[0];
+    expect(path).toBe("/portal/internal-tickets");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ master_product_id: 7, subject: "Bug", description_html: "<p>x</p>", priority: "high", upload_ids: [3] });
+  });
+
+  it("textToHtml meloloskan karakter HTML dan memecah baris", () => {
+    expect(textToHtml("a < b\nbaris 2")).toBe("<p>a &lt; b<br>baris 2</p>");
+  });
+});

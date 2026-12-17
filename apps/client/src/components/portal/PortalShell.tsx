@@ -12,6 +12,7 @@ import {
   ClipboardList,
   UserCheck,
   Share2,
+  Building2,
   Timer,
   User,
   Menu,
@@ -55,6 +56,7 @@ const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
       { label: "Tiket Saya", href: "/portal/my-tickets", icon: ClipboardList, staffOnly: true },
       { label: "Ketersediaan PIC", href: "/portal/availability", icon: UserCheck, leadOnly: true },
       { label: "Distribusi Tiket", href: "/portal/distribution", icon: Share2, pmOnly: true },
+      { label: "Tiket Internal", href: "/portal/internal-tickets", icon: Building2, staffOnly: true },
       { label: "Penilaian SLA", href: "/portal/sla", icon: Timer, slaOnly: true },
       {
         label: "Create Ticket",
@@ -102,6 +104,8 @@ export function getPageInfo(pathname: string): { breadcrumb: string; title: stri
   if (pathname === "/portal/availability") return { breadcrumb: "Portal", title: "Ketersediaan PIC" };
   if (pathname === "/portal/distribution") return { breadcrumb: "Portal", title: "Distribusi Tiket" };
   if (pathname === "/portal/sla") return { breadcrumb: "Portal", title: "Penilaian SLA" };
+  if (pathname === "/portal/internal-tickets") return { breadcrumb: "Portal", title: "Tiket Internal" };
+  if (pathname.startsWith("/portal/internal-tickets/new")) return { breadcrumb: "Portal / Tiket Internal", title: "Buat tiket internal" };
   if (pathname === "/portal/profile") return { breadcrumb: "Portal", title: "Profile" };
   if (pathname.startsWith("/portal/manage/tutorial")) return { breadcrumb: "Portal", title: "Knowledge Base" };
   if (pathname.startsWith("/portal/tutorial")) return { breadcrumb: "Portal", title: "Knowledge Base" };

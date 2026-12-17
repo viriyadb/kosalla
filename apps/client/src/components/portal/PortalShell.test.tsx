@@ -97,4 +97,28 @@ describe("PortalShell judul halaman", () => {
   it("names the Penilaian SLA page", () => {
     expect(getPageInfo("/portal/sla")).toEqual({ breadcrumb: "Portal", title: "Penilaian SLA" });
   });
+
+  it("names the Tiket Internal pages", () => {
+    expect(getPageInfo("/portal/internal-tickets")).toEqual({ breadcrumb: "Portal", title: "Tiket Internal" });
+    expect(getPageInfo("/portal/internal-tickets/new")).toEqual({ breadcrumb: "Portal / Tiket Internal", title: "Buat tiket internal" });
+  });
+});
+
+describe("PortalShell menu Tiket Internal", () => {
+  it("hanya untuk staf Viriya, tidak untuk customer", () => {
+    for (const [isStaff, user, expected] of [
+      [true, { master_role_id: 2 }, true],
+      [true, { master_role_id: 1 }, true],
+      [false, { master_role_id: 3 }, false],
+    ] as const) {
+      session.user = user;
+      render(
+        <PortalShell userName="U" userEmail="u@x" isStaff={isStaff}>
+          <div />
+        </PortalShell>
+      );
+      expect(screen.queryAllByRole("link", { name: /Tiket Internal/ }).length > 0).toBe(expected);
+      cleanup();
+    }
+  });
 });
