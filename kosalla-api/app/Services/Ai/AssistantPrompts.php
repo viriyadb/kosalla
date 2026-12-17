@@ -16,6 +16,31 @@ final class AssistantPrompts
 
     public const MESSAGE_CHARS = 1500;
 
+    /**
+     * Buang pertanyaan yang ditolak / belum terjawab beserta balasannya. Tanpa ini, model
+     * meniru balasan itu: "es cendol" lalu "koneksi oracle terputus" ikut ditolak, atau
+     * "belum tersedia" disalin padahal sumbernya ada. `skip` = penanda dari riwayat DB.
+     *
+     * @param list<array{role:string,content:string}> $messages
+     * @return list<array{role:string,content:string}>
+     */
+    public static function withoutBlocked(array $messages): array
+    {
+        $messages = array_values($messages);
+        $isBlocked = fn ($m) => $m && $m['role'] === 'assistant'
+            && (($m['skip'] ?? false) || trim($m['content']) === self::BLOCKED_REPLY);
+        $kept = [];
+        foreach ($messages as $i => $m) {
+            if ($isBlocked($m) || ($m['role'] === 'user' && $isBlocked($messages[$i + 1] ?? null))) {
+                continue;
+            }
+            unset($m['skip']);
+            $kept[] = $m;
+        }
+
+        return $kept;
+    }
+
     public const GUARD = <<<'TXT'
 Anda adalah penyaring pesan untuk Asisten Kosalla, layanan bantuan untuk customer Viriya atas produk dan layanan Viriya yang mereka gunakan (perangkat lunak, basis data, jaringan, server, dan layanan dukungan terkait).
 

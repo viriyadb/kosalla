@@ -26,17 +26,7 @@ class AssistantGuard
     {
         // Jawaban Asisten panjang (daftar langkah, blok kode) membuat model penyaring keliru
         // menilai pertanyaan berikutnya: cukup kirim intinya. Balasan penolakan tidak diikutkan.
-        // Pertanyaan yang sudah ditolak (beserta balasan penolakannya) dibuang: tanpa ini,
-        // "cara membuat es cendol" lalu "lupa password" ikut terbawa dinilai luar lingkup.
-        $kept = [];
-        foreach (array_values($messages) as $i => $m) {
-            $isBlocked = fn ($x) => $x && $x['role'] === 'assistant' && trim($x['content']) === AssistantPrompts::BLOCKED_REPLY;
-            if ($isBlocked($m) || ($m['role'] === 'user' && $isBlocked($messages[$i + 1] ?? null))) {
-                continue;
-            }
-            $kept[] = $m;
-        }
-        $messages = $kept;
+        $messages = AssistantPrompts::withoutBlocked($messages);
         $messages = array_map(fn ($m) => $m['role'] === 'assistant' && mb_strlen($m['content']) > self::ASSISTANT_CHARS
             ? ['role' => 'assistant', 'content' => mb_substr($m['content'], 0, self::ASSISTANT_CHARS) . ' …']
             : $m, $messages);

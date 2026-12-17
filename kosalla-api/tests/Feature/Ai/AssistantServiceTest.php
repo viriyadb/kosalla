@@ -347,4 +347,71 @@ class AssistantServiceTest extends ApiTestCase
         $this->assertStringContainsString('buat tiket', $m->content);
         $this->assertSame('belum_terjawab', $c->fresh()->outcome);
     }
+
+    public function test_sapaan_setelah_pertanyaan_tidak_mewarisi_sumber(): void
+    {
+        $this->kbArticle('Reset password user database', '<p>Gunakan ALTER USER untuk reset password user database.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'Gunakan ALTER USER.', 'lanjut', 'Halo! Ada yang bisa dibantu?');
+
+        $this->svc->reply($c, 'Bagaimana reset password user database?');
+        $m = $this->svc->reply($c, 'halo');
+
+        $this->assertSame([], $m->sources);
+        $this->assertFalse($m->unanswered);
+    }
+
+    public function test_tanpa_sumber_jawaban_ai_diganti_kalimat_baku(): void
+    {
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'Gunakan ALTER USER untuk mengganti password.');
+
+        $m = $this->svc->reply($c, 'gua lupa password gimana ?');
+
+        $this->assertTrue($m->unanswered);
+        $this->assertStringNotContainsString('ALTER USER', $m->content);
+        $this->assertStringContainsString('buat tiket', $m->content);
+    }
+
+    public function test_riwayat_penjawab_tanpa_pertanyaan_yang_ditolak(): void
+    {
+        $this->kbArticle('Koneksi database Oracle terputus setelah update', '<p>Cek listener dan firewall lalu restart service.</p>');
+        $c = $this->conv();
+        $this->aiReplies('luar_lingkup', 'lanjut', 'Cek listener dan firewall.');
+
+        $this->svc->reply($c, 'cara membuat es cendol');
+        $this->svc->reply($c, 'koneksi oracle nya terputus');
+
+        $answer = $this->chat->calls[2]['messages'][1]['content'];
+        $this->assertStringNotContainsString('es cendol', $answer);
+        $this->assertStringNotContainsString(AssistantPrompts::BLOCKED_REPLY, $answer);
+    }
+
+    public function test_riwayat_penjawab_tanpa_giliran_belum_terjawab(): void
+    {
+        $this->kbArticle('Backup Oracle gagal karena disk penuh', '<p>Bersihkan archive log lama lalu backup ulang.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'apa saja', 'lanjut', 'Bersihkan archive log lama.');
+
+        $this->svc->reply($c, 'gua lupa password gimana ?');
+        $m = $this->svc->reply($c, 'backup oracle gagal');
+
+        $answer = $this->chat->calls[3]['messages'][1]['content'];
+        $this->assertStringNotContainsString('lupa password', $answer);
+        $this->assertStringNotContainsString('belum tersedia', $answer);
+        $this->assertSame('Bersihkan archive log lama.', $m->content);
+    }
+
+    public function test_draf_tiket_tetap_memuat_pertanyaan_belum_terjawab(): void
+    {
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'apa saja');
+        $this->svc->reply($c, 'Aplikasi gudang error saat cetak laporan');
+        $this->chat->calls = [];
+        $this->aiReplies('{"subject":"Error cetak laporan","description":"x","inventory_item_id":null}');
+
+        $this->svc->ticketDraft($c);
+
+        $this->assertStringContainsString('Aplikasi gudang error saat cetak laporan', $this->promptText());
+    }
 }

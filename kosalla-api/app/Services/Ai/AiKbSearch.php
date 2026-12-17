@@ -98,6 +98,19 @@ class AiKbSearch
             ->all();
     }
 
+    private const SMALL_TALK = [
+        'halo', 'hai', 'hallo', 'hello', 'pagi', 'siang', 'sore', 'malam', 'selamat', 'terima', 'kasih',
+        'makasih', 'thanks', 'thank', 'you', 'oke', 'okay', 'baik', 'siap', 'sip', 'mantap', 'min', 'kak',
+    ];
+
+    /** Sapaan / basa-basi saja ("halo", "terima kasih", "oke"): tidak dicarikan sumber. */
+    public static function isSmallTalk(string $text): bool
+    {
+        $parts = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_diff($parts, self::SMALL_TALK) === [];
+    }
+
     /** Kata penting pertanyaan (tanpa kata umum/sapaan); dipakai juga untuk "pertanyaan sungguhan". */
     public static function contentWords(string $query): array
     {

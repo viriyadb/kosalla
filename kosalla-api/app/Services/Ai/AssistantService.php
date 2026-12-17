@@ -58,13 +58,16 @@ class AssistantService
 
         $question = Redactor::redact($text);
         $ctx = $this->context->build($question, $c->organization_id);
-        if ($ctx['sources'] === [] && ($previous = self::previousQuestion($history)) !== null) {
+        $smallTalk = AiKbSearch::isSmallTalk($text);
+        if ($smallTalk) {
+            $ctx = ['text' => '', 'sources' => []];
+        } elseif ($ctx['sources'] === [] && ($previous = self::previousQuestion($history)) !== null) {
             // Pertanyaan lanjutan ("lalu bagaimana?"): cari sumber dari pertanyaan sebelumnya.
             $ctx = $this->context->build($previous, $c->organization_id);
         }
         // Pertanyaan sungguhan (bukan sapaan/basa-basi) tanpa satu pun sumber relevan =
         // belum terjawab, apa pun tulisan AI. Tidak bergantung pada AI menulis penanda.
-        $noSource = $ctx['sources'] === [] && count(AiKbSearch::contentWords($text)) >= 2;
+        $noSource = !$smallTalk && $ctx['sources'] === [] && count(AiKbSearch::contentWords($text)) >= 2;
         $prompt = "<konteks>\n" . ($ctx['text'] !== '' ? $ctx['text'] : '(kosong)') . "\n</konteks>\n\n"
             . "<percakapan>\n" . AssistantPrompts::history($history) . "\n</percakapan>\n\n"
             . 'Pertanyaan terakhir customer: ' . AssistantContext::inert($question);
@@ -76,9 +79,9 @@ class AssistantService
 
         [$content, $unanswered] = self::stripMarker($raw);
         if ($noSource && !$unanswered) {
-            // Penolakan penjawab di pertanyaan yang lolos penyaring (mis. "lupa password")
-            // bukan luar lingkup: informasinya saja yang belum ada.
-            $content = self::isRefusal($content) ? self::UNANSWERED_FALLBACK : $content;
+            // Tanpa sumber, apa pun tulisan AI tidak berdasar (mis. menebak dari riwayat
+            // percakapan, atau menolak padahal lolos penyaring): pakai kalimat baku.
+            $content = self::UNANSWERED_FALLBACK;
             $unanswered = true;
         }
         if (!$unanswered && self::isRefusal($content)) {
@@ -135,7 +138,7 @@ class AssistantService
                 ['role' => 'system', 'content' => AssistantPrompts::TICKET_DRAFT],
                 ['role' => 'user', 'content' => "DAFTAR PRODUK:\n"
                     . ($items->isEmpty() ? '(tidak ada)' : $items->map(fn ($i) => "{$i->id} - {$i->name}")->implode("\n"))
-                    . "\n\n<percakapan>\n" . AssistantPrompts::history($this->redactedHistory($c)) . "\n</percakapan>"],
+                    . "\n\n<percakapan>\n" . AssistantPrompts::history($this->redactedHistory($c, full: true)) . "\n</percakapan>"],
             ], ['json' => self::draftSchema()]), $this->slotWait());
 
             $data = json_decode($raw, true);
@@ -231,12 +234,22 @@ class AssistantService
         }
     }
 
-    /** @return list<array{role:string,content:string}> */
-    private function redactedHistory(AssistantConversation $c): array
+    /**
+     * full=false: tanpa giliran ditolak/belum terjawab (untuk penyaring & penjawab); draf tiket butuh semuanya.
+     *
+     * @return list<array{role:string,content:string}>
+     */
+    private function redactedHistory(AssistantConversation $c, bool $full = false): array
     {
-        return $c->messages()->get(['role', 'content'])
-            ->map(fn ($m) => ['role' => $m->role, 'content' => Redactor::redact($m->content)])
+        $rows = $c->messages()->get(['role', 'content', 'blocked', 'unanswered'])
+            ->map(fn ($m) => [
+                'role' => $m->role,
+                'content' => Redactor::redact($m->content),
+                'skip' => $m->role === 'assistant' && ($m->blocked || $m->unanswered),
+            ])
             ->all();
+
+        return $full ? array_map(fn ($m) => ['role' => $m['role'], 'content' => $m['content']], $rows) : AssistantPrompts::withoutBlocked($rows);
     }
 
     private function slotWait(): int
