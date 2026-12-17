@@ -100,6 +100,8 @@ type Ticket = {
   team_group?: { id: number; name: string } | null;
   // Tiket internal staf Viriya ke tim tujuan (RND)
   is_internal?: boolean;
+  /** Tiket internal: divisi aktif pelapor ("Pelapor · <divisi>"). */
+  reporter_team?: string | null;
   assignment?: TicketAssignment | null;
   can_change_pic?: boolean;
   can_close?: boolean;
@@ -964,7 +966,7 @@ export default function TicketDetailPage() {
                       const viriya = isViriyaUser(c.user);
                       // Tiket internal: tanda pelapor ↔ tim tujuan (RND), bukan "VIRIYA" untuk keduanya.
                       const side = ticket.is_internal
-                        ? internalCommentBadge(c.user_id, ticket.creator?.id, ticket.team_group?.name)
+                        ? internalCommentBadge(c.user_id, ticket.creator?.id, ticket.team_group?.name, ticket.reporter_team)
                         : null;
                       const avatarBg = side ? (side.side === "team" ? "bg-violet-500" : "bg-sky-500") : viriya ? "bg-teal-500" : "bg-indigo-500";
                       const roleLabel = side

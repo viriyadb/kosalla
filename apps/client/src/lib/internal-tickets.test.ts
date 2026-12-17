@@ -40,4 +40,10 @@ describe("internalCommentBadge", () => {
     expect(internalCommentBadge(8, 5, null).label).toBe("Tim tujuan");
     expect(internalCommentBadge(5, 5, "X").side).toBe("reporter");
   });
+
+  it("pelapor disertai divisinya bila diketahui", async () => {
+    const { internalCommentBadge } = await import("./internal-tickets");
+    expect(internalCommentBadge(5, 5, "Tim RND Uji", "Tim Support Uji").label).toBe("Pelapor · Tim Support Uji");
+    expect(internalCommentBadge(8, 5, "Tim RND Uji", "Tim Support Uji").label).toBe("Tim RND Uji");
+  });
 });

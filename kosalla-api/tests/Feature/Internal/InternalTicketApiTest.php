@@ -174,4 +174,12 @@ class InternalTicketApiTest extends ApiTestCase
         Sanctum::actingAs($this->reporter);
         $this->getJson('/api/portal/internal-tickets/options')->assertOk()->assertJsonPath('is_target_member', false);
     }
+
+    public function test_detail_tiket_internal_menyebut_divisi_pelapor(): void
+    {
+        $t = Ticket::factory()->create(['organization_id' => $this->viriya->id, 'created_by' => $this->reporter->id, 'team_group_id' => $this->rnd->id, 'assigned_to' => $this->rndMember->id, 'is_internal' => true]);
+        Sanctum::actingAs($this->rndMember);
+
+        $this->getJson("/api/portal/tickets/{$t->id}")->assertOk()->assertJsonPath('data.reporter_team', 'Sol&Dev');
+    }
 }

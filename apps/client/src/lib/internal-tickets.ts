@@ -57,8 +57,9 @@ export function internalCommentBadge(
   userId: number,
   reporterId: number | null | undefined,
   teamName: string | null | undefined,
+  reporterTeam?: string | null,
 ): { side: "reporter" | "team"; label: string } {
   return userId === reporterId
-    ? { side: "reporter", label: "Pelapor" }
+    ? { side: "reporter", label: reporterTeam ? `Pelapor · ${reporterTeam}` : "Pelapor" }
     : { side: "team", label: teamName ?? "Tim tujuan" };
 }

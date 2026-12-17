@@ -404,6 +404,17 @@ class PortalTicketController extends Controller
             $data['can_close'] = $assignment->canClose($user, $ticket);
             // Revisi B4: balasan user ini otomatis "Masih kami kerjakan".
             $data['reply_counts_as_hold'] = $assignment->replyCountsAsHold($user, $ticket);
+            // Tiket internal: divisi aktif pelapor, untuk tanda "Pelapor · <divisi>".
+            if ($ticket->is_internal && $ticket->created_by) {
+                $data['reporter_team'] = \App\Models\TeamGroup::query()
+                    ->join('team_group_user', 'team_group_user.team_group_id', '=', 'team_groups.id')
+                    ->where('team_group_user.user_id', $ticket->created_by)
+                    ->where('team_group_user.is_active', true)
+                    ->where('team_groups.is_active', true)
+                    ->orderBy('team_groups.name')
+                    ->pluck('team_groups.name')
+                    ->implode(', ') ?: null;
+            }
         } else {
             // Kolom penugasan internal tidak untuk customer.
             unset($data['team_group_id'], $data['assigned_at'], $data['assignment_waiting_since']);
