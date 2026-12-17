@@ -199,7 +199,8 @@ class BellTest extends ApiTestCase
     {
         $pm = $this->userWithRole('viriyastaff', ['name' => 'Rina Kartika']);
         $project = Project::create(['organization_id' => $this->s['org']->id, 'name' => 'Migrasi', 'pm_user_id' => $pm->id, 'is_active' => true]);
-        $project->teamGroups()->sync([$this->s['db']->id]);
+        // Dua divisi: proyek satu divisi + produk divisi itu kini langsung ke divisi (PmSingleDivisionTest).
+        $project->teamGroups()->sync([$this->s['db']->id, $this->division($this->s['org'], 'Divisi Aplikasi')->id]);
 
         $this->createTicket(['project_id' => $project->id]);
 

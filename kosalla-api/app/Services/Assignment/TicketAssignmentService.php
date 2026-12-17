@@ -74,6 +74,16 @@ class TicketAssignmentService
         // seperti proyek tanpa PM, supaya tidak menggantung di antrean.
         $pmInactive = false;
         if ($project?->pm_user_id) {
+            // Proyek SATU divisi + produk ditangani divisi itu: tidak ada yang
+            // perlu dipilih PM → langsung ke divisi tersebut. Produk divisi lain
+            // (masalah di luar proyek) tetap ke PM dulu.
+            $projectTeamIds = DB::table('project_team_groups')->where('project_id', $project->id)
+                ->pluck('team_group_id')->map(fn ($id) => (int) $id)->all();
+            if (count($projectTeamIds) === 1 && $this->productTeamId($ticket) === $projectTeamIds[0]) {
+                return $this->routeByProduct($ticket, "Proyek {$project->name} hanya satu divisi"
+                    . ($product ? " · produk {$product->name}" : ''));
+            }
+
             if (User::find($project->pm_user_id)?->isActive()) {
                 TicketEvent::record($ticket, TicketEvent::PM_QUEUED, [
                     'to_user_id' => $project->pm_user_id,

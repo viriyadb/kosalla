@@ -33,7 +33,8 @@ class ProjectTicketTest extends ApiTestCase
         $item = $this->productFor($org, $db);
         $pm = $this->userWithRole('viriyastaff', ['name' => 'Rina Kartika']);
         $withPm = Project::create(['organization_id' => $org->id, 'name' => 'Migrasi Data Gudang', 'pm_user_id' => $pm->id, 'is_active' => true]);
-        $withPm->teamGroups()->sync([$db->id]);
+        // Dua divisi: proyek satu divisi + produk divisi itu kini langsung ke divisi (PmSingleDivisionTest).
+        $withPm->teamGroups()->sync([$db->id, $this->division($org, 'Divisi Aplikasi')->id]);
         $noPm = Project::create(['organization_id' => $org->id, 'name' => 'Upgrade Server Cabang', 'is_active' => true]);
         $noPm->teamGroups()->sync([$db->id]);
         $cust = $this->customer($org, $location);
