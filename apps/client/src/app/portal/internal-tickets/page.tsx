@@ -51,7 +51,7 @@ export default function InternalTicketsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-500">
-          Laporkan bug di produk milik Viriya ke tim {target ?? "tujuan"}. Tiket internal tidak terlihat oleh customer.
+          Laporkan bug di produk milik Viriya ke {target ?? "tim tujuan"}. Tiket internal tidak terlihat oleh customer.
         </p>
         <Link
           href="/portal/internal-tickets/new"

@@ -36,7 +36,8 @@ describe("Tiket Internal: buat", () => {
     options.mockResolvedValue({ target_team: { id: 9, name: "RND" }, products: [{ id: 7, name: "SATI" }] });
     render(<NewInternalTicketPage />);
 
-    expect(await screen.findByText("Tim RND")).toBeTruthy();
+    // Nama tim ditampilkan apa adanya (tanpa awalan "Tim" tambahan).
+    expect(await screen.findByText("RND")).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Produk Viriya/), { target: { value: "7" } });
     fireEvent.change(screen.getByLabelText(/Judul/), { target: { value: "Ekspor gagal" } });
     fireEvent.change(screen.getByLabelText(/Deskripsi/), { target: { value: "Langkah 1\nLangkah 2" } });

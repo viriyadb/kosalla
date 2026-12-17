@@ -4,9 +4,10 @@ import InternalTicketNotice from "./InternalTicketNotice";
 
 describe("InternalTicketNotice", () => {
   it("menandai tiket internal beserta tim tujuannya", () => {
-    render(<InternalTicketNotice teamName="RND" />);
+    render(<InternalTicketNotice teamName="Tim RND Uji" />);
     expect(screen.getByText("Tiket internal")).toBeTruthy();
-    expect(screen.getByText("Ditangani tim RND. Tidak terlihat oleh customer.")).toBeTruthy();
+    // Nama tim apa adanya, tanpa "tim" ganda.
+    expect(screen.getByText("Ditangani Tim RND Uji. Tidak terlihat oleh customer.")).toBeTruthy();
   });
 
   it("tanpa nama tim tetap menjelaskan", () => {

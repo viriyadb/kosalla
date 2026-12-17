@@ -9,7 +9,7 @@ export default function InternalTicketNotice({ teamName }: { teamName: string | 
         <p className="text-sm font-semibold text-violet-800">Tiket internal</p>
         <p className="text-xs text-violet-700">
           {teamName
-            ? `Ditangani tim ${teamName}. Tidak terlihat oleh customer.`
+            ? `Ditangani ${teamName}. Tidak terlihat oleh customer.`
             : "Ditangani tim tujuan internal. Tidak terlihat oleh customer."}
         </p>
       </div>
