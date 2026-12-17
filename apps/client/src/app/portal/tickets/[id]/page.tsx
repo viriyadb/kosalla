@@ -47,6 +47,7 @@ import { MAX_MENTIONS, appendMentions, getMentionCandidates, highlightMentions, 
 import { priorityLabel } from "@/lib/priority";
 import { markTicketRead } from "@/lib/inbox";
 import ReplySendButtons from "@/components/portal/ReplySendButtons";
+import { replyMode } from "@/lib/reply-mode";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -916,7 +917,12 @@ export default function TicketDetailPage() {
                     </div>
                     {/* Pengganti centang "Masih kami kerjakan": PIC/TL memilih jawaban atau kabar sementara. */}
                     <ReplySendButtons
-                      mode={!internal || internalTab ? "plain" : ticket?.reply_counts_as_hold ? "auto-hold" : "choice"}
+                      mode={replyMode({
+                        staff: internal,
+                        noteTab: internalTab,
+                        internalTicket: !!ticket?.is_internal,
+                        countsAsHold: !!ticket?.reply_counts_as_hold,
+                      })}
                       picName={ticket?.assignee?.name}
                       busyLabel={sending ? "Mengirim…" : chatUploads.pending > 0 ? "Menunggu lampiran…" : null}
                       disabled={
