@@ -5,9 +5,11 @@ import { apiFetch } from "@/lib/api";
 export type InternalOptions = {
   target_team: { id: number; name: string } | null;
   products: { id: number; name: string }[];
+  /** Anggota tim tujuan (RND): buka tab "Ditugaskan ke saya" lebih dulu. */
+  is_target_member?: boolean;
 };
 
-export type InternalScope = "mine" | "division";
+export type InternalScope = "assigned" | "mine" | "division";
 
 export type InternalTicketRow = {
   id: number;

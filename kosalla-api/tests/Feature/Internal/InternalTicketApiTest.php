@@ -138,10 +138,40 @@ class InternalTicketApiTest extends ApiTestCase
         $support = TeamGroup::factory()->create(['is_active' => true]);
         $this->viriya->teamGroups()->attach($support->id);
         $staff = $this->staffIn($support);
-        $t = Ticket::factory()->create(['organization_id' => $this->viriya->id, 'created_by' => $this->reporter->id, 'team_group_id' => $this->rnd->id, 'assigned_to' => $staff->id, 'is_internal' => true]);
+        $t = Ticket::factory()->create(['organization_id' => $this->viriya->id, 'created_by' => $this->reporter->id, 'team_group_id' => $this->rnd->id, 'is_internal' => true]);
 
         Sanctum::actingAs($staff);
         $this->assertNotContains($t->id, collect($this->getJson('/api/portal/tickets')->assertOk()->json('data'))->pluck('id')->all());
         $this->assertNotContains($t->id, collect($this->getJson('/api/portal/my-tickets')->assertOk()->json('data'))->pluck('id')->all());
+    }
+
+    public function test_tiket_internal_yang_saya_pegang_muncul_di_tiket_saya_dengan_penanda(): void
+    {
+        $t = Ticket::factory()->create(['organization_id' => $this->viriya->id, 'created_by' => $this->reporter->id, 'team_group_id' => $this->rnd->id, 'assigned_to' => $this->rndMember->id, 'status' => 'open', 'is_internal' => true]);
+        Sanctum::actingAs($this->rndMember);
+
+        $row = collect($this->getJson('/api/portal/my-tickets')->assertOk()->json('data'))->firstWhere('id', $t->id);
+        $this->assertNotNull($row);
+        $this->assertTrue($row['is_internal']);
+    }
+
+    public function test_scope_ditugaskan_ke_saya(): void
+    {
+        $mine = Ticket::factory()->create(['organization_id' => $this->viriya->id, 'created_by' => $this->reporter->id, 'team_group_id' => $this->rnd->id, 'assigned_to' => $this->rndMember->id, 'is_internal' => true]);
+        $other = Ticket::factory()->create(['organization_id' => $this->viriya->id, 'created_by' => $this->reporter->id, 'team_group_id' => $this->rnd->id, 'is_internal' => true]);
+        Sanctum::actingAs($this->rndMember);
+
+        $ids = collect($this->getJson('/api/portal/internal-tickets?scope=assigned')->assertOk()->json('data'))->pluck('id')->all();
+        $this->assertSame([$mine->id], $ids);
+        $this->assertNotContains($other->id, $ids);
+    }
+
+    public function test_opsi_menandai_anggota_tim_tujuan(): void
+    {
+        Sanctum::actingAs($this->rndMember);
+        $this->getJson('/api/portal/internal-tickets/options')->assertOk()->assertJsonPath('is_target_member', true);
+
+        Sanctum::actingAs($this->reporter);
+        $this->getJson('/api/portal/internal-tickets/options')->assertOk()->assertJsonPath('is_target_member', false);
     }
 }

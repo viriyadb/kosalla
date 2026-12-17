@@ -11,7 +11,8 @@ import {
   type InternalTicketRow,
 } from "@/lib/internal-tickets";
 
-const TABS: { scope: InternalScope; label: string }[] = [
+const TABS: { scope: InternalScope; label: string; targetOnly?: boolean }[] = [
+  { scope: "assigned", label: "Ditugaskan ke saya", targetOnly: true },
   { scope: "mine", label: "Tiket yang saya buat" },
   { scope: "division", label: "Semua tiket internal divisi saya" },
 ];
@@ -31,7 +32,13 @@ export default function InternalTicketsPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getInternalOptions().then(setOpts).catch(() => setOpts(null));
+    getInternalOptions()
+      .then((o) => {
+        setOpts(o);
+        // Anggota tim tujuan (RND) menangani tiket: buka "Ditugaskan ke saya".
+        if (o?.is_target_member) setScope("assigned");
+      })
+      .catch(() => setOpts(null));
   }, []);
 
   useEffect(() => {
@@ -63,7 +70,7 @@ export default function InternalTicketsPage() {
       </div>
 
       <div className="flex gap-2">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !t.targetOnly || opts?.is_target_member).map((t) => (
           <button
             key={t.scope}
             type="button"

@@ -41,7 +41,12 @@ export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyT
           {rows.map((t) => (
             <tr key={t.id} className={RT.row}>
               <td className={RT.main}>
-                <span className="block font-mono text-xs text-teal-700">{t.ticket_number ?? `#${t.id}`}</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="font-mono text-xs text-teal-700">{t.ticket_number ?? `#${t.id}`}</span>
+                  {t.is_internal && (
+                    <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700">Internal</span>
+                  )}
+                </span>
                 <Link href={`/portal/tickets/${t.id}`} className="font-semibold text-slate-900 hover:text-teal-700 hover:underline">
                   {t.subject}
                 </Link>

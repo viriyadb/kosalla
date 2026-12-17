@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  */
 class PortalMyTicketsController extends Controller
 {
-    private const COLUMNS = ['id', 'ticket_number', 'subject', 'priority', 'status', 'created_at', 'organization_id', 'assigned_to'];
+    private const COLUMNS = ['id', 'ticket_number', 'subject', 'priority', 'status', 'created_at', 'organization_id', 'assigned_to', 'is_internal'];
 
     public function index(Request $request)
     {
@@ -31,7 +31,8 @@ class PortalMyTicketsController extends Controller
             return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
-        $held = Ticket::query()
+        // Termasuk tiket internal (ke RND) yang saya pegang, diberi penanda di baris.
+        $held = Ticket::withoutGlobalScope(\App\Models\Scopes\ExcludeInternalTickets::class)
             ->where('assigned_to', $user->id)
             ->whereNotIn('status', PicPicker::CLOSED_STATUSES)
             ->with('organization:id,name')
@@ -113,6 +114,7 @@ class PortalMyTicketsController extends Controller
                 'organization'     => $t->organization?->name,
                 'waiting_since'    => $since?->toISOString(),
                 'last_public_from' => $m === null ? null : ((int) $m->master_role_id === 3 ? 'customer' : 'viriya'),
+                'is_internal'      => (bool) $t->is_internal,
             ] + ($extra ? $extra($t) : []);
         })->sort(function (array $a, array $b) {
             return [ReassignPlanner::PRIORITY_RANK[$b['priority']] ?? 0, $a['waiting_since'], $a['id']]

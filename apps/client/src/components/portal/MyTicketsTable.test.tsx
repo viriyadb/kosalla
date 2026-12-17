@@ -55,4 +55,17 @@ describe("MyTicketsTable", () => {
     const { container } = render(<MyTicketsTable rows={rows} now={new Date("2026-12-01T03:00:00Z")} />);
     expectCardsOnPhone(container.querySelector("table"));
   });
+
+  it("menandai tiket internal (ke RND) dengan label Internal", () => {
+    const withInternal: MyTicket[] = [
+      { ...rows[0] },
+      { id: 22, ticket_number: "INT-20261217-0002", subject: "EROR EUY", priority: "normal", status: "open",
+        organization: "Viriya (uji)", waiting_since: "2026-11-30T03:00:00Z", last_public_from: null, is_internal: true },
+    ];
+    render(<MyTicketsTable rows={withInternal} now={new Date("2026-12-01T03:00:00Z")} />);
+
+    const body = screen.getAllByRole("row").slice(1);
+    expect(within(body[1]).getByText("Internal")).toBeTruthy();
+    expect(within(body[0]).queryByText("Internal")).toBeNull();
+  });
 });

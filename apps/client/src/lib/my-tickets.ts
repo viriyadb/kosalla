@@ -10,6 +10,8 @@ export type MyTicket = {
   organization: string | null;
   waiting_since: string | null;
   last_public_from: "customer" | "viriya" | null;
+  /** Tiket Internal staf Viriya ke tim tujuan (RND). */
+  is_internal?: boolean;
   /** Hanya di daftar "Disebut di tiket" (fitur 14): penyebut terbaru. */
   mentioned_by?: string | null;
   mentioned_at?: string | null;

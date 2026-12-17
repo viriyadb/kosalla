@@ -29,6 +29,21 @@ describe("Tiket Internal: daftar", () => {
     await waitFor(() => expect(list).toHaveBeenLastCalledWith("division"));
   });
 
+  it("anggota tim tujuan membuka tab 'Ditugaskan ke saya' lebih dulu", async () => {
+    const { getInternalOptions } = await import("@/lib/internal-tickets");
+    vi.mocked(getInternalOptions).mockResolvedValueOnce({ target_team: { id: 9, name: "RND" }, products: [], is_target_member: true });
+    render(<InternalTicketsPage />);
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith("assigned"));
+    expect(screen.getByRole("button", { name: "Ditugaskan ke saya" })).toBeTruthy();
+  });
+
+  it("bukan anggota tim tujuan: tab 'Ditugaskan ke saya' tidak ada", async () => {
+    render(<InternalTicketsPage />);
+    await screen.findByText("Ekspor Excel SATI gagal");
+    expect(screen.queryByRole("button", { name: "Ditugaskan ke saya" })).toBeNull();
+  });
+
   it("tombol buat memakai nama tim tujuan", async () => {
     render(<InternalTicketsPage />);
     expect(await screen.findByRole("link", { name: /Buat tiket ke RND/ })).toBeTruthy();

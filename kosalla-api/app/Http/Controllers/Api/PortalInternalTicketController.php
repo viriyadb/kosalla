@@ -24,12 +24,15 @@ class PortalInternalTicketController extends Controller
         private TicketAccessService $access,
     ) {}
 
-    public function options()
+    public function options(Request $request)
     {
         $target = $this->tickets->target();
 
         return response()->json([
             'target_team' => $target ? ['id' => $target->id, 'name' => $target->name] : null,
+            // Anggota tim tujuan (RND): halaman dibuka di tab "Ditugaskan ke saya".
+            'is_target_member' => $target !== null
+                && in_array((int) $target->id, $this->access->internalTeamIds($request->user()), true),
             'products'    => MasterProduct::query()
                 ->where('is_internal_product', true)
                 ->where('is_active', true)
@@ -41,14 +44,16 @@ class PortalInternalTicketController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $scope = $request->query('scope') === 'division' ? 'division' : 'mine';
+        $scope = in_array($request->query('scope'), ['division', 'assigned'], true) ? $request->query('scope') : 'mine';
         $teamIds = $this->access->internalTeamIds($user);
 
         $q = Ticket::internal()
             ->with(['assignee:id,name', 'creator:id,name'])
             ->latest('updated_at');
 
-        if ($scope === 'mine') {
+        if ($scope === 'assigned') {
+            $q->where('assigned_to', $user->id);
+        } elseif ($scope === 'mine') {
             $q->where('created_by', $user->id);
         } elseif ((int) $user->master_role_id !== 1) {
             // Divisi saya: tiket buatan rekan satu Team Group, ditambah semua
