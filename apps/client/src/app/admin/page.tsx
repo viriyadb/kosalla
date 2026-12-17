@@ -8,6 +8,7 @@ import { DashboardOverview } from "@/components/admin/DashboardOverview";
 import TicketStatsPanel from "@/components/admin/TicketStatsPanel";
 
 import ContractAttentionTile from "@/components/admin/ContractAttentionTile";
+import TopTopicsCard from "@/components/ai-topics/TopTopicsCard";
 import { externalModules, internalModules, type AdminModule } from "@/components/admin/admin-modules";
 
 function ModuleCard({ module }: { module: AdminModule }) {
@@ -64,6 +65,9 @@ export default function AdminPage() {
       {/* Analitik tiket & SLA — real-time (polling) */}
       {/* Pengingat kontrak (fitur 20 fase 2) */}
       <ContractAttentionTile />
+
+      {/* Topik masalah terbanyak (G4 fitur 25): tersembunyi bila fitur mati / belum ada rekap. */}
+      <TopTopicsCard href="/admin/ai-topics" />
 
       <DashboardOverview />
 

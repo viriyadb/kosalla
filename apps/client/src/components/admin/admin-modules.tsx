@@ -15,6 +15,10 @@ import {
   FolderKanban,
   Timer,
   ScrollText,
+  Sparkles,
+  FileStack,
+  MessagesSquare,
+  TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 
@@ -68,6 +72,10 @@ export const adminNav: NavSection[] = [
       { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
       { label: "Penilaian SLA", href: "/admin/sla", icon: Timer },
       { label: "Log Error", href: "/admin/error-logs", icon: ScrollText },
+      { label: "Pengaturan AI", href: "/admin/ai", icon: Sparkles },
+      { label: "Dokumen AI", href: "/admin/ai-documents", icon: FileStack },
+      { label: "Percakapan Asisten", href: "/admin/assistant-conversations", icon: MessagesSquare },
+      { label: "Topik masalah", href: "/admin/ai-topics", icon: TrendingUp },
     ],
   },
   {
@@ -96,6 +104,10 @@ export const adminTitles: Record<string, string> = {
   "/admin/engineers": "Engineers",
   "/admin/team-groups": "Team Groups",
   "/admin/error-logs": "Log Error",
+  "/admin/ai": "Pengaturan AI",
+  "/admin/ai-documents": "Dokumen AI",
+  "/admin/assistant-conversations": "Percakapan Asisten",
+  "/admin/ai-topics": "Topik masalah",
   "/admin/team-members": "Team Members",
   "/admin/organization-teams": "Organization Teams",
   "/admin/projects": "Projects",

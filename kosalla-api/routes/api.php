@@ -85,12 +85,28 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
         Route::post('/change-password', [AuthController::class, 'changePassword']);
     });
 
+    // G4: fitur AI yang tersedia untuk user yang login.
+    Route::get('ai/capabilities', \App\Http\Controllers\Api\AiCapabilitiesController::class);
+
     /**
      * =========================
      * PORTAL ( /portal )
      * Akses: custstaff, viriyastaff, superadmin
      * =========================
      */
+    // Asisten AI di portal customer (G4 fitur 23): hanya customer.
+    Route::prefix('portal/assistant')
+        ->middleware(['master_role:custstaff'])
+        ->controller(\App\Http\Controllers\Api\PortalAssistantController::class)
+        ->group(function () {
+            Route::post('conversations', 'start');
+            Route::get('conversations/{id}', 'show')->whereNumber('id');
+            Route::post('conversations/{id}/messages', 'message')->whereNumber('id')->middleware('throttle:20,1');
+            Route::post('conversations/{id}/resolve', 'resolve')->whereNumber('id');
+            Route::post('conversations/{id}/ticket-draft', 'ticketDraft')->whereNumber('id');
+            Route::post('messages/{id}/feedback', 'feedback')->whereNumber('id');
+        });
+
     Route::prefix('portal')
         ->middleware(['master_role:custstaff,viriyastaff,superadmin'])
         ->group(function () {
@@ -233,6 +249,12 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
             Route::post('organizations/{id}/restore', [OrganizationController::class, 'restore']);
             Route::delete('organizations/{id}/force', [OrganizationController::class, 'forceDelete']);
 
+            // G4 fitur 22: Pengaturan AI
+            Route::get('ai-settings', [\App\Http\Controllers\Api\AdminAiSettingsController::class, 'show']);
+            Route::put('ai-settings', [\App\Http\Controllers\Api\AdminAiSettingsController::class, 'update']);
+            Route::put('ai-settings/organizations/{organization}', [\App\Http\Controllers\Api\AdminAiSettingsController::class, 'updateOrganization']);
+            Route::get('ai-settings/status', [\App\Http\Controllers\Api\AdminAiSettingsController::class, 'status']);
+
             // Paket penugasan: data Proyek (fitur 12, routing via PM)
             Route::get('projects', [\App\Http\Controllers\Api\AdminProjectController::class, 'index']);
             Route::post('projects', [\App\Http\Controllers\Api\AdminProjectController::class, 'store']);
@@ -339,6 +361,36 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
         // Customer tidak boleh; staf dibatasi aturan lihat (TicketVisibilityService).
         Route::get('tickets/report-pdf', [TicketPdfController::class, 'report']);
         Route::get('tickets/{ticket}/pdf', [TicketPdfController::class, 'ticket'])->whereNumber('ticket');
+
+        // Asisten AI (G4 fitur 23): halaman staf "Percakapan Asisten".
+        Route::get('assistant-conversations', [\App\Http\Controllers\Api\AssistantConversationController::class, 'index']);
+        Route::get('assistant-conversations/{id}', [\App\Http\Controllers\Api\AssistantConversationController::class, 'show'])
+            ->whereNumber('id');
+
+        // Topik masalah terbanyak (G4 fitur 25): staf sesuai organisasi tim, superadmin semua.
+        Route::get('ai-topics', [\App\Http\Controllers\Api\AiTopicController::class, 'index']);
+        Route::post('ai-topics/{id}/article', [\App\Http\Controllers\Api\AiTopicController::class, 'article'])->whereNumber('id');
+
+        // Draf balasan + ringkasan tiket (G4 fitur 24, 26): staf, hanya saat diklik.
+        Route::get('tickets/{ticket}/ai', [\App\Http\Controllers\Api\TicketAiController::class, 'show'])->whereNumber('ticket');
+        Route::post('tickets/{ticket}/ai/draft', [\App\Http\Controllers\Api\TicketAiController::class, 'draft'])->whereNumber('ticket');
+        Route::post('tickets/{ticket}/ai/summary', [\App\Http\Controllers\Api\TicketAiController::class, 'summary'])->whereNumber('ticket');
+
+        // Asisten AI (G4 fitur 23): catatan "Sebelum tiket dibuat", khusus staf.
+        Route::get('tickets/{ticket}/assistant-conversation', \App\Http\Controllers\Api\TicketAssistantConversationController::class)
+            ->whereNumber('ticket');
+
+        // Dokumen sumber AI (G4 fitur 27): staf melihat dokumen timnya; superadmin +
+        // Team Lead mengelola (dicek di controller lewat AiDocumentAccess).
+        Route::prefix('ai-documents')->controller(\App\Http\Controllers\Api\AiDocumentController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('options', 'options');
+            Route::post('/', 'store');
+            Route::get('{id}', 'show')->whereNumber('id');
+            Route::post('{id}/versions', 'replace')->whereNumber('id');
+            Route::post('{id}/retry', 'retry')->whereNumber('id');
+            Route::delete('{id}', 'destroy')->whereNumber('id');
+        });
     });
 
     /**

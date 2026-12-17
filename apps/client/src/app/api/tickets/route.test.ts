@@ -50,5 +50,18 @@ describe("POST /api/tickets (route Next)", () => {
     await POST(new Request("http://localhost/api/tickets", { method: "POST", body: fd }));
 
     expect((fetchMock.mock.calls[0][1].body as FormData).getAll("upload_ids[]")).toEqual([]);
+    expect((fetchMock.mock.calls[0][1].body as FormData).get("assistant_conversation_id")).toBeNull();
+  });
+
+  it("meneruskan assistant_conversation_id (Asisten AI G4)", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => ({ data: { id: 7 } }) });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const fd = new FormData();
+    fd.append("subject", "S");
+    fd.append("assistant_conversation_id", "42");
+    await POST(new Request("http://localhost/api/tickets", { method: "POST", body: fd }));
+
+    expect((fetchMock.mock.calls[0][1].body as FormData).get("assistant_conversation_id")).toBe("42");
   });
 });

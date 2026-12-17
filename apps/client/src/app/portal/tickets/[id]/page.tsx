@@ -27,6 +27,10 @@ import TicketHistory from "@/components/portal/TicketHistory";
 import TicketSlaCard from "@/components/portal/TicketSlaCard";
 import InternalTicketNotice from "@/components/portal/InternalTicketNotice";
 import { internalCommentBadge } from "@/lib/internal-tickets";
+import PreTicketConversation from "@/components/assistant/PreTicketConversation";
+import TicketAiDraft from "@/components/ticket-ai/TicketAiDraft";
+import TicketAiSummaryCard from "@/components/ticket-ai/TicketAiSummaryCard";
+import { getTicketAi, type TicketAiFlags } from "@/lib/ticket-ai";
 import KbInsertPicker from "@/components/portal/KbInsertPicker";
 import KbArticleCard from "@/components/portal/KbArticleCard";
 import { appendArticles, type KbCandidate, type KbCardArticle } from "@/lib/kb-insert";
@@ -370,6 +374,9 @@ export default function TicketDetailPage() {
   const [mentions, setMentions] = useState<MentionUser[]>([]);
   // Sisipkan artikel KB (fitur 21): hanya balasan ke customer dari staf.
   const [kbArticles, setKbArticles] = useState<KbCandidate[]>([]);
+  // AI staf (G4 fitur 24/26): tombol draf/ringkasan; balasan dari draf ditandai internal.
+  const [ticketAi, setTicketAi] = useState<TicketAiFlags | null>(null);
+  const [aiAssisted, setAiAssisted] = useState(false);
   const [slaKey, setSlaKey] = useState(0);
   const [chatError, setChatError] = useState("");
   const [sending, setSending] = useState(false);
@@ -396,6 +403,18 @@ export default function TicketDetailPage() {
   const internal = useMemo(() => isInternal(meUser), [meUser]);
   const internalTab = internal && tab === "internal";
   const shownComments = useMemo(() => visibleComments(comments, tab, internal), [comments, tab, internal]);
+
+  // AI staf: tombol tampil hanya bila fitur + organisasi tiket nyala (G4 §3.1).
+  useEffect(() => {
+    if (!internal || !ticketId) return;
+    let alive = true;
+    getTicketAi(Number(ticketId))
+      .then((r) => alive && setTicketAi(r))
+      .catch(() => alive && setTicketAi(null));
+    return () => {
+      alive = false;
+    };
+  }, [internal, ticketId]);
 
   // Kartu ringkasan (fitur 1): ikut berubah setelah loadTicket()/loadComments().
   const facts = useMemo(() => {
@@ -548,6 +567,7 @@ export default function TicketDetailPage() {
       } else if (internal) {
         if (hold) fd.append("sla_hold", "1");
         appendArticles(fd, kbArticles);
+        if (aiAssisted) fd.append("ai_assisted", "1");
       }
       for (const id of chatUploads.uploadIds) fd.append("upload_ids[]", String(id));
       // Lampiran sedang ditautkan: jangan dihapus kalau halaman ditinggal.
@@ -557,7 +577,10 @@ export default function TicketDetailPage() {
       await loadComments();
       setChatBody("<p></p>");
       if (internalTab) setMentions([]);
-      else setKbArticles([]);
+      else {
+        setKbArticles([]);
+        setAiAssisted(false);
+      }
       setSlaKey((k) => k + 1);
     } catch (e: any) {
       chatUploads.hold(false);
@@ -737,6 +760,11 @@ export default function TicketDetailPage() {
         {/* Kartu ringkasan tiket (fitur 1) */}
         {!loading && ticket && <TicketFacts facts={facts} />}
 
+        {/* Ringkasan AI (G4 fitur 26): staf, hanya saat diklik. */}
+        {!loading && ticket && internal && ticketAi?.summary && (
+          <TicketAiSummaryCard ticketId={ticket.id} initial={ticketAi.latest_summary} refreshKey={slaKey} />
+        )}
+
         {/* Alerts */}
         {(error || closeError) && (
           <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -790,6 +818,9 @@ export default function TicketDetailPage() {
             )}
 
             {/* ── RIWAYAT ── */}
+            {/* ── SEBELUM TIKET DIBUAT (staf, Asisten AI G4 fitur 23) ── */}
+            {internal && <PreTicketConversation ticketId={ticket.id} />}
+
             <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
 
             {/* ── ADDITIONAL INFORMATION ── */}
@@ -888,6 +919,18 @@ export default function TicketDetailPage() {
                         Ticket sudah <strong>Closed</strong>. Anda masih bisa melihat conversation tetapi tidak bisa mengirim pesan.
                       </span>
                     </div>
+                  )}
+
+                  {/* Draf AI (G4 fitur 24): hanya balasan publik staf; tidak pernah terkirim sendiri. */}
+                  {internal && !internalTab && canSend && ticketAi?.draft && ticketId && (
+                    <TicketAiDraft
+                      ticketId={Number(ticketId)}
+                      onUse={(html) => {
+                        setChatBody(html);
+                        setAiAssisted(true);
+                      }}
+                      onDiscard={() => setAiAssisted(false)}
+                    />
                   )}
 
                   <div

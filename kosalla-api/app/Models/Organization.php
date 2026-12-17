@@ -17,6 +17,9 @@ class Organization extends Model
         'name', 'slug', 'contact_email', 'phone', 'address', 'is_active'
     ];
 
+    // G4: ai_enabled sengaja TIDAK fillable — hanya diubah lewat Pengaturan AI (superadmin).
+    protected $casts = ['ai_enabled' => 'boolean'];
+
     public function productTypes()
 {
     return $this->hasMany(ProductType::class);

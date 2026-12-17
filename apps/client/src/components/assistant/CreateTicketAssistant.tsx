@@ -1,0 +1,107 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Sparkles } from "lucide-react";
+import AssistantChat from "@/components/assistant/AssistantChat";
+import { getTicketDraft, resolveConversation, type ConvRow, type TicketDraft } from "@/lib/assistant";
+
+type Props = {
+  /** Dari `?percakapan=` (tombol "Buat tiket" di floating chat). */
+  initialConversationId?: number | null;
+  /** Langsung minta draf dan buka formulir (datang dari floating chat). */
+  autoDraft?: boolean;
+  /** Buka formulir; `draftFailed` = draf otomatis gagal dibuat. */
+  onUseForm(draft: TicketDraft | null, conversationId: number | null, draftFailed: boolean): void;
+  onSolved(): void;
+};
+
+/**
+ * Kotak Asisten di atas halaman Buat tiket (G4 fitur 23). Formulir baru dibuka lewat
+ * "Belum terjawab, lanjut buat tiket" (terisi dari percakapan) atau "Langsung isi
+ * formulir". "Masalah selesai" = tidak ada tiket.
+ */
+export default function CreateTicketAssistant({ initialConversationId = null, autoDraft = false, onUseForm, onSolved }: Props) {
+  const [conversationId, setConversationId] = useState<number | null>(initialConversationId);
+  const [conv, setConv] = useState<ConvRow | null>(null);
+  const [busy, setBusy] = useState(false);
+  const autoStarted = useRef(false);
+
+  async function continueToForm(id: number | null) {
+    if (!id) return onUseForm(null, null, false);
+    setBusy(true);
+    try {
+      onUseForm(await getTicketDraft(id), id, false);
+    } catch {
+      onUseForm(null, id, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (autoDraft && initialConversationId && !autoStarted.current) {
+      autoStarted.current = true;
+      void continueToForm(initialConversationId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoDraft, initialConversationId]);
+
+  async function solved() {
+    if (conversationId) {
+      try {
+        await resolveConversation(conversationId);
+      } catch {}
+    }
+    onSolved();
+  }
+
+  const answered = conv?.messages.some((m) => m.role === "assistant") ?? false;
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-teal-200 bg-white shadow-sm">
+      <div className="flex items-center gap-2 border-b border-teal-100 bg-teal-50 px-4 py-3">
+        <Sparkles className="size-4 text-teal-600" />
+        <div>
+          <p className="text-sm font-semibold text-teal-900">Tanya Asisten AI dulu</p>
+          <p className="text-xs text-teal-700">Mungkin jawabannya sudah ada, tanpa perlu menunggu tiket.</p>
+        </div>
+      </div>
+      <AssistantChat
+        className="max-h-[420px]"
+        conversationId={conversationId}
+        onConversation={setConversationId}
+        onUpdate={setConv}
+        onOfferTicket={(c) => continueToForm(c.id)}
+      />
+      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3">
+        {answered && (
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={solved}
+              className="rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+            >
+              Masalah selesai
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => continueToForm(conversationId)}
+              className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+            >
+              {busy ? "Menyiapkan formulir…" : "Belum terjawab, lanjut buat tiket"}
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => onUseForm(null, conversationId, false)}
+          className="ml-auto text-xs font-medium text-slate-500 underline hover:text-slate-700"
+        >
+          Langsung buat tiket
+        </button>
+      </div>
+    </div>
+  );
+}

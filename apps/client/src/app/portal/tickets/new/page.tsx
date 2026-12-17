@@ -26,6 +26,15 @@ import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { KbSuggestions } from "@/components/portal/KbSuggestions";
 import PicField from "@/components/portal/PicField";
+import CreateTicketAssistant from "@/components/assistant/CreateTicketAssistant";
+import { getAiCapabilities, type TicketDraft } from "@/lib/assistant";
+
+/** Uraian draf AI (teks biasa) → HTML editor: setiap baris jadi paragraf, di-escape. */
+function draftToHtml(text: string): string {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  return lines.length ? lines.map((l) => `<p>${esc(l)}</p>`).join("") : "<p></p>";
+}
 
 type Me = {
   id: number;
@@ -173,6 +182,13 @@ export default function CreateTicketPage() {
   const [subject, setSubject] = useState("");
   // Saran artikel KB (fitur 12): "Masalah saya selesai" menyembunyikan form tanpa membuang isian.
   const [solved, setSolved] = useState(false);
+
+  // Asisten AI (G4 fitur 23): bila nyala, formulir baru dibuka setelah customer memilih.
+  const [assistantOn, setAssistantOn] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [assistantConversationId, setAssistantConversationId] = useState<number | null>(null);
+  const [fromChatId, setFromChatId] = useState<number | null>(null);
+  const [draftNote, setDraftNote] = useState("");
   const [category, setCategory] = useState("");
   const [inventoryItemId, setInventoryItemId] = useState<number | "">("");
   const [priority, setPriority] = useState("Normal");
@@ -260,6 +276,30 @@ export default function CreateTicketPage() {
       alive = false;
     };
   }, []);
+
+  // Asisten AI: hanya bila nyala untuk organisasi customer. `?percakapan=` = datang dari floating chat.
+  useEffect(() => {
+    let alive = true;
+    const fromChat = Number(new URLSearchParams(window.location.search).get("percakapan"));
+    if (Number.isFinite(fromChat) && fromChat > 0) setFromChatId(fromChat);
+    getAiCapabilities()
+      .then((c) => alive && setAssistantOn(Boolean(c.assistant)))
+      .catch(() => alive && setAssistantOn(false));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function openAssistantForm(draft: TicketDraft | null, conversationId: number | null, draftFailed: boolean) {
+    setAssistantConversationId(conversationId);
+    if (draft) {
+      setSubject(draft.subject);
+      setDescriptionHtml(draftToHtml(draft.description));
+      if (draft.inventory_item_id) setInventoryItemId(draft.inventory_item_id);
+    }
+    setDraftNote(draftFailed ? "Draf otomatis gagal dibuat, silakan isi formulir." : "");
+    setFormOpen(true);
+  }
 
   useEffect(() => {
     async function loadProducts() {
@@ -363,6 +403,7 @@ export default function CreateTicketPage() {
       fd.append("severity", severity);
       // PIC dipilih server (paket penugasan) — assigned_to tidak dikirim lagi.
       fd.append("description_html", descriptionHtml);
+      if (assistantConversationId) fd.append("assistant_conversation_id", String(assistantConversationId));
 
       uploads.uploadIds.forEach((id) => fd.append("upload_ids[]", String(id)));
 
@@ -458,7 +499,11 @@ export default function CreateTicketPage() {
             <p className="font-semibold">Senang masalahnya sudah selesai. Tiket tidak dibuat.</p>
             <button
               type="button"
-              onClick={() => setSolved(false)}
+              onClick={() => {
+                setSolved(false);
+                // Dari kotak Asisten: kembali langsung ke formulir, bukan ke kotak Asisten lagi.
+                if (assistantOn) setFormOpen(true);
+              }}
               className="rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100"
             >
               Kembali ke form
@@ -466,7 +511,23 @@ export default function CreateTicketPage() {
           </div>
         )}
 
-        <div className={cn("space-y-5", solved && "hidden")}>
+        {assistantOn && !formOpen && !solved && (
+          <CreateTicketAssistant
+            initialConversationId={fromChatId}
+            autoDraft={fromChatId !== null}
+            onUseForm={openAssistantForm}
+            onSolved={() => setSolved(true)}
+          />
+        )}
+
+        <div className={cn("space-y-5", (solved || (assistantOn && !formOpen)) && "hidden")}>
+          {draftNote && (
+            <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              <Info className="mt-0.5 size-4 shrink-0" />
+              <span>{draftNote}</span>
+            </div>
+          )}
+
           {/* Knowledge base hint */}
           <div className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
             <Info className="mt-0.5 size-4 shrink-0 text-sky-500" />
@@ -498,7 +559,8 @@ export default function CreateTicketPage() {
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Masukkan ringkasan singkat dari issue Anda…"
             />
-            <KbSuggestions subject={subject} onSolved={() => setSolved(true)} />
+            {/* Saran KB lama tidak ditampilkan bila Asisten aktif: customer sudah ditawari jawaban oleh Asisten. */}
+            {!assistantOn && <KbSuggestions subject={subject} onSolved={() => setSolved(true)} />}
           </SectionCard>
 
           {/* BASIC + ADDITIONAL */}
@@ -698,7 +760,8 @@ export default function CreateTicketPage() {
       <div
         className={cn(
           "sticky bottom-0 z-20 -mx-4 mt-5 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8",
-          submitting && "pointer-events-none select-none"
+          submitting && "pointer-events-none select-none",
+          assistantOn && !formOpen && "hidden"
         )}
       >
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">

@@ -11,9 +11,12 @@ class TicketComment extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['ticket_id', 'user_id', 'is_internal', 'body', 'sla_hold'];
+    protected $fillable = ['ticket_id', 'user_id', 'is_internal', 'body', 'sla_hold', 'ai_assisted'];
+
+    /** Tanda internal draf AI (G4 §4.3): tidak pernah ikut JSON, customer tidak diberi tahu. */
+    protected $hidden = ['ai_assisted'];
     // sla_hold (fitur 18): balasan staf "masih kami kerjakan", jam customer belum berjalan.
-    protected $casts = ['is_internal' => 'boolean', 'sla_hold' => 'boolean'];
+    protected $casts = ['is_internal' => 'boolean', 'sla_hold' => 'boolean', 'ai_assisted' => 'boolean'];
 
     public function ticket(): BelongsTo
     {

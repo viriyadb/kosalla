@@ -19,6 +19,28 @@ class AppServiceProvider extends ServiceProvider
             \App\Services\Assignment\AvailabilityChecker::class,
             \App\Services\Assignment\DatabaseAvailability::class
         );
+
+        // Fitur AI G4: server AI sungguhan (http) atau palsu (fake), dibaca saat di-resolve.
+        // Versi palsu singleton supaya test bisa menyetel jawabannya.
+        $this->app->singleton(\App\Services\Ai\Fake\FakeChatClient::class);
+        $this->app->singleton(\App\Services\Ai\Fake\FakeEmbedClient::class);
+        $this->app->singleton(\App\Services\Ai\Fake\FakeDocumentReader::class);
+        $ai = [
+            \App\Services\Ai\Contracts\ChatClient::class => [\App\Services\Ai\Http\HttpChatClient::class, \App\Services\Ai\Fake\FakeChatClient::class],
+            \App\Services\Ai\Contracts\EmbedClient::class => [\App\Services\Ai\Http\HttpEmbedClient::class, \App\Services\Ai\Fake\FakeEmbedClient::class],
+            \App\Services\Ai\Contracts\DocumentReader::class => [\App\Services\Ai\Http\HttpDocumentReader::class, \App\Services\Ai\Fake\FakeDocumentReader::class],
+        ];
+        foreach ($ai as $abstract => [$http, $fake]) {
+            $this->app->bind($abstract, function ($app) use ($abstract, $http, $fake) {
+                $useHttp = config('ai.driver') === 'http';
+                // Tanpa AI_DOCLING_URL (mis. uji lokal dengan provider NVIDIA): pembaca dokumen palsu.
+                if ($abstract === \App\Services\Ai\Contracts\DocumentReader::class && (string) config('ai.docling_url') === '') {
+                    $useHttp = false;
+                }
+
+                return $app->make($useHttp ? $http : $fake);
+            });
+        }
     }
 
     /**

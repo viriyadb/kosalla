@@ -14,6 +14,9 @@ import {
   Share2,
   Building2,
   Timer,
+  FileStack,
+  MessagesSquare,
+  TrendingUp,
   User,
   Menu,
   X,
@@ -26,6 +29,7 @@ import { logout } from "@/lib/auth";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 import { useClientSession } from "@/hooks/useClientSession";
 import NotificationBell from "@/components/portal/NotificationBell";
+import FloatingAssistant from "@/components/assistant/FloatingAssistant";
 
 const COLLAPSE_KEY = "kosalla_portal_sidebar_collapsed";
 
@@ -58,6 +62,12 @@ const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
       { label: "Distribusi Tiket", href: "/portal/distribution", icon: Share2, pmOnly: true },
       { label: "Tiket Internal", href: "/portal/internal-tickets", icon: Building2, staffOnly: true },
       { label: "Penilaian SLA", href: "/portal/sla", icon: Timer, slaOnly: true },
+      // Dokumen sumber AI (G4 fitur 27): semua staf melihat dokumen timnya.
+      { label: "Dokumen AI", href: "/portal/ai-documents", icon: FileStack, staffOnly: true },
+      // Asisten AI (G4 fitur 23): percakapan customer organisasi tim.
+      { label: "Percakapan Asisten", href: "/portal/assistant-conversations", icon: MessagesSquare, staffOnly: true },
+      // Topik masalah terbanyak (G4 fitur 25).
+      { label: "Topik masalah", href: "/portal/ai-topics", icon: TrendingUp, staffOnly: true },
       {
         label: "Create Ticket",
         href: "/portal/tickets/new",
@@ -404,6 +414,9 @@ export function PortalShell({
         {/* Page content */}
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+
+      {/* Asisten AI (G4 fitur 23): hanya customer; tampil bila AI nyala untuk organisasinya. */}
+      {!isStaff && <FloatingAssistant />}
     </div>
   );
 }

@@ -1,0 +1,98 @@
+<?php
+
+namespace Tests\Unit\Ai;
+
+use App\Services\Ai\TextChunker;
+use PHPUnit\Framework\TestCase;
+
+/** G4 tahap 2 Task 3: potongan ±800 karakter, tumpang tindih 150, per halaman. */
+class TextChunkerTest extends TestCase
+{
+    private function words(int $length, string $word = 'jaringan'): string
+    {
+        $out = '';
+        $i = 0;
+        while (mb_strlen($out) < $length) {
+            $out .= $word . $i++ . ' ';
+        }
+
+        return trim($out);
+    }
+
+    public function test_short_page_is_one_chunk_with_page_number(): void
+    {
+        $chunks = TextChunker::chunk([['page' => 3, 'text' => 'Cara reset router: tekan tombol 10 detik.']]);
+
+        $this->assertSame([['page' => 3, 'index' => 0, 'content' => 'Cara reset router: tekan tombol 10 detik.']], $chunks);
+    }
+
+    public function test_long_page_splits_with_overlap(): void
+    {
+        $chunks = TextChunker::chunk([['page' => 1, 'text' => $this->words(2000)]]);
+
+        $this->assertGreaterThanOrEqual(3, count($chunks));
+        foreach ($chunks as $i => $c) {
+            $this->assertLessThanOrEqual(800, mb_strlen($c['content']));
+            $this->assertSame($i, $c['index']);
+        }
+        for ($i = 0; $i < count($chunks) - 1; $i++) {
+            $tail = mb_substr($chunks[$i]['content'], -170);
+            $head = mb_substr($chunks[$i + 1]['content'], 0, 20);
+            $this->assertStringContainsString($head, $tail, "potongan {$i} tidak tumpang tindih");
+        }
+    }
+
+    public function test_chunks_never_cross_pages(): void
+    {
+        $chunks = TextChunker::chunk([
+            ['page' => 1, 'text' => 'Halaman satu.'],
+            ['page' => 2, 'text' => 'Halaman dua.'],
+        ]);
+
+        $this->assertSame([1, 2], array_column($chunks, 'page'));
+        $this->assertSame([0, 1], array_column($chunks, 'index'));
+        $this->assertSame('Halaman satu.', $chunks[0]['content']);
+    }
+
+    public function test_does_not_cut_inside_a_word(): void
+    {
+        $text = $this->words(1700, 'konfigurasi');
+        $allWords = explode(' ', $text);
+
+        foreach (TextChunker::chunk([['page' => 1, 'text' => $text]]) as $c) {
+            foreach (explode(' ', $c['content']) as $w) {
+                $this->assertContains($w, $allWords, "kata terpotong: {$w}");
+            }
+        }
+    }
+
+    public function test_multibyte_text_is_not_broken(): void
+    {
+        $text = str_repeat('Café résumé 🚀 naïve ', 120);
+
+        $chunks = TextChunker::chunk([['page' => 1, 'text' => $text]]);
+
+        $this->assertGreaterThan(1, count($chunks));
+        foreach ($chunks as $c) {
+            $this->assertTrue(mb_check_encoding($c['content'], 'UTF-8'));
+        }
+    }
+
+    public function test_secrets_are_redacted_before_chunking(): void
+    {
+        $chunks = TextChunker::chunk([['page' => 1, 'text' => 'Akses panel: password=Rahasia#1 lalu login.']]);
+
+        $this->assertStringContainsString('[DISAMARKAN]', $chunks[0]['content']);
+        $this->assertStringNotContainsString('Rahasia#1', $chunks[0]['content']);
+    }
+
+    public function test_blank_pages_are_skipped(): void
+    {
+        $chunks = TextChunker::chunk([
+            ['page' => 1, 'text' => "   \n\n  "],
+            ['page' => 2, 'text' => 'Isi.'],
+        ]);
+
+        $this->assertSame([['page' => 2, 'index' => 0, 'content' => 'Isi.']], $chunks);
+    }
+}

@@ -53,6 +53,9 @@ class StoreTicketRequest extends FormRequest
 
             // Lampiran yang sudah terunggah lebih dulu (fitur 8 Persentase upload).
             // Maks 5 = batas lampiran tiket di TicketAttachmentController.
+            // Asisten AI (G4): percakapan sebelum tiket; kepemilikan dicek di controller.
+            'assistant_conversation_id' => ['nullable', 'integer'],
+
             'upload_ids' => ['nullable', 'array', 'max:5'],
             'upload_ids.*' => ['integer', 'distinct'],
         ];

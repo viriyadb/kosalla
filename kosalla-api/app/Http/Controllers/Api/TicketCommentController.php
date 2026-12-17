@@ -244,6 +244,8 @@ class TicketCommentController extends Controller
             'sla_hold' => ['nullable', 'boolean'],
             'kb_article_ids' => ['nullable', 'array', 'max:' . \App\Services\Kb\KbInsertService::MAX_PER_REPLY],
             'kb_article_ids.*' => ['integer'],
+            // Draf AI (G4 fitur 24): hanya staf; disimpan internal, tidak dikirim ke customer.
+            'ai_assisted' => ['nullable', 'boolean'],
         ]);
 
         // is_internal hanya internal staff
@@ -280,13 +282,16 @@ class TicketCommentController extends Controller
         $mentioned = collect();
 
         // ✅ create comment + attachments in transaction
-        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files, $uploadIds, $mentionIds, $slaHold, $kb, $articleIds, &$mentioned) {
+        $aiAssisted = $isStaffSender && (bool) ($validated['ai_assisted'] ?? false);
+
+        $comment = DB::transaction(function () use ($ticket, $user, $cleanBody, $isInternal, $files, $uploadIds, $mentionIds, $slaHold, $aiAssisted, $kb, $articleIds, &$mentioned) {
             $comment = TicketComment::create([
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
                 'is_internal' => $isInternal,
                 'body' => $cleanBody,
                 'sla_hold' => $slaHold,
+                'ai_assisted' => $aiAssisted,
             ]);
 
             // chat attachments (files[])

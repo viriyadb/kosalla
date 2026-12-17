@@ -102,6 +102,10 @@ export async function POST(req: Request) {
   const severity = String(form.get("severity") ?? "");
   if (severity) fd.set("severity", severity);
 
+  // Asisten AI (G4 fitur 23): percakapan sebelum tiket ikut ditautkan.
+  const assistantConversationId = String(form.get("assistant_conversation_id") ?? "");
+  if (assistantConversationId) fd.set("assistant_conversation_id", assistantConversationId);
+
   // Lampiran yang sudah terunggah lebih dulu (fitur 8 Persentase upload):
   // ditautkan Laravel di transaksi yang sama dengan pembuatan tiket.
   form
