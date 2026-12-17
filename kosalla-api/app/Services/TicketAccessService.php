@@ -59,6 +59,10 @@ class TicketAccessService
             return true;
         }
 
+        if ($ticket->is_internal) {
+            return $this->canViewInternal($user, $ticket);
+        }
+
         if ($roleId === 2) {
             $orgIds = $this->staffOrgIds($user);
 
@@ -68,6 +72,45 @@ class TicketAccessService
         }
 
         return $user->organization_id && (int) $ticket->organization_id === (int) $user->organization_id;
+    }
+
+    /**
+     * Tiket internal (ke tim tujuan internal / RND): pelapor, rekan satu
+     * divisi pelapor, dan anggota tim tujuan. Aturan organisasi tiket customer,
+     * PM proyek, dan CEO tidak berlaku. Superadmin sudah lolos di canView.
+     */
+    public function canViewInternal(User $user, Ticket $ticket): bool
+    {
+        if ((int) $user->master_role_id === 1) {
+            return true;
+        }
+        if ((int) $user->master_role_id !== 2) {
+            return false;
+        }
+        if ((int) $ticket->created_by === (int) $user->id) {
+            return true;
+        }
+        $mine = $this->internalTeamIds($user);
+        if ($ticket->team_group_id && in_array((int) $ticket->team_group_id, $mine, true)) {
+            return true;
+        }
+        $reporter = User::find($ticket->created_by);
+
+        return $reporter !== null && array_intersect($mine, $this->internalTeamIds($reporter)) !== [];
+    }
+
+    /**
+     * Team Group aktif user ("divisi saya" untuk tiket internal).
+     *
+     * @return array<int,int>
+     */
+    public function internalTeamIds(User $user): array
+    {
+        return $user->teamGroups()
+            ->wherePivot('is_active', true)
+            ->pluck('team_groups.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 
     /**
