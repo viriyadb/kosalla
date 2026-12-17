@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\ExcludeInternalTickets;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -45,9 +47,12 @@ class Ticket extends Model
         'closed_by',
         'assigned_at',
         'assignment_waiting_since',
+        'is_internal',
+        'master_product_id',
     ];
 
     protected $casts = [
+        'is_internal' => 'boolean',
         'requested_resolution_date' => 'date',
         'expected_date' => 'date',
         'complete_ps' => 'boolean',
@@ -57,6 +62,28 @@ class Ticket extends Model
         'assigned_at' => 'datetime',
         'assignment_waiting_since' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope(new ExcludeInternalTickets());
+    }
+
+    /** Hanya tiket internal (ke tim tujuan internal / RND). */
+    public function scopeInternal(Builder $query): Builder
+    {
+        return $query->withoutGlobalScope(ExcludeInternalTickets::class)->where('is_internal', true);
+    }
+
+    /**
+     * {ticket} di route tetap menemukan tiket internal; siapa boleh membuka
+     * diputuskan TicketAccessService::canView di controller.
+     */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        return static::withoutGlobalScope(ExcludeInternalTickets::class)
+            ->where($field ?? $this->getRouteKeyName(), $value)
+            ->first();
+    }
 
     public function organization(): BelongsTo
     {

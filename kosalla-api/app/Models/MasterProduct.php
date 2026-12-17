@@ -15,6 +15,7 @@ class MasterProduct extends Model
         'product_type',
         'is_active',
         'team_group_id',
+        'is_internal_product',
     ];
 
     /**

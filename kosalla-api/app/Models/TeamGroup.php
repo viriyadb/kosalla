@@ -17,6 +17,7 @@ class TeamGroup extends Model
         'is_active',
         'organization_id',
         'handles_category',
+        'is_internal_target',
     ];
 
     public function organization(): BelongsTo
