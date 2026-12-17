@@ -16,6 +16,7 @@ type TeamGroup = {
   code: string;
   handles_category?: string | null;
   is_active: boolean;
+  is_internal_target?: boolean;
   organization?: { id: number; name: string } | null;
 };
 
@@ -157,6 +158,20 @@ export default function TeamGroupsPage() {
       setError((e as Error)?.message ?? "Gagal create team group");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  // Tim tujuan Tiket Internal (mis. RND): hanya satu; server melepas tim lain.
+  async function onToggleInternalTarget(tg: TeamGroup, checked: boolean) {
+    setError("");
+    try {
+      await apiFetch(`/api/admin/team-groups/${tg.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ is_internal_target: checked }),
+      });
+      setItems(await getTeamGroups(selectedOrgId));
+    } catch (e: unknown) {
+      setError((e as Error)?.message ?? "Gagal menyimpan tim tujuan tiket internal");
     }
   }
 
@@ -325,6 +340,16 @@ export default function TeamGroupsPage() {
                   </div>
                 </div>
 
+                <div className="flex items-center gap-3">
+                <label className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-teal-600"
+                    checked={Boolean(tg.is_internal_target)}
+                    onChange={(e) => onToggleInternalTarget(tg, e.target.checked)}
+                  />
+                  Tim tujuan tiket internal
+                </label>
                 <button
                   onClick={() => onDelete(tg.id)}
                   className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
@@ -332,6 +357,7 @@ export default function TeamGroupsPage() {
                 >
                   <Trash2 className="size-4" />
                 </button>
+                </div>
               </div>
             ))}
           </div>

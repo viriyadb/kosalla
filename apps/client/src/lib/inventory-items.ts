@@ -84,6 +84,7 @@ export async function updateMasterProduct(id: number, payload: Partial<{
   product_type: string;
   is_active: boolean;
   team_group_id: number | null;
+  is_internal_product: boolean;
 }>) {
   return apiFetch(`/api/admin/master-products/${id}`, {
     method: "PUT",

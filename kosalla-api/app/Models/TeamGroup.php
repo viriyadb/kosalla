@@ -20,6 +20,11 @@ class TeamGroup extends Model
         'is_internal_target',
     ];
 
+    protected $casts = [
+        'is_active'          => 'boolean',
+        'is_internal_target' => 'boolean',
+    ];
+
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);

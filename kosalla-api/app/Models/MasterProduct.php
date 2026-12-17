@@ -18,6 +18,11 @@ class MasterProduct extends Model
         'is_internal_product',
     ];
 
+    protected $casts = [
+        'is_active'           => 'boolean',
+        'is_internal_product' => 'boolean',
+    ];
+
     /**
      * Team PIC produk (mapping 1:1). Tanpa FK DB-level — integritas app-layer.
      */

@@ -18,6 +18,7 @@ type MasterProduct = {
   is_active: boolean;
   team_group_id?: number | null;
   team_group?: { id: number; name: string } | null;
+  is_internal_product?: boolean;
 };
 
 export default function MasterProductsPage() {
@@ -94,6 +95,16 @@ export default function MasterProductsPage() {
       await load();
     } catch (e: any) {
       setError(e?.message ?? "Gagal update status");
+    }
+  }
+
+  // Produk milik Viriya: muncul di pilihan form Tiket Internal ke tim tujuan (RND).
+  async function onToggleInternal(mp: MasterProduct, checked: boolean) {
+    try {
+      await updateMasterProduct(mp.id, { is_internal_product: checked });
+      await load();
+    } catch (e: any) {
+      setError(e?.message ?? "Gagal menyimpan penanda produk internal");
     }
   }
 
@@ -187,6 +198,15 @@ export default function MasterProductsPage() {
                       ))}
                     </select>
                   </div>
+                  <label className="flex items-center gap-1.5 text-xs text-slate-500">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-teal-600"
+                      checked={Boolean(mp.is_internal_product)}
+                      onChange={(e) => onToggleInternal(mp, e.target.checked)}
+                    />
+                    Produk internal Viriya
+                  </label>
                   <button className={adminGhostBtn} onClick={() => onToggle(mp)}>
                     {mp.is_active ? "Disable" : "Enable"}
                   </button>
