@@ -51,3 +51,14 @@ export function textToHtml(text: string): string {
   const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   return `<p>${esc.replace(/\r?\n/g, "<br>")}</p>`;
 }
+
+/** Tanda di balasan tiket internal: pembuat tiket = pelapor, lainnya = tim tujuan (RND). */
+export function internalCommentBadge(
+  userId: number,
+  reporterId: number | null | undefined,
+  teamName: string | null | undefined,
+): { side: "reporter" | "team"; label: string } {
+  return userId === reporterId
+    ? { side: "reporter", label: "Pelapor" }
+    : { side: "team", label: teamName ?? "Tim tujuan" };
+}

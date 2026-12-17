@@ -31,3 +31,13 @@ describe("lib/internal-tickets", () => {
     expect(textToHtml("a < b\nbaris 2")).toBe("<p>a &lt; b<br>baris 2</p>");
   });
 });
+
+describe("internalCommentBadge", () => {
+  it("pembuat tiket = PELAPOR, lainnya = nama tim tujuan", async () => {
+    const { internalCommentBadge } = await import("./internal-tickets");
+    expect(internalCommentBadge(5, 5, "Tim RND Uji").label).toBe("Pelapor");
+    expect(internalCommentBadge(8, 5, "Tim RND Uji").label).toBe("Tim RND Uji");
+    expect(internalCommentBadge(8, 5, null).label).toBe("Tim tujuan");
+    expect(internalCommentBadge(5, 5, "X").side).toBe("reporter");
+  });
+});

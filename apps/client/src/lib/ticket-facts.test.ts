@@ -221,3 +221,29 @@ describe("lib/ticket-facts shortDateTime", () => {
     expect(shortDateTime("", ref)).toBe("–");
   });
 });
+
+describe("lib/ticket-facts tiket internal (pelapor ↔ tim tujuan)", () => {
+  const andi = { id: 5, name: "Andi Engineer", master_role: "viriyastaff", master_role_id: 2 };
+  const rafi = { id: 8, name: "Rafi RND", master_role: "viriyastaff", master_role_id: 2 };
+  const ticket: TicketFactInput = { ...openTicket, internal: { reporterId: 5, teamName: "Tim RND Uji" } };
+  const r = (at: string, u: typeof andi) => ({ ...reply(at, u), user_id: u.id });
+
+  it("menunggu balasan pelapor setelah tim tujuan membalas", () => {
+    const f = ticketFacts(ticket, [r("2026-11-21T09:20:00Z", andi), r("2026-11-21T10:00:00Z", rafi)], true, now, fmt);
+    expect(cell(f, "Menunggu")?.value).toBe("Balasan pelapor");
+    expect(cell(f, "Pesan terakhir")?.value).toBe("Rafi RND (Tim RND Uji)");
+    expect(cell(f, "Respons pertama")?.value).toBe(formatDuration(46 * MIN));
+  });
+
+  it("menunggu tim tujuan bila pelapor yang terakhir / belum ada balasan", () => {
+    const f = ticketFacts(ticket, [r("2026-11-21T10:00:00Z", rafi), r("2026-11-21T11:00:00Z", andi)], true, now, fmt);
+    expect(cell(f, "Menunggu")?.value).toBe("Balasan Tim RND Uji");
+    expect(cell(f, "Pesan terakhir")?.value).toBe("Andi Engineer (pelapor)");
+    expect(cell(ticketFacts(ticket, [], true, now, fmt), "Menunggu")?.value).toBe("Balasan Tim RND Uji");
+  });
+
+  it("balasan pelapor bukan respons pertama", () => {
+    const f = ticketFacts(ticket, [r("2026-11-21T09:20:00Z", andi)], true, now, fmt);
+    expect(cell(f, "Respons pertama")?.value).toBe("belum ada");
+  });
+});

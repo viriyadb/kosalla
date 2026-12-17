@@ -12,10 +12,13 @@ export type TicketFactInput = {
   closed_at?: string | null;
   closed_by_name?: string | null;
   attachments?: SizedFile[] | null;
+  /** Tiket internal: dua pihak = pelapor (pembuat tiket) ↔ tim tujuan (RND). */
+  internal?: { reporterId: number; teamName: string | null } | null;
 };
 
 export type CommentFactInput = {
   created_at: string;
+  user_id?: number | null;
   is_internal: boolean;
   /** SLA dua arah (G3): balasan staf "masih kami kerjakan", giliran tetap di Viriya. */
   sla_hold?: boolean | null;
@@ -75,8 +78,11 @@ function isViriyaSender(user: CommentFactInput["user"]): boolean {
   return id === 1 || id === 2 || role === "superadmin" || role === "viriyastaff";
 }
 
-function senderLabel(c: CommentFactInput, viewerIsStaff: boolean): string {
+function senderLabel(c: CommentFactInput, viewerIsStaff: boolean, internal?: TicketFactInput["internal"]): string {
   const name = c.user?.name?.trim() || "Pengguna";
+  if (internal && !c.is_internal) {
+    return c.user_id === internal.reporterId ? `${name} (pelapor)` : `${name} (${internal.teamName ?? "tim tujuan"})`;
+  }
   if (viewerIsStaff) {
     if (c.is_internal) return `${name} (catatan internal)`;
     return isViriyaSender(c.user) ? `${name} (Viriya)` : `${name} (customer)`;
@@ -111,7 +117,10 @@ export function ticketFacts(
   const internalCount = visible.length - pub.length;
   const lastPub = pub.at(-1);
   const last = visible.at(-1);
-  const firstResponse = pub.find((c) => isViriyaSender(c.user));
+  const internal = ticket.internal ?? null;
+  // Tiket internal: "pihak yang menjawab" = siapa pun selain pelapor.
+  const isResponder = (c: CommentFactInput) => (internal ? c.user_id !== internal.reporterId : isViriyaSender(c.user));
+  const firstResponse = pub.find(isResponder);
 
   // "close" ikut dihitung, sama seperti halaman detail tiket.
   const status = ticket.status.trim();
@@ -134,8 +143,11 @@ export function ticketFacts(
     waiting = emptyCell("Menunggu", "tidak ada");
   } else {
     const since = `· sejak ${fmt(lastPub ? lastPub.created_at : ticket.created_at)}`;
-    const onViriya = !lastPub || !isViriyaSender(lastPub.user);
-    if (!onViriya && lastPub?.sla_hold) {
+    const onViriya = !lastPub || !isResponder(lastPub);
+    if (internal) {
+      // Tanpa SLA dan tanpa customer: giliran pelapor ↔ tim tujuan.
+      waiting = cell("Menunggu", onViriya ? `Balasan ${internal.teamName ?? "tim tujuan"}` : "Balasan pelapor", since);
+    } else if (!onViriya && lastPub?.sla_hold) {
       // Sama dengan kartu SLA: "kami cek dulu" belum memindahkan giliran ke customer.
       waiting = cell("Menunggu", viewerIsStaff ? "Viriya (masih dikerjakan)" : "Balasan Viriya", since);
     } else {
@@ -167,7 +179,7 @@ export function ticketFacts(
       : emptyCell("Percakapan", "belum ada pesan", internalNote),
     files.length ? cell("Lampiran", `${files.length} file`, `· ${formatSize(totalBytes)}`) : emptyCell("Lampiran", "tidak ada"),
     last
-      ? cell("Pesan terakhir", senderLabel(last, viewerIsStaff), `· ${formatAgo(last.created_at, now, fmt)}`)
+      ? cell("Pesan terakhir", senderLabel(last, viewerIsStaff, internal), `· ${formatAgo(last.created_at, now, fmt)}`)
       : emptyCell("Pesan terakhir", "belum ada"),
   ];
 }

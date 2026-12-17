@@ -26,6 +26,7 @@ import TicketAssignmentCard from "@/components/portal/TicketAssignmentCard";
 import TicketHistory from "@/components/portal/TicketHistory";
 import TicketSlaCard from "@/components/portal/TicketSlaCard";
 import InternalTicketNotice from "@/components/portal/InternalTicketNotice";
+import { internalCommentBadge } from "@/lib/internal-tickets";
 import KbInsertPicker from "@/components/portal/KbInsertPicker";
 import KbArticleCard from "@/components/portal/KbArticleCard";
 import { appendArticles, type KbCandidate, type KbCardArticle } from "@/lib/kb-insert";
@@ -406,6 +407,10 @@ export default function TicketDetailPage() {
         closed_at: ticket.closed_at,
         closed_by_name: ticket.closed_by_name,
         attachments: ticket.attachments,
+        internal:
+          ticket.is_internal && ticket.creator?.id
+            ? { reporterId: ticket.creator.id, teamName: ticket.team_group?.name ?? null }
+            : null,
       },
       comments,
       internal,
@@ -957,14 +962,24 @@ export default function TicketDetailPage() {
                   <div className="space-y-4">
                     {shownComments.map((c) => {
                       const viriya = isViriyaUser(c.user);
-                      const avatarBg = viriya ? "bg-teal-500" : "bg-indigo-500";
-                      const roleLabel = viriya
-                        ? "VIRIYA"
-                        : c.user?.organization?.trim() || "CUSTOMER";
-                      const roleCls = viriya
-                        ? "bg-teal-50 text-teal-600 border border-teal-200"
-                        : "bg-indigo-50 text-indigo-600 border border-indigo-200";
-                      const bubbleBg = viriya ? "bg-teal-50/40" : "bg-indigo-50/30";
+                      // Tiket internal: tanda pelapor ↔ tim tujuan (RND), bukan "VIRIYA" untuk keduanya.
+                      const side = ticket.is_internal
+                        ? internalCommentBadge(c.user_id, ticket.creator?.id, ticket.team_group?.name)
+                        : null;
+                      const avatarBg = side ? (side.side === "team" ? "bg-violet-500" : "bg-sky-500") : viriya ? "bg-teal-500" : "bg-indigo-500";
+                      const roleLabel = side
+                        ? side.label
+                        : viriya
+                          ? "VIRIYA"
+                          : c.user?.organization?.trim() || "CUSTOMER";
+                      const roleCls = side
+                        ? side.side === "team"
+                          ? "bg-violet-50 text-violet-700 border border-violet-200"
+                          : "bg-sky-50 text-sky-700 border border-sky-200"
+                        : viriya
+                          ? "bg-teal-50 text-teal-600 border border-teal-200"
+                          : "bg-indigo-50 text-indigo-600 border border-indigo-200";
+                      const bubbleBg = side ? (side.side === "team" ? "bg-violet-50/30" : "bg-sky-50/30") : viriya ? "bg-teal-50/40" : "bg-indigo-50/30";
 
                       return (
                         <div key={c.id} className="flex gap-3">
