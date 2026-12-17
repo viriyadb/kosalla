@@ -58,6 +58,13 @@ class AssistantService
 
         $question = Redactor::redact($text);
         $ctx = $this->context->build($question, $c->organization_id);
+        if ($ctx['sources'] === [] && ($previous = self::previousQuestion($history)) !== null) {
+            // Pertanyaan lanjutan ("lalu bagaimana?"): cari sumber dari pertanyaan sebelumnya.
+            $ctx = $this->context->build($previous, $c->organization_id);
+        }
+        // Pertanyaan sungguhan (bukan sapaan/basa-basi) tanpa satu pun sumber relevan =
+        // belum terjawab, apa pun tulisan AI. Tidak bergantung pada AI menulis penanda.
+        $noSource = $ctx['sources'] === [] && count(AiKbSearch::contentWords($text)) >= 2;
         $prompt = "<konteks>\n" . ($ctx['text'] !== '' ? $ctx['text'] : '(kosong)') . "\n</konteks>\n\n"
             . "<percakapan>\n" . AssistantPrompts::history($history) . "\n</percakapan>\n\n"
             . 'Pertanyaan terakhir customer: ' . AssistantContext::inert($question);
@@ -68,6 +75,12 @@ class AssistantService
         ]), $this->slotWait());
 
         [$content, $unanswered] = self::stripMarker($raw);
+        if ($noSource && !$unanswered) {
+            // Penolakan penjawab di pertanyaan yang lolos penyaring (mis. "lupa password")
+            // bukan luar lingkup: informasinya saja yang belum ada.
+            $content = self::isRefusal($content) ? self::UNANSWERED_FALLBACK : $content;
+            $unanswered = true;
+        }
         if (!$unanswered && self::isRefusal($content)) {
             // Sama dengan penolakan penyaring: kalimat tetap, tanpa sumber dan umpan balik.
             $message = $c->messages()->create(['role' => 'assistant', 'content' => AssistantPrompts::BLOCKED_REPLY, 'blocked' => true]);
@@ -167,6 +180,16 @@ class AssistantService
 
             return true;
         });
+    }
+
+    /** Pertanyaan customer sebelum pesan terakhir (riwayat sudah disensor), atau null. */
+    private static function previousQuestion(array $history): ?string
+    {
+        $users = array_values(array_filter($history, fn ($m) => $m['role'] === 'user'));
+        array_pop($users);
+        $prev = end($users);
+
+        return $prev ? $prev['content'] : null;
     }
 
     /** @return array{0:string,1:bool} isi tanpa penanda + apakah belum terjawab */

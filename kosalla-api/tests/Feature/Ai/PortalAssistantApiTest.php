@@ -126,4 +126,15 @@ class PortalAssistantApiTest extends ApiTestCase
         $this->postJson(self::BASE . "/conversations/{$id}/ticket-draft")->assertOk()
             ->assertExactJson(['subject' => 'Database lambat', 'description' => 'Lambat sejak kemarin.', 'inventory_item_id' => null]);
     }
+
+    public function test_contoh_pertanyaan_untuk_customer(): void
+    {
+        \Illuminate\Support\Facades\DB::table('kb_articles')->insert([
+            'product_id' => $this->product->id, 'title' => 'Reset password user database', 'slug' => 'reset-pw-' . uniqid(),
+            'body_html' => '<p>x</p>', 'status' => 'published', 'created_by' => $this->userWithRole('superadmin')->id,
+            'published_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->getJson(self::BASE . '/suggestions')->assertOk()->assertJsonPath('data', ['Reset password user database']);
+    }
 }

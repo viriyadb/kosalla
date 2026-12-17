@@ -134,4 +134,25 @@ class AssistantContextTest extends ApiTestCase
             ['type' => 'document', 'title' => 'panduan.pdf', 'page' => 2],
         ], $ctx['sources']);
     }
+
+    public function test_kb_search_membuang_artikel_yang_hanya_cocok_satu_kata(): void
+    {
+        $this->article('Koneksi database Oracle terputus setelah update', '<p>Restart listener bila muncul error koneksi.</p>');
+        $this->article('Backup Oracle gagal karena disk penuh', '<p>Bersihkan archive log lama lalu backup ulang.</p>');
+        $kb = app(AiKbSearch::class);
+
+        $this->assertSame(['Backup Oracle gagal karena disk penuh'], array_column($kb->search('Backup Oracle gagal, katanya disk penuh', [$this->product->id]), 'title'));
+        $this->assertSame(['Koneksi database Oracle terputus setelah update'], array_column($kb->search('Koneksi Oracle saya putus setelah update, kenapa ya?', [$this->product->id]), 'title'));
+        $this->assertSame([], $kb->search('Aplikasi gudang saya error saat cetak laporan', [$this->product->id]));
+    }
+
+    public function test_contoh_pertanyaan_dari_judul_kb_produk_organisasi(): void
+    {
+        $this->article('Reset password user database', '<p>ALTER USER.</p>');
+        $this->article('Draf belum terbit', '<p>x</p>', null, 'draft');
+        $this->article('Produk lain', '<p>x</p>', $this->otherProduct);
+
+        $this->assertSame(['Reset password user database'], app(AiKbSearch::class)->suggestions([$this->product->id]));
+        $this->assertSame([], app(AiKbSearch::class)->suggestions([]));
+    }
 }

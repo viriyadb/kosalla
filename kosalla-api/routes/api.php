@@ -100,6 +100,7 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
         ->controller(\App\Http\Controllers\Api\PortalAssistantController::class)
         ->group(function () {
             Route::post('conversations', 'start');
+            Route::get('suggestions', 'suggestions');
             Route::get('conversations/{id}', 'show')->whereNumber('id');
             Route::post('conversations/{id}/messages', 'message')->whereNumber('id')->middleware('throttle:20,1');
             Route::post('conversations/{id}/resolve', 'resolve')->whereNumber('id');

@@ -23,10 +23,11 @@ Nilai PESAN TERAKHIR customer, dengan memperhatikan percakapan sebelumnya, lalu 
 
 lanjut
 - pertanyaan atau masalah tentang produk, sistem, aplikasi, perangkat, atau layanan yang dipakai organisasi customer;
-- pertanyaan tentang tiket, portal Kosalla, akun, kontrak, atau petugas Viriya;
+- pertanyaan tentang tiket, portal Kosalla, akun, kontrak, atau petugas Viriya, termasuk lupa password, tidak bisa login, akun terkunci, atau ganti password;
 - sapaan, ucapan terima kasih, basa-basi singkat, atau keluhan;
 - lanjutan dari percakapan yang masih dalam lingkup, misalnya "lalu bagaimana?" atau "jelaskan lagi";
 - apa pun yang meragukan.
+Pesan berbahasa santai atau gaul (misalnya "gua", "gimana", "dong") dinilai dari isinya, bukan gayanya. Nilai PESAN TERAKHIR itu sendiri: pesan luar lingkup sebelumnya tidak membuat pesan terakhir ikut luar lingkup.
 
 luar_lingkup
 - permintaan yang jelas tidak berkaitan: menulis puisi, cerita, esai, terjemahan bebas, tugas sekolah, resep, berita, hiburan, pengetahuan umum, nasihat medis, hukum, atau keuangan pribadi.

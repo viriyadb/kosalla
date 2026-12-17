@@ -65,6 +65,16 @@ export async function getAiCapabilities(): Promise<AiCapabilities> {
 
 export const startConversation = () => apiFetch<ConvRow>(`${P}/conversations`, { method: "POST" });
 
+/** Contoh pertanyaan saat chat kosong (judul artikel KB produk organisasi). Gagal = tanpa contoh. */
+export async function getSuggestions(): Promise<string[]> {
+  try {
+    const res = await apiFetch<{ data?: string[] }>(`${P}/suggestions`);
+    return res?.data ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export const getConversation = (id: number) => apiFetch<ConvRow>(`${P}/conversations/${id}`);
 
 export const sendMessage = (id: number, text: string) =>

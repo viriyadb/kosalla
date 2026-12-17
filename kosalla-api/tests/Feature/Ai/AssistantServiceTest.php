@@ -14,6 +14,8 @@ use App\Services\Ai\AssistantService;
 use App\Services\Ai\Fake\FakeDocumentReader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Feature\ApiTestCase;
 
 /** G4 tahap 3 Task 4: otak Asisten (penyaring → konteks → penjawab → simpan). */
@@ -285,5 +287,64 @@ class AssistantServiceTest extends ApiTestCase
         $second = Ticket::factory()->create(['organization_id' => $this->org->id, 'created_by' => $this->customer->id]);
         $this->assertFalse($this->svc->linkTicket($c->id, $this->customer, $second));
         $this->assertSame($ticket->id, $c->fresh()->ticket_id);
+    }
+
+    private function kbArticle(string $title, string $html): void
+    {
+        DB::table('kb_articles')->insert([
+            'product_id' => $this->product->id, 'title' => $title, 'slug' => Str::slug($title) . '-' . Str::random(5),
+            'body_html' => $html, 'status' => 'published', 'created_by' => $this->userWithRole('superadmin')->id,
+            'published_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    public function test_pertanyaan_tanpa_sumber_relevan_otomatis_belum_terjawab(): void
+    {
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'Maaf, informasi tersebut belum tersedia. Silakan buat tiket.');
+
+        $m = $this->svc->reply($c, 'Aplikasi gudang saya error saat cetak laporan');
+
+        $this->assertTrue($m->unanswered);
+        $this->assertSame([], $m->sources);
+        $this->assertSame('belum_terjawab', $c->fresh()->outcome);
+    }
+
+    public function test_sapaan_tanpa_sumber_tidak_dianggap_belum_terjawab(): void
+    {
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'Halo! Ada yang bisa saya bantu?');
+
+        $m = $this->svc->reply($c, 'halo');
+
+        $this->assertFalse($m->unanswered);
+        $this->assertNull($c->fresh()->outcome);
+    }
+
+    public function test_pertanyaan_lanjutan_memakai_pertanyaan_sebelumnya_untuk_konteks(): void
+    {
+        $this->kbArticle('Backup Oracle gagal karena disk penuh', '<p>Bersihkan archive log lama lalu backup ulang.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'Bersihkan archive log lama.', 'lanjut', 'Lalu jalankan backup ulang.');
+
+        $this->svc->reply($c, 'Backup Oracle gagal karena disk penuh');
+        $m = $this->svc->reply($c, 'lalu langkah berikutnya bagaimana?');
+
+        $this->assertFalse($m->unanswered);
+        $this->assertSame('Backup Oracle gagal karena disk penuh', $m->sources[0]['title'] ?? null);
+    }
+
+    public function test_penolakan_penjawab_tanpa_sumber_jadi_belum_terjawab_bukan_ditolak(): void
+    {
+        $c = $this->conv();
+        $this->aiReplies('lanjut', AssistantPrompts::BLOCKED_REPLY);
+
+        $m = $this->svc->reply($c, 'gua lupa password gimana ?');
+
+        $this->assertFalse($m->blocked);
+        $this->assertTrue($m->unanswered);
+        $this->assertStringNotContainsString('hanya dapat membantu', $m->content);
+        $this->assertStringContainsString('buat tiket', $m->content);
+        $this->assertSame('belum_terjawab', $c->fresh()->outcome);
     }
 }

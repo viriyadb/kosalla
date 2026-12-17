@@ -80,7 +80,7 @@ class AssistantGuardTest extends TestCase
         $this->assertStringContainsString('Asisten: Langkah panjang.', $user);
         $this->assertStringNotContainsString(str_repeat('x', 400), $user);
         $this->assertStringNotContainsString(AssistantPrompts::BLOCKED_REPLY, $user);
-        $this->assertStringContainsString('Customer: Buatkan puisi', $user);
+        $this->assertStringNotContainsString('Buatkan puisi', $user); // pertanyaan yang ditolak tidak ikut dinilai
         $this->assertStringContainsString('PESAN TERAKHIR - Customer: Akun saya terkunci', $user);
     }
 
@@ -98,5 +98,24 @@ class AssistantGuardTest extends TestCase
         $this->assertStringContainsString('pesan 4', $text);
         $this->assertDoesNotMatchRegularExpression('/<\/?(percakapan|konteks)/', $text);
         $this->assertStringContainsString('[... dipotong]', $text);
+    }
+
+    public function test_pertanyaan_luar_lingkup_sebelumnya_tidak_ikut_dinilai(): void
+    {
+        $this->classify([
+            ['role' => 'user', 'content' => 'cara membuat es cendol'],
+            ['role' => 'assistant', 'content' => AssistantPrompts::BLOCKED_REPLY],
+            ['role' => 'user', 'content' => 'gua lupa password gimana ?'],
+        ]);
+
+        $user = $this->chat->calls[0]['messages'][1]['content'];
+        $this->assertStringNotContainsString('es cendol', $user);
+        $this->assertStringContainsString('PESAN TERAKHIR - Customer: gua lupa password gimana ?', $user);
+    }
+
+    public function test_prompt_penyaring_menyebut_lupa_password_dalam_lingkup(): void
+    {
+        $this->assertStringContainsString('lupa password', AssistantPrompts::GUARD);
+        $this->assertStringContainsString('bahasa santai', AssistantPrompts::GUARD);
     }
 }

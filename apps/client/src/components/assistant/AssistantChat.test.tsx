@@ -7,15 +7,17 @@ vi.mock("@/lib/assistant", async (orig) => ({
   getConversation: vi.fn(),
   sendMessage: vi.fn(),
   sendFeedback: vi.fn(),
+  getSuggestions: vi.fn(),
 }));
 
-import { getConversation, sendFeedback, sendMessage, startConversation, type ConvRow } from "@/lib/assistant";
+import { getConversation, getSuggestions, sendFeedback, sendMessage, startConversation, type ConvRow } from "@/lib/assistant";
 import AssistantChat from "./AssistantChat";
 
 const start = vi.mocked(startConversation);
 const get = vi.mocked(getConversation);
 const send = vi.mocked(sendMessage);
 const feedback = vi.mocked(sendFeedback);
+const suggestions = vi.mocked(getSuggestions);
 
 const answered: ConvRow = {
   id: 7,
@@ -41,6 +43,7 @@ beforeEach(() => {
   start.mockReset().mockResolvedValue({ ...answered, messages: [] });
   get.mockReset().mockResolvedValue(answered);
   send.mockReset().mockResolvedValue(answered);
+  suggestions.mockReset().mockResolvedValue([]);
   feedback.mockReset().mockResolvedValue({ ...answered, messages: [answered.messages[0], { ...answered.messages[1], feedback: "terjawab" }] });
 });
 afterEach(() => cleanup());
@@ -118,5 +121,37 @@ describe("AssistantChat", () => {
     render(<AssistantChat conversationId={99} onConversation={onConversation} />);
 
     await waitFor(() => expect(onConversation).toHaveBeenCalledWith(null));
+  });
+
+  it("sapaan tanpa sumber: tanpa tombol Terjawab / Belum terjawab", async () => {
+    const greeting: ConvRow = {
+      ...answered,
+      messages: [
+        { ...answered.messages[0], content: "halo" },
+        { ...answered.messages[1], content: "Halo! Ada yang bisa dibantu?", sources: [] },
+      ],
+    };
+    get.mockResolvedValueOnce(greeting);
+    render(<AssistantChat conversationId={7} onConversation={() => {}} />);
+
+    expect(await screen.findByText("Halo! Ada yang bisa dibantu?")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Terjawab, terima kasih" })).toBeNull();
+  });
+
+  it("jawaban belum terjawab: tanpa tombol penilaian", async () => {
+    get.mockResolvedValueOnce({ ...answered, messages: [answered.messages[0], { ...answered.messages[1], unanswered: true }] });
+    render(<AssistantChat conversationId={7} onConversation={() => {}} />);
+
+    expect(await screen.findByText("Buka menu Layanan.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Belum terjawab" })).toBeNull();
+  });
+
+  it("chat kosong menampilkan contoh pertanyaan yang bisa diklik", async () => {
+    suggestions.mockResolvedValueOnce(["Reset password user database", "Backup Oracle gagal karena disk penuh"]);
+    render(<AssistantChat conversationId={null} onConversation={() => {}} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Reset password user database" }));
+
+    await waitFor(() => expect(send).toHaveBeenCalledWith(7, "Reset password user database"));
   });
 });

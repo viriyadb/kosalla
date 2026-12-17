@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import SimpleMarkdown from "@/components/assistant/SimpleMarkdown";
 import {
   getConversation,
+  getSuggestions,
   sendFeedback,
   sendMessage,
   sourcesText,
@@ -34,6 +35,7 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
   const [text, setText] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [examples, setExamples] = useState<string[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
 
   function update(c: ConvRow) {
@@ -56,12 +58,25 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
   }, [conversationId]);
 
   useEffect(() => {
+    // Contoh pertanyaan hanya untuk chat baru (belum ada percakapan).
+    if (conversationId) return;
+    let alive = true;
+    getSuggestions().then((list) => alive && setExamples(list));
+    return () => {
+      alive = false;
+    };
+  }, [conversationId]);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: "end" });
   }, [conv, pending, note]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const question = text.trim();
+    await ask(text.trim());
+  }
+
+  async function ask(question: string) {
     if (!question || pending) return;
     setNote(null);
     setPending(question);
@@ -99,9 +114,26 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
     <div className={cn("flex min-h-0 flex-col", className)}>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {messages.length === 0 && !pending && (
-          <p className="text-sm text-slate-500">
-            Tanyakan masalah Anda. Asisten menjawab dari Knowledge Base dan dokumen produk Anda.
-          </p>
+          <div className="space-y-2">
+            <p className="text-sm text-slate-500">
+              Tanyakan masalah Anda. Asisten menjawab dari Knowledge Base dan dokumen produk Anda.
+            </p>
+            {examples.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-slate-500">Contoh pertanyaan:</p>
+                {examples.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    className="block w-full rounded-lg border border-teal-200 bg-teal-50/50 px-3 py-1.5 text-left text-xs text-teal-800 hover:bg-teal-50"
+                    onClick={() => ask(q)}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
         {messages.map((m) => (
           <div key={m.id} className={cn("flex flex-col", m.role === "user" ? "items-end" : "items-start")}>
@@ -117,7 +149,8 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
             {m.role === "assistant" && m.sources.length > 0 && (
               <span className="mt-1 text-xs text-slate-500">Sumber: {sourcesText(m.sources)}</span>
             )}
-            {m.role === "assistant" && !m.blocked && m.feedback === null && (
+            {/* Penilaian hanya untuk jawaban sungguhan: bukan sapaan, penolakan, atau "belum terjawab". */}
+            {m.role === "assistant" && !m.blocked && !m.unanswered && m.sources.length > 0 && m.feedback === null && (
               <div className="mt-1.5 flex gap-1.5">
                 <button
                   type="button"

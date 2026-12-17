@@ -15,6 +15,23 @@ class AiKbSearch
 
     private const MAX_WORDS = 12;
 
+    /** Artikel dipakai bila cocok ≥ 40% kata penting pertanyaan (minimal 2 kata bila ada ≥ 2). */
+    private const MIN_COVERAGE = 0.4;
+
+    /**
+     * Kata umum/sapaan yang tidak menentukan topik: tanpa daftar ini, artikel apa pun
+     * yang memuat "saat" atau "saya" ikut terpilih sebagai sumber.
+     */
+    private const STOPWORDS = [
+        'yang', 'dan', 'atau', 'untuk', 'dengan', 'dari', 'pada', 'dalam', 'karena', 'saat', 'ketika', 'setelah',
+        'sebelum', 'sudah', 'belum', 'tidak', 'bisa', 'tapi', 'juga', 'lagi', 'masih', 'akan', 'agar', 'supaya',
+        'ini', 'itu', 'ada', 'apa', 'apakah', 'bagaimana', 'gimana', 'kenapa', 'mengapa', 'kapan', 'dimana', 'mana',
+        'cara', 'tolong', 'mohon', 'minta', 'saya', 'kami', 'kita', 'anda', 'gua', 'gue', 'aku', 'kamu', 'dia',
+        'katanya', 'kata', 'dong', 'deh', 'sih', 'nih', 'kok', 'yah', 'lalu', 'terus', 'kalau', 'kalo', 'jika',
+        'halo', 'hai', 'hallo', 'pagi', 'siang', 'sore', 'malam', 'selamat', 'terima', 'kasih', 'makasih',
+        'thanks', 'thank', 'you', 'oke', 'okay', 'baik', 'siap', 'the', 'and', 'how', 'what', 'why', 'can',
+    ];
+
     /**
      * @param list<int> $productIds
      * @return list<array{article_id:int,title:string,content:string}>
@@ -22,7 +39,7 @@ class AiKbSearch
     public function search(string $query, array $productIds, int $k = 3): array
     {
         $productIds = array_values(array_map('intval', $productIds));
-        $words = self::words($query);
+        $words = self::contentWords($query);
         if ($productIds === [] || $words === []) {
             return [];
         }
@@ -39,14 +56,52 @@ class AiKbSearch
                and ({$doc}) @@ q
              order by rank desc, a.id desc
              limit ?",
-            [implode(' | ', $words), ...$productIds, max(1, $k)]
+            [implode(' | ', $words), ...$productIds, max(1, $k) * 4]
         );
+
+        // Full-text OR cukup satu kata cocok: buang artikel yang hanya kebetulan sama
+        // satu-dua kata, supaya sumber yang tampil memang menjawab pertanyaannya.
+        $need = max(min(2, count($words)), (int) ceil(count($words) * self::MIN_COVERAGE));
+        $rows = array_filter($rows, function ($r) use ($words, $need) {
+            $text = mb_strtolower($r->title . ' ' . self::plain((string) $r->body_html, PHP_INT_MAX));
+
+            return count(array_filter($words, fn ($w) => str_contains($text, $w))) >= $need;
+        });
 
         return array_map(fn ($r) => [
             'article_id' => (int) $r->id,
             'title' => (string) $r->title,
             'content' => self::plain((string) $r->body_html),
-        ], $rows);
+        ], array_slice(array_values($rows), 0, max(1, $k)));
+    }
+
+    /**
+     * Contoh pertanyaan di Asisten: judul artikel KB terbit untuk produk organisasi.
+     *
+     * @param list<int> $productIds
+     * @return list<string>
+     */
+    public function suggestions(array $productIds, int $limit = 3): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+
+        return DB::table('kb_articles')
+            ->where('status', 'published')
+            ->whereIn('product_id', array_map('intval', $productIds))
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->pluck('title')
+            ->map(fn ($t) => (string) $t)
+            ->all();
+    }
+
+    /** Kata penting pertanyaan (tanpa kata umum/sapaan); dipakai juga untuk "pertanyaan sungguhan". */
+    public static function contentWords(string $query): array
+    {
+        return array_values(array_diff(self::words($query), self::STOPWORDS));
     }
 
     /** Kata huruf/angka ≥ 3 karakter, huruf kecil, unik, maksimal 12. */
@@ -58,10 +113,10 @@ class AiKbSearch
         return array_slice(array_values(array_unique($parts)), 0, self::MAX_WORDS);
     }
 
-    private static function plain(string $html): string
+    private static function plain(string $html, int $chars = self::CONTENT_CHARS): string
     {
         $text = html_entity_decode(preg_replace('/<[^>]+>/', ' ', $html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-        return mb_substr(trim(preg_replace('/\s+/u', ' ', $text)), 0, self::CONTENT_CHARS);
+        return mb_substr(trim(preg_replace('/\s+/u', ' ', $text)), 0, $chars);
     }
 }

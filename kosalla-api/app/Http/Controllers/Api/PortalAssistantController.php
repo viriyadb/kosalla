@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AssistantConversation;
 use App\Models\AssistantMessage;
 use App\Services\Ai\AiBusy;
+use App\Services\Ai\AiKbSearch;
+use App\Services\Ai\AssistantContext;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\AssistantNotAllowed;
 use App\Services\Ai\AssistantService;
@@ -28,6 +30,14 @@ class PortalAssistantController extends Controller
         return $this->guarded(fn () => response()->json(
             $this->row($this->assistant->start($request->user())), 201
         ));
+    }
+
+    /** Contoh pertanyaan saat chat masih kosong: judul artikel KB produk organisasi customer. */
+    public function suggestions(Request $request, AssistantContext $context, AiKbSearch $kb): JsonResponse
+    {
+        $orgId = (int) $request->user()->organization_id;
+
+        return response()->json(['data' => $orgId ? $kb->suggestions($context->productIds($orgId)) : []]);
     }
 
     public function show(Request $request, int $id): JsonResponse
