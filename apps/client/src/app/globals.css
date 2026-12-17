@@ -255,7 +255,7 @@
     background: color-mix(in oklab, var(--foreground) 6%, transparent);
   }
 }
-/* Sala, Asisten AI Kosalla (components/assistant/SalaAvatar): tunas bergoyang, mata berkedip & melirik. */
+/* Sala, Asisten AI Kosalla (components/assistant/SalaAvatar.tsx): tunas bergoyang, mata berkedip & melirik. */
 .sala-sprout { transform-box: fill-box; transform-origin: 50% 100%; animation: sala-sway 3s ease-in-out infinite; }
 .sala-thinking .sala-sprout { animation: sala-grow 0.9s ease-in-out infinite; }
 .sala-eye { transform-box: fill-box; transform-origin: center; animation: sala-blink 4.4s infinite; }
