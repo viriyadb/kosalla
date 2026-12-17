@@ -112,6 +112,13 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
             Route::get('distribution', [\App\Http\Controllers\Api\PortalDistributionController::class, 'index']);
             Route::post('tickets/{ticket}/distribute', [\App\Http\Controllers\Api\PortalDistributionController::class, 'distribute']);
 
+            // Tiket Internal ke tim tujuan (RND): hanya staf Viriya & superadmin
+            Route::middleware('master_role:viriyastaff,superadmin')->prefix('internal-tickets')->group(function () {
+                Route::get('options', [\App\Http\Controllers\Api\PortalInternalTicketController::class, 'options']);
+                Route::get('', [\App\Http\Controllers\Api\PortalInternalTicketController::class, 'index']);
+                Route::post('', [\App\Http\Controllers\Api\PortalInternalTicketController::class, 'store']);
+            });
+
             // Paket penugasan: Tiket Saya (fitur 13, staf Viriya)
             Route::get('my-tickets', [\App\Http\Controllers\Api\PortalMyTicketsController::class, 'index']);
 

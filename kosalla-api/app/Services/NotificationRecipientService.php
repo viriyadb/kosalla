@@ -78,6 +78,13 @@ class NotificationRecipientService
      */
     public function newTicketRecipients(Ticket $ticket, User $creator): Collection
     {
+        if ($ticket->is_internal) {
+            return $this->internalRecipients($ticket)->push($creator)
+                ->filter(fn ($u) => $u && !empty($u->email) && $u->isActive())
+                ->unique('id')
+                ->values();
+        }
+
         $pmId = $ticket->project_id && !$ticket->team_group_id && !$ticket->assigned_to
             ? \App\Models\Project::whereKey($ticket->project_id)->value('pm_user_id')
             : null;
@@ -112,6 +119,30 @@ class NotificationRecipientService
      *
      * @return Collection<int, User>
      */
+    /**
+     * Tiket internal (ke tim tujuan / RND): sisi penanganan = PIC; tanpa PIC →
+     * Team Lead aktif tim tujuan; tanpa Team Lead → anggota aktif tim tujuan.
+     * TIDAK pernah ke CEO atau ke seluruh user organisasi Viriya.
+     *
+     * @return Collection<int, User>
+     */
+    public function internalRecipients(Ticket $ticket): Collection
+    {
+        if ($ticket->assigned_to) {
+            return User::whereKey($ticket->assigned_to)->get();
+        }
+        $teamId = (int) $ticket->team_group_id;
+        $leads = User::whereHas('teamGroups', fn ($q) => $q->where('team_groups.id', $teamId)
+            ->where('team_group_user.role', 'team-lead')
+            ->where('team_group_user.is_active', true))->get();
+        if ($leads->isNotEmpty()) {
+            return $leads;
+        }
+
+        return User::whereHas('teamGroups', fn ($q) => $q->where('team_groups.id', $teamId)
+            ->where('team_group_user.is_active', true))->get();
+    }
+
     public function ceos(): Collection
     {
         return User::where('master_role_id', 2)->where('is_ceo', true)->active()->get();

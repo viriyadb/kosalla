@@ -82,7 +82,9 @@ class TicketStatsService
 
                 return [$first, $today->startOfMonth()->subDay(), 'm'];
             case 'all':
-                $min = DB::table('tickets')->when($orgId, fn ($q) => $q->where('organization_id', $orgId))->min('created_at');
+                // Query mentah tidak terkena scope Eloquent: kecualikan tiket internal manual.
+                $min = DB::table('tickets')->where('is_internal', false)
+                    ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))->min('created_at');
                 $start = $min ? CarbonImmutable::parse($min, 'UTC')->setTimezone(self::TZ)->startOfMonth()->startOfDay() : $today->startOfMonth();
 
                 return [$start, $today, 'm'];

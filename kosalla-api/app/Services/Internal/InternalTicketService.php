@@ -8,6 +8,7 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Assignment\TicketAssignmentService;
+use App\Services\PendingUploadService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -67,6 +68,9 @@ class InternalTicketService
                 'team_group_id'     => $target->id,
                 'last_activity_at'  => now(),
             ]);
+
+            // Lampiran sementara milik pelapor → lampiran tiket (sama dengan tiket biasa).
+            app(PendingUploadService::class)->attach($reporter, $data['upload_ids'] ?? [], $ticket);
 
             TicketEvent::record($ticket, TicketEvent::CREATED, ['actor_id' => $reporter->id, 'note' => 'Tiket internal']);
             TicketEvent::record($ticket, TicketEvent::DISTRIBUTED, ['to_team_group_id' => $target->id]);
