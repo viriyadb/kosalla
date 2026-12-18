@@ -43,6 +43,13 @@ export default function FloatingAssistant() {
   const [busy, setBusy] = useState(false);
   const [conversationId, setConversationId] = useState<number | null>(null);
 
+  // Tombol "Tanya Sala" di halaman lain (mis. beranda) membuka panel ini.
+  useEffect(() => {
+    const open = () => setOpen(true);
+    window.addEventListener("kosalla:open-sala", open);
+    return () => window.removeEventListener("kosalla:open-sala", open);
+  }, []);
+
   useEffect(() => {
     setConversationId(readStored());
     getAiCapabilities()

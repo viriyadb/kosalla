@@ -7,6 +7,8 @@ import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatDurationShort } from "@/lib/dashboard";
 import TopTopicsCard from "@/components/ai-topics/TopTopicsCard";
+import CustomerHome from "@/components/portal/home/CustomerHome";
+import { useClientSession } from "@/hooks/useClientSession";
 
 type PortalTicket = {
   id: number;
@@ -104,7 +106,15 @@ function StatCard({
   );
 }
 
-export default function PortalDashboardPage() {
+/** Beranda /portal: customer memakai gaya "Lacak tiket" (redesign 2026-12-18); staf menyusul (Task 6). */
+export default function PortalHomePage() {
+  const { loading, user } = useClientSession();
+  if (loading) return <p className="text-sm text-slate-400">Memuat…</p>;
+  if (Number(user?.master_role_id) === 3) return <CustomerHome />;
+  return <StaffDashboard />;
+}
+
+function StaffDashboard() {
   const router = useRouter();
 
   const [me, setMe] = useState<Me | null>(null);

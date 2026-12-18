@@ -83,4 +83,12 @@ describe("FloatingAssistant", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Tanya Sala" }));
     await waitFor(() => expect(get).toHaveBeenCalledWith(5));
   });
+
+  it("membuka panel saat ada event kosalla:open-sala", async () => {
+    render(<FloatingAssistant />);
+    await screen.findByRole("button", { name: "Tanya Sala" });
+
+    window.dispatchEvent(new CustomEvent("kosalla:open-sala"));
+    expect(await screen.findByLabelText("Pertanyaan untuk Sala")).toBeTruthy();
+  });
 });
