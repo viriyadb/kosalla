@@ -1,6 +1,7 @@
 // Beranda portal (redesign "Lacak tiket", SPEC 2026-12-18 §6.2–6.3).
 import { apiFetch } from "@/lib/api";
 import type { TicketStage } from "@/lib/ticket-stage";
+import type { RunningSla } from "@/lib/sla-label";
 
 export type HomeTicketRow = {
   id: number;
@@ -22,6 +23,30 @@ export type CustomerHome = {
 };
 
 export const getCustomerHome = () => apiFetch<CustomerHome>("/portal/home/customer");
+
+export type StaffHomeRow = HomeTicketRow & { organization: string | null; sla: RunningSla | null };
+
+export type StaffHome = {
+  first_name: string | null;
+  urgent: StaffHomeRow[];
+  waiting_count: number;
+  late_count: number;
+  open_count: number;
+  closed_this_week: number;
+  avg_first_response_minutes: number | null;
+  target_minutes: number;
+};
+
+export const getStaffHome = () => apiFetch<StaffHome>("/portal/home/staff");
+
+/** Sapaan menurut jam WIB (UTC+7). */
+export function greetingFor(now: Date): string {
+  const h = (now.getUTCHours() + 7) % 24;
+  if (h < 11) return "Selamat pagi";
+  if (h < 15) return "Selamat siang";
+  if (h < 18) return "Selamat sore";
+  return "Selamat malam";
+}
 
 /** "25 menit lalu", "2 jam lalu", "kemarin", "3 hari lalu". */
 export function relativeAgo(iso: string, now: Date = new Date()): string {
