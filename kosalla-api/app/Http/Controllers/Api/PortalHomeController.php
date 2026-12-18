@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\SlaSetting;
 use App\Models\Ticket;
 use App\Services\Ai\AssistantContext;
+use App\Services\Sla\SlaReportService;
+use App\Services\TicketAccessService;
 use App\Support\TicketStage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -19,6 +22,8 @@ use Illuminate\Support\Facades\DB;
 class PortalHomeController extends Controller
 {
     private const RUNNING_LIMIT = 5;
+
+    private const URGENT_LIMIT = 6;
 
     public function customer(Request $request, AssistantContext $context): JsonResponse
     {
@@ -39,13 +44,61 @@ class PortalHomeController extends Controller
         ]);
     }
 
+    /**
+     * Beranda staf (§6.3): tiket aktif yang bisa dilihat staf (cakupan daftar Tickets staf),
+     * "Paling mendesak" = lewat SLA → sisa waktu giliran Viriya tersingkat → lainnya.
+     */
+    public function staff(Request $request, TicketAccessService $access, SlaReportService $sla): JsonResponse
+    {
+        $user = $request->user();
+        $scope = Ticket::query();
+        $orgIds = $access->staffOrgIds($user);
+        if ($orgIds !== null) {
+            $scope->whereIn('organization_id', $orgIds);
+        }
+
+        $open = $this->openTickets((clone $scope)->with('organization:id,name'));
+        $turns = $sla->runningTurns($open);
+        $rows = $this->rows($open)->map(function (array $r) use ($open, $turns) {
+            $r['organization'] = $open->firstWhere('id', $r['id'])?->organization?->name;
+            $r['sla'] = $turns[$r['id']] ?? null;
+
+            return $r;
+        });
+
+        $rank = function (array $r): array {
+            $s = $r['sla'];
+            if ($s && $s['late'] && $s['side'] === 'viriya') {
+                return [0, $s['minutes_left']];
+            }
+            if ($s && $s['side'] === 'viriya') {
+                return [1, $s['minutes_left'] ?? PHP_INT_MAX];
+            }
+
+            return [2, -strtotime($r['last_activity_at'])];
+        };
+        $urgent = $rows->sort(fn ($a, $b) => $rank($a) <=> $rank($b))->values();
+        $weekStart = Carbon::now('Asia/Jakarta')->startOfWeek()->utc();
+
+        return response()->json([
+            'first_name'                 => strtok((string) $user->name, ' ') ?: null,
+            'urgent'                     => $urgent->take(self::URGENT_LIMIT)->all(),
+            'waiting_count'              => $rows->filter(fn ($r) => ($r['sla']['side'] ?? null) === 'viriya')->count(),
+            'late_count'                 => $rows->filter(fn ($r) => ($r['sla']['side'] ?? null) === 'viriya' && $r['sla']['late'])->count(),
+            'open_count'                 => $rows->count(),
+            'closed_this_week'           => (clone $scope)->where('closed_at', '>=', $weekStart)->count(),
+            'avg_first_response_minutes' => $this->avgFirstResponseMinutes(clone $scope),
+            'target_minutes'             => SlaSetting::current()->targetMinutes('viriya'),
+        ]);
+    }
+
     /** Tiket belum selesai dari query dasar. */
     private function openTickets(Builder $query)
     {
         return $query
             ->whereNull('closed_at')
             ->whereNotIn(DB::raw('lower(status)'), TicketStage::CLOSED)
-            ->get(['id', 'ticket_number', 'subject', 'status', 'closed_at', 'assigned_to', 'created_at', 'organization_id']);
+            ->get(['id', 'ticket_number', 'subject', 'status', 'closed_at', 'assigned_to', 'created_at', 'updated_at', 'organization_id']);
     }
 
     /** Baris tiket untuk beranda: tahap + siapa yang terakhir bergerak. */

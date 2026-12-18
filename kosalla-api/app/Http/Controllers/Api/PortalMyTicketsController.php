@@ -76,7 +76,10 @@ class PortalMyTicketsController extends Controller
             ->filter(fn (Ticket $t) => app(\App\Services\TicketAccessService::class)->canView($user, $t))
             ->values();
 
-        $last =$this->lastPublicMessages($held->merge($mentioned)->pluck('id')->unique()->values()->all());
+        $last = $this->lastPublicMessages($held->merge($mentioned)->pluck('id')->unique()->values()->all());
+        // Redesign portal: giliran SLA berjalan per tiket (tiket internal tanpa SLA).
+        $this->sla = app(\App\Services\Sla\SlaReportService::class)
+            ->runningTurns($held->merge($mentioned)->reject(fn (Ticket $t) => $t->is_internal)->unique('id'));
 
         return response()->json([
             'data'      => $this->rows($held, $last),
@@ -99,6 +102,9 @@ class PortalMyTicketsController extends Controller
      * @param  Collection<int,Ticket>  $tickets
      * @param  array<int,object>  $last
      */
+    /** @var array<int, array{side:string,minutes_left:?int,late:bool}> */
+    private array $sla = [];
+
     private function rows(Collection $tickets, array $last, ?callable $extra = null): Collection
     {
         return $tickets->map(function (Ticket $t) use ($last, $extra) {
@@ -115,6 +121,7 @@ class PortalMyTicketsController extends Controller
                 'waiting_since'    => $since?->toISOString(),
                 'last_public_from' => $m === null ? null : ((int) $m->master_role_id === 3 ? 'customer' : 'viriya'),
                 'is_internal'      => (bool) $t->is_internal,
+                'sla'              => $t->is_internal ? null : ($this->sla[$t->id] ?? null),
             ] + ($extra ? $extra($t) : []);
         })->sort(function (array $a, array $b) {
             return [ReassignPlanner::PRIORITY_RANK[$b['priority']] ?? 0, $a['waiting_since'], $a['id']]

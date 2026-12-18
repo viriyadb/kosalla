@@ -24,6 +24,37 @@ class SlaReportService
         return (int) $user->master_role_id === 1 || $user->isCeo();
     }
 
+    /**
+     * Giliran yang sedang berjalan per tiket (redesign portal: kolom SLA di daftar staf).
+     * minutes_left = target − lama berjalan (negatif = lewat); null untuk "Dikerjakan Viriya".
+     *
+     * @param  iterable<Ticket>  $tickets
+     * @return array<int, array{side:string,minutes_left:?int,late:bool}>
+     */
+    public function runningTurns(iterable $tickets, ?Carbon $now = null): array
+    {
+        $tickets = collect($tickets);
+        $set = SlaSetting::current();
+        $now ??= now();
+        $msgs = $this->messages($tickets->pluck('id')->all());
+        $out = [];
+
+        foreach ($tickets as $t) {
+            $turns = $this->turns->turns($t->created_at, $this->closedAt($t), $msgs[$t->id] ?? [], $set, $now);
+            $last = end($turns);
+            if (!$last || !$last['running']) {
+                continue;
+            }
+            $out[$t->id] = [
+                'side'         => $last['side'],
+                'minutes_left' => $last['target_minutes'] === null ? null : $last['target_minutes'] - $last['minutes'],
+                'late'         => $last['status'] === 'late',
+            ];
+        }
+
+        return $out;
+    }
+
     /** Giliran satu tiket. */
     public function ticketTurns(Ticket $ticket, ?SlaSetting $set = null, ?Carbon $now = null): array
     {
