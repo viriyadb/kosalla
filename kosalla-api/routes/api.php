@@ -94,6 +94,10 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
      * Akses: custstaff, viriyastaff, superadmin
      * =========================
      */
+    // Beranda portal (redesign "Lacak tiket", SPEC 2026-12-18).
+    Route::get('portal/home/customer', [\App\Http\Controllers\Api\PortalHomeController::class, 'customer'])
+        ->middleware(['master_role:custstaff']);
+
     // Asisten AI di portal customer (G4 fitur 23): hanya customer.
     Route::prefix('portal/assistant')
         ->middleware(['master_role:custstaff'])
