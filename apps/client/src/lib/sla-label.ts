@@ -2,8 +2,9 @@
 
 export type RunningSla = { side: "viriya" | "customer" | "work"; minutes_left: number | null; late: boolean };
 
-/** 35 → "35 mnt", 125 → "2j 05m". */
+/** 35 → "35 mnt", 125 → "2j 05m", ≥ 1 hari → "8 hari". */
 function span(m: number): string {
+  if (m >= 24 * 60) return `${Math.floor(m / (24 * 60))} hari`;
   return m < 60 ? `${m} mnt` : `${Math.floor(m / 60)}j ${String(m % 60).padStart(2, "0")}m`;
 }
 
