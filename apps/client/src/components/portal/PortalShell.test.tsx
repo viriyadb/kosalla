@@ -13,6 +13,9 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("@/lib/auth", () => ({ logout: vi.fn() }));
+vi.mock("@/lib/fonts", () => ({ onest: { variable: "font-onest-var" } }));
+const myTickets = vi.hoisted(() => ({ fn: vi.fn() }));
+vi.mock("@/lib/my-tickets", () => ({ getMyTickets: (...a: unknown[]) => myTickets.fn(...a) }));
 vi.mock("@/components/ViriyaLogo", () => ({ ViriyaLogo: () => null }));
 vi.mock("@/components/portal/NotificationBell", () => ({ default: () => <button type="button">Notifikasi</button> }));
 vi.mock("@/hooks/useClientSession", () => ({
@@ -120,5 +123,51 @@ describe("PortalShell menu Tiket Internal", () => {
       expect(screen.queryAllByRole("link", { name: /Tiket Internal/ }).length > 0).toBe(expected);
       cleanup();
     }
+  });
+});
+
+describe("PortalShell redesign (tema Lacak tiket)", () => {
+  it("akar memakai tema portal dan font Onest", () => {
+    session.user = { master_role_id: 3 };
+    const { container } = render(
+      <PortalShell userName="Budi Santoso" userEmail="b@x" isStaff={false}>
+        <div />
+      </PortalShell>
+    );
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).toContain("portal-theme");
+    expect(root.className).toContain("font-onest-var");
+  });
+
+  it("menu customer berbahasa Indonesia", () => {
+    session.user = { master_role_id: 3 };
+    render(
+      <PortalShell userName="Budi Santoso" userEmail="b@x" isStaff={false}>
+        <div />
+      </PortalShell>
+    );
+    for (const name of ["Beranda", "Tiket saya", "Buat tiket", "Pengetahuan", "Profil"]) {
+      expect(screen.getAllByRole("link", { name: new RegExp(`^${name}$`) }).length).toBeGreaterThan(0);
+    }
+    expect(screen.queryByText("Dashboard")).toBeNull();
+    expect(screen.queryByText("Create Ticket")).toBeNull();
+  });
+
+  it("staf: menu Tiket dan angka di Tiket Saya serta Distribusi", async () => {
+    myTickets.fn.mockResolvedValue({ held: [{ id: 1 }, { id: 2 }, { id: 3 }], mentioned: [], awaitingDistribution: { count: 2, oldest: null } });
+    session.user = { master_role_id: 2, is_pm: true };
+    render(
+      <PortalShell userName="Andi" userEmail="a@x" isStaff>
+        <div />
+      </PortalShell>
+    );
+    expect(screen.getByRole("link", { name: /^Tiket$/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Tiket Saya 3" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Distribusi Tiket 2" })).toBeTruthy();
+  });
+
+  it("judul halaman beranda berbahasa Indonesia", () => {
+    expect(getPageInfo("/portal").title).toBe("Beranda");
+    expect(getPageInfo("/portal/tickets/new").title).toBe("Buat tiket");
   });
 });
