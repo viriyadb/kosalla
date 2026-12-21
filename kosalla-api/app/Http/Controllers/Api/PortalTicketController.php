@@ -411,6 +411,8 @@ class PortalTicketController extends Controller
 
         $data = $ticket->toArray();
         $data['attachments'] = $attachments;
+        $projectName = $ticket->project_id ? DB::table('projects')->where('id', $ticket->project_id)->value('name') : null;
+        $data['project_info'] = $projectName ? ['id' => (int) $ticket->project_id, 'name' => $projectName] : null;
 
         // Flag untuk FE: apakah user login berwenang melempar tiket ini.
         $data['can_transfer'] = app(\App\Services\TicketTransferService::class)

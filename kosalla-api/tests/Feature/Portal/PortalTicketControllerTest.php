@@ -297,4 +297,20 @@ class PortalTicketControllerTest extends ApiTestCase
         $this->getJson('/api/portal/tickets?stage=berjalan')->assertOk()->assertJsonPath('total', 3);
         $this->getJson('/api/portal/tickets?stage=ngawur')->assertOk()->assertJsonPath('total', 5);
     }
+
+    public function test_show_includes_project_info(): void
+    {
+        $org = Organization::factory()->create();
+        $user = $this->actingAsRole('custstaff', ['organization_id' => $org->id]);
+        $projectId = \Illuminate\Support\Facades\DB::table('projects')->insertGetId([
+            'organization_id' => $org->id, 'name' => 'Gudang Tahap 2', 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $with = Ticket::factory()->create(['organization_id' => $org->id, 'created_by' => $user->id, 'project_id' => $projectId]);
+        $without = Ticket::factory()->create(['organization_id' => $org->id, 'created_by' => $user->id]);
+
+        $this->getJson("/api/portal/tickets/{$with->id}")->assertOk()
+            ->assertJsonPath('data.project_info', ['id' => $projectId, 'name' => 'Gudang Tahap 2']);
+        $this->getJson("/api/portal/tickets/{$without->id}")->assertOk()
+            ->assertJsonPath('data.project_info', null);
+    }
 }

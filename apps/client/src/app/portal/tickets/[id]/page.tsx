@@ -53,6 +53,10 @@ import { priorityLabel } from "@/lib/priority";
 import { markTicketRead } from "@/lib/inbox";
 import ReplySendButtons from "@/components/portal/ReplySendButtons";
 import { replyMode } from "@/lib/reply-mode";
+import Link from "next/link";
+import TicketTrack from "@/components/portal/TicketTrack";
+import CustomerTicketAside from "@/components/portal/ticket/CustomerTicketAside";
+import { ticketStage } from "@/lib/ticket-stage";
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 
@@ -86,6 +90,8 @@ type Ticket = {
   error_code?: string | null;
   severity?: string | null;
   project?: string | null;
+  /** Proyek dari project_id (redesign §6.5); `project` di atas = teks bebas lama. */
+  project_info?: { id: number; name: string } | null;
   customer?: string | null;
   complete_ps?: boolean | null;
   schedule_comment?: string | null;
@@ -442,6 +448,31 @@ export default function TicketDetailPage() {
   const canSend = !closed || internal;
   const busy = sending || closing;
 
+  // Customer: tampilan "Lacak tiket" (redesign §6.5) — jalur status besar + panel kanan.
+  const customer = !meLoading && !!meUser && !internal;
+  const customerView = useMemo(() => {
+    if (!ticket || !customer) return null;
+    const now = new Date();
+    const publicReplies = comments.filter((c) => !c.is_internal);
+    const firstReply = publicReplies.find((c) => isViriyaUser(c.user));
+    const stage = ticketStage({
+      status: ticket.status,
+      closed_at: ticket.closed_at,
+      assigned_to: ticket.assignee?.id ?? null,
+      has_staff_reply: !!firstReply,
+    });
+    return {
+      stage,
+      captions: [
+        shortDateTime(ticket.created_at, now),
+        ticket.assignee?.name ? `oleh ${ticket.assignee.name}` : stage === "dikerjakan" ? "sedang ditangani" : "belum",
+        ticket.closed_at ? shortDateTime(ticket.closed_at, now) : "belum",
+      ],
+      firstReplyAt: firstReply?.created_at ?? null,
+      articles: publicReplies.flatMap((c) => c.articles ?? []),
+    };
+  }, [ticket, comments, customer]);
+
   useEffect(() => {
     if (!busy) return;
     const prev = document.body.style.overflow;
@@ -674,12 +705,24 @@ export default function TicketDetailPage() {
         />
       )}
 
-      <div className={cn("mx-auto max-w-4xl space-y-5", busy && "pointer-events-none select-none")}>
+      <div className={cn("mx-auto space-y-5", customer ? "max-w-6xl" : "max-w-4xl", busy && "pointer-events-none select-none")}>
 
         {/* ── Page header ── */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            {loading ? (
+            {customer && ticket && !loading ? (
+              <>
+                <nav aria-label="Remah roti" className="text-sm text-[var(--k-muted)]">
+                  <Link href="/portal/tickets" className="font-semibold text-[var(--k-petrol)] hover:underline">
+                    Tiket saya
+                  </Link>{" "}
+                  / <span className="font-mono">{ticket.ticket_number}</span>
+                </nav>
+                <h1 className="mt-2 break-words text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)] [text-wrap:balance]">
+                  {ticket.subject}
+                </h1>
+              </>
+            ) : loading ? (
               <div className="space-y-2">
                 <div className="h-7 w-52 animate-pulse rounded-lg bg-slate-200" />
                 <div className="h-4 w-36 animate-pulse rounded bg-slate-100" />
@@ -733,7 +776,7 @@ export default function TicketDetailPage() {
               </button>
             )}
 
-            <button
+            {!customer && <button
               type="button"
               onClick={() => router.push("/portal/tickets")}
               disabled={busy}
@@ -741,7 +784,7 @@ export default function TicketDetailPage() {
             >
               <ArrowLeft className="size-4" />
               Back
-            </button>
+            </button>}
 
             {/* Tutup hanya PIC / Team Lead divisi / superadmin (can_close dari server). */}
             {!meLoading && internal && (closed || ticket?.can_close) && (
@@ -757,8 +800,11 @@ export default function TicketDetailPage() {
           </div>
         </div>
 
-        {/* Kartu ringkasan tiket (fitur 1) */}
-        {!loading && ticket && <TicketFacts facts={facts} />}
+        {/* Customer: jalur status besar; staf: kartu ringkasan tiket (fitur 1) */}
+        {!loading && ticket && customerView && (
+          <TicketTrack stage={customerView.stage} size="lg" captions={customerView.captions} className="max-w-2xl py-2" />
+        )}
+        {!loading && ticket && !customer && <TicketFacts facts={facts} />}
 
         {/* Ringkasan AI (G4 fitur 26): staf, hanya saat diklik. */}
         {!loading && ticket && internal && ticketAi?.summary && (
@@ -782,9 +828,11 @@ export default function TicketDetailPage() {
             Ticket tidak ditemukan.
           </div>
         ) : (
-          <>
+          // Customer: dua kolom (isi + "Tentang tiket ini"); staf: satu kolom seperti semula.
+          <div className={cn(customer && "grid gap-9 lg:grid-cols-[minmax(0,1fr)_280px]")}>
+          <div className="min-w-0 space-y-5">
             {/* ── BASIC INFORMATION ── (subjek sudah jadi judul halaman) */}
-            <SectionCard
+            {!customer && <SectionCard
               icon={<ClipboardList className="size-4" />}
               iconBg="bg-teal-100"
               iconColor="text-teal-600"
@@ -795,7 +843,7 @@ export default function TicketDetailPage() {
                   <FieldCard key={m.label} label={m.label} value={m.value} />
                 ))}
               </div>
-            </SectionCard>
+            </SectionCard>}
 
             {/* ── PENUGASAN (staf Viriya) ── */}
             {internal && ticket.assignment && (
@@ -821,10 +869,10 @@ export default function TicketDetailPage() {
             {/* ── SEBELUM TIKET DIBUAT (staf, Asisten AI G4 fitur 23) ── */}
             {internal && <PreTicketConversation ticketId={ticket.id} />}
 
-            <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
+            {!customer && <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />}
 
             {/* ── ADDITIONAL INFORMATION ── */}
-            <SectionCard
+            {!customer && <SectionCard
               icon={<Layers className="size-4" />}
               iconBg="bg-amber-100"
               iconColor="text-amber-600"
@@ -835,7 +883,7 @@ export default function TicketDetailPage() {
                   <FieldCard key={m.label} label={m.label} value={m.value} />
                 ))}
               </div>
-            </SectionCard>
+            </SectionCard>}
 
             {/* ── ISSUE DETAILS ── */}
             <SectionCard
@@ -896,7 +944,7 @@ export default function TicketDetailPage() {
               icon={<MessageSquare className="size-4" />}
               iconBg="bg-teal-100"
               iconColor="text-teal-600"
-              title="Conversation"
+              title={customer ? "Percakapan" : "Conversation"}
               subtitle={conversationSubtitle(comments, internal)}
             >
               <div className="space-y-5">
@@ -1142,7 +1190,21 @@ export default function TicketDetailPage() {
                 )}
               </div>
             </SectionCard>
-          </>
+
+            {customer && <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />}
+          </div>
+            {customerView && (
+              <CustomerTicketAside
+                productName={ticket.inventory_item?.name ?? ticket.inventory_item_name ?? null}
+                projectName={ticket.project_info?.name ?? null}
+                handlerName={ticket.assignee?.name ?? null}
+                priority={ticket.priority ?? null}
+                createdAt={ticket.created_at}
+                firstReplyAt={customerView.firstReplyAt}
+                articles={customerView.articles}
+              />
+            )}
+          </div>
         )}
       </div>
 
