@@ -254,4 +254,47 @@ class PortalTicketControllerTest extends ApiTestCase
             ->assertStatus(403)
             ->assertJsonPath('message', 'Anda tidak punya akses untuk tindakan ini.');
     }
+
+    // ---------------------------------------------------------------------
+    // REDESIGN (SPEC 2026-12-18 §6.4): chip tahap + jalur status
+    // ---------------------------------------------------------------------
+
+    public function test_index_stage_filter_counts_and_row_fields(): void
+    {
+        $org = Organization::factory()->create();
+        $user = $this->actingAsRole('custstaff', ['organization_id' => $org->id, 'name' => 'Budi Santoso']);
+        $staff = User::factory()->create(['master_role_id' => 2, 'name' => 'Andi Engineer']);
+        $projectId = \Illuminate\Support\Facades\DB::table('projects')->insertGetId([
+            'organization_id' => $org->id, 'name' => 'Gudang Tahap 2', 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $assigned = Ticket::factory()->create(['organization_id' => $org->id, 'created_by' => $user->id, 'status' => 'open', 'assigned_to' => $staff->id, 'project_id' => $projectId]);
+        \App\Models\TicketComment::create(['ticket_id' => $assigned->id, 'user_id' => $staff->id, 'body' => 'Kami cek', 'is_internal' => false]);
+        $fresh = Ticket::factory()->create(['organization_id' => $org->id, 'created_by' => $user->id, 'status' => 'open', 'assigned_to' => null]);
+        Ticket::factory()->create(['organization_id' => $org->id, 'created_by' => $user->id, 'status' => 'in_progress']);
+        Ticket::factory()->create(['organization_id' => $org->id, 'created_by' => $user->id, 'status' => 'closed', 'closed_at' => now()]);
+        Ticket::factory()->create(['organization_id' => $org->id, 'created_by' => $user->id, 'status' => 'resolved']);
+        Ticket::factory()->create(['organization_id' => $org->id, 'created_by' => $user->id, 'status' => 'open', 'is_internal' => true, 'ticket_number' => 'INT-20261221-0001']);
+
+        $all = $this->getJson('/api/portal/tickets')->assertOk()
+            ->assertJsonPath('stage_counts', ['berjalan' => 3, 'selesai' => 2, 'semua' => 5])
+            ->assertJsonPath('total', 5);
+        $rows = collect($all->json('data'))->keyBy('id');
+        $this->assertSame('dikerjakan', $rows[$assigned->id]['stage']);
+        $this->assertSame('Andi Engineer', $rows[$assigned->id]['last_actor_name']);
+        $this->assertSame('viriya', $rows[$assigned->id]['last_actor_side']);
+        $this->assertSame(['id' => $projectId, 'name' => 'Gudang Tahap 2'], $rows[$assigned->id]['project_info']);
+        $this->assertSame('diterima', $rows[$fresh->id]['stage']);
+        $this->assertNull($rows[$fresh->id]['last_actor_side']);
+        $this->assertNull($rows[$fresh->id]['project_info']);
+        $this->assertNotNull($rows[$fresh->id]['last_activity_at']);
+
+        $done = $this->getJson('/api/portal/tickets?stage=selesai')->assertOk()
+            ->assertJsonPath('total', 2)
+            ->assertJsonPath('stage_counts.semua', 5);
+        $this->assertSame(['selesai', 'selesai'], array_column($done->json('data'), 'stage'));
+
+        $this->getJson('/api/portal/tickets?stage=berjalan')->assertOk()->assertJsonPath('total', 3);
+        $this->getJson('/api/portal/tickets?stage=ngawur')->assertOk()->assertJsonPath('total', 5);
+    }
 }

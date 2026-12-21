@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { formatDurationShort } from "@/lib/dashboard";
 import { ReportPdfDialog } from "@/components/portal/ReportPdfDialog";
 import { priorityLabel } from "@/lib/priority";
+import CustomerTicketList from "@/components/portal/tickets/CustomerTicketList";
+import { useClientSession } from "@/hooks/useClientSession";
 
 type Ticket = {
   id: number;
@@ -96,7 +98,14 @@ function StatCard({
   );
 }
 
+/** Customer: "Tiket saya" gaya Lacak tiket (redesign §6.4); staf: daftar tiket lama. */
 export default function TicketHistoryPage() {
+  const { loading, user } = useClientSession();
+  if (loading) return <p className="text-sm text-[var(--k-muted)]">Memuat…</p>;
+  return Number(user?.master_role_id) === 3 ? <CustomerTicketList /> : <StaffTicketList />;
+}
+
+function StaffTicketList() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);

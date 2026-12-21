@@ -17,6 +17,7 @@ use App\Services\PendingUploadService;
 
 use App\Services\Assignment\TicketAssignmentService;
 use App\Services\TicketAccessService;
+use App\Services\TicketActivityService;
 
 class PortalTicketController extends Controller
 {
@@ -98,6 +99,14 @@ class PortalTicketController extends Controller
             }
         }
 
+        // Chip tahap (redesign §6.4): hitungan sebelum filter tahap, setelah filter lain.
+        $stageCounts = [
+            'berjalan' => TicketActivityService::whereStage(clone $q, 'berjalan')->toBase()->getCountForPagination(),
+            'selesai'  => TicketActivityService::whereStage(clone $q, 'selesai')->toBase()->getCountForPagination(),
+        ];
+        $stageCounts['semua'] = $stageCounts['berjalan'] + $stageCounts['selesai'];
+        TicketActivityService::whereStage($q, $request->query('stage'));
+
         $tickets = $q->paginate($perPage);
 
         // Kolom turunan `first_response_at` / `first_response_by` = balasan staff
@@ -123,8 +132,11 @@ class PortalTicketController extends Controller
             }
         }
 
+        $activity = app(TicketActivityService::class)->describe($items);
+        $projects = DB::table('projects')->whereIn('id', $items->pluck('project_id')->filter()->unique())->pluck('name', 'id');
+
         $isStaffList = in_array((int) $roleId, [1, 2], true);
-        $tickets->getCollection()->transform(function ($t) use ($firstByTicket, $isStaffList) {
+        $tickets->getCollection()->transform(function ($t) use ($firstByTicket, $isStaffList, $activity, $projects) {
             if (!$isStaffList) {
                 // Kolom penugasan internal tidak untuk customer.
                 $t->makeHidden(['team_group_id', 'assigned_at', 'assignment_waiting_since']);
@@ -135,6 +147,13 @@ class PortalTicketController extends Controller
                 : null;
             $t->setAttribute('first_response_at', $c?->created_at);
             $t->setAttribute('first_response_by', $responder);
+            foreach ($activity[$t->id] as $key => $value) {
+                $t->setAttribute($key, $value);
+            }
+            // Kolom lama `project` (teks bebas) dibiarkan; tag proyek memakai project_id.
+            $t->setAttribute('project_info', $t->project_id && isset($projects[$t->project_id])
+                ? ['id' => (int) $t->project_id, 'name' => $projects[$t->project_id]]
+                : null);
             return $t;
         });
 
@@ -155,6 +174,7 @@ class PortalTicketController extends Controller
             'total' => $tickets->total(),
             'organization' => $activeOrg,
             'organizations' => $orgOptions,
+            'stage_counts' => $stageCounts,
         ]);
     }
 

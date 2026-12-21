@@ -8,6 +8,7 @@ use App\Models\Ticket;
 use App\Services\Ai\AssistantContext;
 use App\Services\Sla\SlaReportService;
 use App\Services\TicketAccessService;
+use App\Services\TicketActivityService;
 use App\Support\TicketStage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -104,59 +105,13 @@ class PortalHomeController extends Controller
     /** Baris tiket untuk beranda: tahap + siapa yang terakhir bergerak. */
     private function rows($tickets)
     {
-        $ids = $tickets->pluck('id')->all();
-        $last = $this->lastPublicMessages($ids);
-        $staffReplied = $this->ticketsWithStaffReply($ids);
+        $activity = app(TicketActivityService::class)->describe($tickets);
 
-        return $tickets->map(function (Ticket $t) use ($last, $staffReplied) {
-            $m = $last[$t->id] ?? null;
-
-            return [
-                'id'               => $t->id,
-                'ticket_number'    => $t->ticket_number,
-                'subject'          => $t->subject,
-                'stage'            => TicketStage::of((string) $t->status, $t->closed_at, $t->assigned_to ? (int) $t->assigned_to : null, isset($staffReplied[$t->id])),
-                'last_actor_name'  => $m?->name,
-                'last_actor_side'  => $m === null ? null : ((int) $m->master_role_id === 3 ? 'customer' : 'viriya'),
-                'last_activity_at' => Carbon::parse($m?->created_at ?? $t->created_at)->toISOString(),
-            ];
-        });
-    }
-
-    /** Pesan publik terakhir per tiket beserta pengirim. @return array<int,object> */
-    private function lastPublicMessages(array $ticketIds): array
-    {
-        if ($ticketIds === []) {
-            return [];
-        }
-
-        return DB::table('ticket_comments as c')
-            ->join('users as u', 'u.id', '=', 'c.user_id')
-            ->whereIn('c.ticket_id', $ticketIds)
-            ->where(fn ($q) => $q->where('c.is_internal', false)->orWhereNull('c.is_internal'))
-            ->orderBy('c.ticket_id')->orderByDesc('c.created_at')->orderByDesc('c.id')
-            ->get(['c.ticket_id', 'c.created_at', 'u.name', 'u.master_role_id'])
-            ->unique('ticket_id')
-            ->keyBy('ticket_id')
-            ->all();
-    }
-
-    /** @return array<int,true> tiket yang sudah dibalas staf Viriya secara publik */
-    private function ticketsWithStaffReply(array $ticketIds): array
-    {
-        if ($ticketIds === []) {
-            return [];
-        }
-
-        return DB::table('ticket_comments as c')
-            ->join('users as u', 'u.id', '=', 'c.user_id')
-            ->whereIn('c.ticket_id', $ticketIds)
-            ->where(fn ($q) => $q->where('c.is_internal', false)->orWhereNull('c.is_internal'))
-            ->whereIn('u.master_role_id', [1, 2])
-            ->distinct()
-            ->pluck('c.ticket_id')
-            ->mapWithKeys(fn ($id) => [(int) $id => true])
-            ->all();
+        return $tickets->map(fn (Ticket $t) => [
+            'id'            => $t->id,
+            'ticket_number' => $t->ticket_number,
+            'subject'       => $t->subject,
+        ] + $activity[$t->id]);
     }
 
     /** Rata-rata menit sampai balasan publik pertama staf, tiket dibuat 30 hari terakhir. */
