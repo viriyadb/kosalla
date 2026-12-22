@@ -2,19 +2,17 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Inbox, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { distributeTicket, type Distribution } from "@/lib/projects";
 import { waitingLabel } from "@/lib/my-tickets";
 import { PRIORITY_CLS, priorityLabel } from "@/lib/priority";
-import { RT } from "@/lib/responsive-table";
 
 const selectCls =
-  "rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30";
+  "h-10 min-w-0 flex-1 rounded-[10px] border border-[var(--k-line)] bg-white px-3 text-sm text-[var(--k-ink)] focus:border-[var(--k-petrol)] focus:outline-none sm:max-w-[360px]";
 
 /**
  * Distribusi Tiket (fitur 12): PM memilih divisi untuk tiket proyeknya,
- * lalu sistem memilih PIC otomatis di divisi itu.
+ * lalu sistem memilih PIC otomatis di divisi itu. Tampilan kartu (redesign §6.9).
  */
 export default function DistributionBoard({ data, onChanged, now }: { data: Distribution; onChanged: () => void; now?: Date }) {
   const [choice, setChoice] = useState<Record<number, string>>({});
@@ -52,139 +50,103 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {message && (
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{message}</p>
+        <p className="rounded-[10px] border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{message}</p>
       )}
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-            <Inbox className="size-4" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-xs font-bold uppercase tracking-widest text-slate-600">Menunggu distribusi</h2>
-            <p className="mt-0.5 text-xs text-slate-400">Pilih divisi, lalu sistem memilih PIC di divisi itu.</p>
-          </div>
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">{data.waiting.length}</span>
-        </header>
-        <div className="overflow-x-auto">
-          <table className={RT.table}>
-            <thead className={RT.head}>
-              <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
-                <th className="px-5 py-3 font-semibold">Tiket</th>
-                <th className="px-5 py-3 font-semibold">Proyek</th>
-                <th className="px-5 py-3 font-semibold">Prioritas</th>
-                <th className="px-5 py-3 font-semibold">Menunggu</th>
-                <th className="px-5 py-3 font-semibold">Divisi</th>
-                <th className="px-5 py-3" />
-              </tr>
-            </thead>
-            <tbody className={RT.body}>
-              {data.waiting.length === 0 ? (
-                <tr className={RT.emptyRow}>
-                  <td colSpan={6} className={cn(RT.emptyCell, "px-4 py-6 text-center text-slate-500")}>
-                    Semua tiket sudah didistribusikan.
-                  </td>
-                </tr>
-              ) : (
-                data.waiting.map((t) => {
-                  const label = t.ticket_number ?? `#${t.id}`;
-                  return (
-                    <tr key={t.id} className={RT.row}>
-                      <td className={RT.main}>
-                        <span className="block font-mono text-xs text-teal-700">{label}</span>
-                        <Link href={`/portal/tickets/${t.id}`} className="font-semibold text-slate-900 hover:text-teal-700 hover:underline">
-                          {t.subject}
-                        </Link>
-                        {t.organization && <span className="block text-xs text-slate-500">{t.organization}</span>}
-                      </td>
-                      <td className={cn(RT.cell, "text-slate-700")}>{t.project}</td>
-                      <td className={RT.cell}><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", PRIORITY_CLS[t.priority] ?? PRIORITY_CLS.low)}>{priorityLabel(t.priority)}</span></td>
-                      <td className={cn(RT.cell, "tabular-nums")}>{waitingLabel(t.created_at, now)}</td>
-                      <td className={cn(RT.cell, "min-w-0 flex-1 md:flex-none")}>
-                        <select
-                          aria-label={`Divisi untuk ${label}`}
-                          className={selectCls}
-                          value={choice[t.id] ?? ""}
-                          onChange={(e) => setChoice((c) => ({ ...c, [t.id]: e.target.value }))}
-                        >
-                          <option value="">Pilih divisi…</option>
-                          {t.team_groups.map((g) => (
-                            <option key={g.id} value={g.id}>
-                              {g.name}
-                            </option>
-                          ))}
-                          {/* Masalah di luar proyek: teruskan ke divisi produk tiket. */}
-                          {t.product_team && !t.team_groups.some((g) => g.id === t.product_team!.id) && (
-                            <option value={t.product_team.id}>
-                              {`Sesuai produk: ${t.product_name ?? "produk"} → ${t.product_team.name}`}
-                            </option>
-                          )}
-                        </select>
-                        {rowError[t.id] && <p className="mt-1 text-xs text-rose-700">{rowError[t.id]}</p>}
-                      </td>
-                      <td className={RT.cell}>
-                        <button
-                          type="button"
-                          className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
-                          disabled={busy === t.id}
-                          onClick={() => distribute(t.id, label)}
-                        >
-                          Distribusikan
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+      <section>
+        <div className="flex items-baseline justify-between gap-3 border-b-2 border-[var(--k-ink)] pb-2.5">
+          <h2 className="text-[22px] font-bold tracking-[-0.02em]">Menunggu distribusi</h2>
+          <span className="text-sm text-[var(--k-muted)]">Pilih divisi, lalu sistem memilih PIC di divisi itu.</span>
         </div>
-      </section>
-
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-600">
-            <Send className="size-4" />
+        {data.waiting.length === 0 ? (
+          <p className="py-8 text-[var(--k-muted)]">Semua tiket sudah didistribusikan.</p>
+        ) : (
+          <div className="mt-4 flex flex-col gap-4">
+            {data.waiting.map((t) => {
+              const label = t.ticket_number ?? `#${t.id}`;
+              // Masalah di luar proyek: produk ditangani divisi yang tidak ada di proyek.
+              const outside = t.product_team && !t.team_groups.some((g) => g.id === t.product_team!.id) ? t.product_team : null;
+              return (
+                <article key={t.id} className="rounded-[14px] border border-[var(--k-line)] bg-white p-5">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                    <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold", PRIORITY_CLS[t.priority] ?? PRIORITY_CLS.low)}>
+                      {priorityLabel(t.priority)}
+                    </span>
+                    <span className="tabular-nums text-[var(--k-muted)]">menunggu {waitingLabel(t.created_at, now)}</span>
+                    <span className="font-mono text-xs text-[var(--k-muted)]">{label}</span>
+                  </div>
+                  <Link href={`/portal/tickets/${t.id}`} className="mt-2 block break-words text-base font-bold text-[var(--k-ink)] hover:text-[var(--k-petrol)] hover:underline">
+                    {t.subject}
+                  </Link>
+                  <p className="mt-0.5 text-[13.5px] text-[var(--k-muted)]">
+                    {[t.organization, t.project].filter(Boolean).join(" · ")}
+                  </p>
+                  {outside && (
+                    <p className="mt-3 rounded-[10px] bg-[#fdf1dc] px-3 py-2 text-[13.5px] text-[#8a5a10]">
+                      {`Produk ${t.product_name ?? "tiket ini"} ditangani ${outside.name}, yang bukan divisi proyek ini.`}
+                    </p>
+                  )}
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label={`Divisi untuk ${label}`}
+                      className={selectCls}
+                      value={choice[t.id] ?? ""}
+                      onChange={(e) => setChoice((c) => ({ ...c, [t.id]: e.target.value }))}
+                    >
+                      <option value="">Pilih divisi…</option>
+                      {t.team_groups.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                      {/* Masalah di luar proyek: teruskan ke divisi produk tiket. */}
+                      {outside && <option value={outside.id}>{`Sesuai produk: ${t.product_name ?? "produk"} → ${outside.name}`}</option>}
+                    </select>
+                    <button
+                      type="button"
+                      className="h-10 rounded-[10px] bg-[var(--k-petrol)] px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                      disabled={busy === t.id}
+                      onClick={() => distribute(t.id, label)}
+                    >
+                      Distribusikan
+                    </button>
+                  </div>
+                  {rowError[t.id] && <p className="mt-2 text-sm text-[var(--k-signal)]">{rowError[t.id]}</p>}
+                </article>
+              );
+            })}
           </div>
-          <h2 className="text-xs font-bold uppercase tracking-widest text-slate-600">Sudah didistribusikan hari ini</h2>
-        </header>
-        <table className={RT.table}>
-          <thead className={RT.head}>
-            <tr className="bg-slate-50/70 text-left text-[11px] uppercase tracking-widest text-slate-500">
-              <th className="px-5 py-3 font-semibold">Tiket</th>
-              <th className="px-5 py-3 font-semibold">Subjek</th>
-              <th className="px-5 py-3 font-semibold">Divisi</th>
-              <th className="px-5 py-3 font-semibold">PIC otomatis</th>
-            </tr>
-          </thead>
-          <tbody className={RT.body}>
-            {data.done_today.length === 0 ? (
-              <tr className={RT.emptyRow}>
-                <td colSpan={4} className={cn(RT.emptyCell, "px-4 py-4 text-slate-500")}>
-                  Belum ada.
-                </td>
-              </tr>
-            ) : (
-              data.done_today.map((d) => (
-                <tr key={d.ticket_id} className={RT.row}>
-                  <td className={cn(RT.main, "font-mono text-xs text-teal-700")}>{d.ticket_number ?? `#${d.ticket_id}`}</td>
-                  <td className={cn(RT.main, "font-semibold text-slate-900")}>
-                    <Link href={`/portal/tickets/${d.ticket_id}`} className="hover:text-teal-700 hover:underline">
-                      {d.subject ?? "–"}
-                    </Link>
-                  </td>
-                  <td className={RT.cell}>{d.team ?? "–"}</td>
-                  <td className={RT.cell}>{d.pic ?? "Menunggu anggota tersedia"}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+        )}
       </section>
 
-      <p className="text-xs text-slate-500">Tiket proyek Anda masuk ke sini dulu. Setelah Anda memilih divisi, sistem memilih PIC yang paling sedikit memegang tiket.</p>
+      <section>
+        <h2 className="border-b-2 border-[var(--k-ink)] pb-2.5 text-[22px] font-bold tracking-[-0.02em]">
+          {`Sudah didistribusikan hari ini · ${data.done_today.length}`}
+        </h2>
+        {data.done_today.length === 0 ? (
+          <p className="py-4 text-[var(--k-muted)]">Belum ada.</p>
+        ) : (
+          <ul>
+            {data.done_today.map((d) => (
+              <li key={d.ticket_id} className="flex flex-col gap-1 border-b border-[var(--k-line)] py-3 sm:flex-row sm:items-center sm:justify-between">
+                <span className="min-w-0">
+                  <span className="mr-2 font-mono text-xs text-[var(--k-muted)]">{d.ticket_number ?? `#${d.ticket_id}`}</span>
+                  <Link href={`/portal/tickets/${d.ticket_id}`} className="font-semibold text-[var(--k-ink)] hover:text-[var(--k-petrol)] hover:underline">
+                    {d.subject ?? "–"}
+                  </Link>
+                </span>
+                <span className="text-sm text-[var(--k-muted)]">
+                  {d.team ?? "–"} · {d.pic ? `PIC ${d.pic}` : "Menunggu anggota tersedia"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <p className="text-xs text-[var(--k-muted)]">Tiket proyek Anda masuk ke sini dulu. Setelah Anda memilih divisi, sistem memilih PIC yang paling sedikit memegang tiket.</p>
     </div>
   );
 }

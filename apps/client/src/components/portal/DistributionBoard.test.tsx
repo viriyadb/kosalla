@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 import DistributionBoard from "./DistributionBoard";
-import { expectCardsOnPhone } from "@/test/responsive";
 import { distributeTicket, type Distribution } from "@/lib/projects";
 
 vi.mock("@/lib/projects", async (orig) => {
@@ -34,17 +33,21 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("DistributionBoard", () => {
-  it("lists waiting tickets with project divisions and what was distributed today", () => {
+  it("lists waiting tickets as cards with priority, waiting time, project and today's list", () => {
     render(<DistributionBoard data={data} onChanged={vi.fn()} now={new Date("2026-12-01T03:00:00Z")} />);
 
-    const row = screen.getByText("Integrasi API timeout").closest("tr") as HTMLElement;
-    expect(within(row).getByText("Migrasi Data Gudang")).toBeTruthy();
-    expect(within(row).getByText("2 jam")).toBeTruthy();
-    const select = within(row).getByLabelText("Divisi untuk TCK-11") as HTMLSelectElement;
+    const card = screen.getByText("Integrasi API timeout").closest("article") as HTMLElement;
+    expect(within(card).getByText("Migrasi Data Gudang", { exact: false })).toBeTruthy();
+    expect(within(card).getByText("PT A", { exact: false })).toBeTruthy();
+    expect(within(card).getByText("Tinggi")).toBeTruthy();
+    expect(within(card).getByText("menunggu 2 jam")).toBeTruthy();
+    const select = within(card).getByLabelText("Divisi untuk TCK-11") as HTMLSelectElement;
     expect(Array.from(select.options).map((o) => o.text)).toEqual(["Pilih divisi…", "Divisi Aplikasi", "Divisi Database"]);
-    expect(screen.getByText("Sari Wulandari")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Sudah didistribusikan hari ini · 1" })).toBeTruthy();
+    expect(screen.getByText("Sari Wulandari", { exact: false })).toBeTruthy();
     expect(screen.getByText("Laporan stok kosong")).toBeTruthy();
     expect(screen.getByText("Tiket proyek Anda masuk ke sini dulu. Setelah Anda memilih divisi, sistem memilih PIC yang paling sedikit memegang tiket.")).toBeTruthy();
+    expect(screen.queryByText(/bukan divisi proyek ini/)).toBeNull();
   });
 
   it("asks for a division first, then distributes and reports the PIC", async () => {
@@ -53,7 +56,7 @@ describe("DistributionBoard", () => {
     render(<DistributionBoard data={data} onChanged={onChanged} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Distribusikan" }));
-    const row = screen.getByText("Integrasi API timeout").closest("tr") as HTMLElement;
+    const row = screen.getByText("Integrasi API timeout").closest("article") as HTMLElement;
     expect(within(row).getByText("Pilih divisi dulu.")).toBeTruthy();
     expect(distributeTicket).not.toHaveBeenCalled();
 
@@ -70,11 +73,10 @@ describe("DistributionBoard", () => {
     expect(screen.getByText("Semua tiket sudah didistribusikan.")).toBeTruthy();
   });
 
-  it("shows the queue and today's list as cards on phones (revisi T6)", () => {
+  it("tidak memakai tabel (kartu juga nyaman di HP)", () => {
     const { container } = render(<DistributionBoard data={data} onChanged={vi.fn()} />);
-    const tables = container.querySelectorAll("table");
-    expectCardsOnPhone(tables[0]);
-    expect(tables[0].querySelector("tbody tr select")).not.toBeNull();
+    expect(container.querySelector("table")).toBeNull();
+    expect(container.querySelectorAll("article")).toHaveLength(1);
   });
 
   it("shows a server error inside the ticket's own row (revisi T13)", async () => {
@@ -84,7 +86,7 @@ describe("DistributionBoard", () => {
     fireEvent.change(screen.getByLabelText("Divisi untuk TCK-11"), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Distribusikan" }));
 
-    const row = screen.getByText("Integrasi API timeout").closest("tr") as HTMLElement;
+    const row = screen.getByText("Integrasi API timeout").closest("article") as HTMLElement;
     expect(await within(row).findByText("Tiket ini sudah didistribusikan.")).toBeTruthy();
   });
 
@@ -99,6 +101,7 @@ describe("DistributionBoard", () => {
     const texts = Array.from(select.options).map((o) => o.text);
     expect(texts).toContain("Sesuai produk: Oracle Database → Divisi Oracle");
     expect(Array.from(select.options).find((o) => o.text.startsWith("Sesuai produk"))?.value).toBe("7");
+    expect(screen.getByText("Produk Oracle Database ditangani Divisi Oracle, yang bukan divisi proyek ini.")).toBeTruthy();
   });
 
   it("tidak menggandakan pilihan bila divisi produk sudah divisi proyek", () => {
