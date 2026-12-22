@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AtSign, Clock, Flag, Inbox, Loader2, Ticket } from "lucide-react";
-import { StatCard } from "@/components/admin/ui";
+import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import MyTicketsTable from "@/components/portal/MyTicketsTable";
 import DistributionQueueBanner from "@/components/portal/DistributionQueueBanner";
 import { getMyTickets, myTicketStats, type MyTicketLists } from "@/lib/my-tickets";
@@ -10,10 +10,26 @@ import { cn } from "@/lib/utils";
 
 type Tab = "held" | "mentioned";
 
+function Stat({ value, label, tone }: { value: number | string; label: string; tone?: "late" | "petrol" }) {
+  return (
+    <div>
+      <span
+        className={cn(
+          "block text-[38px] font-extrabold leading-none tracking-[-0.04em] tabular-nums",
+          tone === "late" && "text-[var(--k-signal)]",
+          tone === "petrol" && "text-[var(--k-petrol)]",
+        )}
+      >
+        {value}
+      </span>
+      <span className="text-[var(--k-muted)]">{label}</span>
+    </div>
+  );
+}
+
 /**
- * Tiket Saya (fitur 13 fase 2): tiket aktif yang dipegang staf yang login,
- * dan tab "Disebut di tiket" (fitur 14) untuk tiket tempat ia disebut rekan.
- * Tampilan mengikuti Ticket History: kartu angka, tab bergaris bawah, tabel di dalam kartu.
+ * Tiket Saya (fitur 13 fase 2; redesign "Lacak tiket" §6.7): tiket aktif yang dipegang staf
+ * yang login + tab "Disebut di tiket" (fitur 14). Kolom Giliran = SLA berjalan; kanan angka ringkas.
  */
 export default function MyTicketsPage() {
   const [lists, setLists] = useState<MyTicketLists | null>(null);
@@ -31,65 +47,82 @@ export default function MyTicketsPage() {
     { key: "mentioned", label: "Disebut di tiket" },
   ];
   const s = lists ? myTicketStats(lists) : null;
+  const pm = lists?.awaitingDistribution ?? null;
 
   return (
-    <div className="space-y-6">
-      {/* Revisi B6: PM melihat antrean distribusinya sebagai kartu pertama. */}
-      <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", lists?.awaitingDistribution ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
-        {lists?.awaitingDistribution && (
-          <StatCard icon={<Inbox className="size-5" />} tone="amber" value={lists.awaitingDistribution.count} label="Menunggu distribusi" />
-        )}
-        <StatCard icon={<Ticket className="size-5" />} tone="teal" value={s ? s.held : "…"} label="Dipegang" />
-        <StatCard icon={<Flag className="size-5" />} tone="rose" value={s ? s.high : "…"} label="Prioritas tinggi" />
-        <StatCard icon={<Clock className="size-5" />} tone="amber" value={s ? s.waitingOverDay : "…"} label="Menunggu balasan Anda > 1 hari" />
-        <StatCard icon={<AtSign className="size-5" />} tone="sky" value={s ? s.mentioned : "…"} label="Disebut di tiket" />
-      </div>
+    <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_250px]">
+      <main className="min-w-0 space-y-6">
+        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Tiket Saya</h1>
 
-      <DistributionQueueBanner data={lists?.awaitingDistribution} />
+        {/* Revisi B6: PM melihat antrean distribusinya paling atas. */}
+        <DistributionQueueBanner data={pm} />
 
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+        {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 px-5 pt-3">
-          <div role="tablist" className="flex gap-1">
-            {tabs.map((t) => {
-              const active = tab === t.key;
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setTab(t.key)}
-                  className={cn(
-                    "-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
-                    active ? "border-teal-600 text-teal-700" : "border-transparent text-slate-500 hover:text-slate-700"
-                  )}
-                >
-                  {t.label}
-                  {lists && (
-                    <span className={cn("rounded-full px-1.5 py-0.5 text-xs font-semibold", active ? "bg-teal-100 text-teal-700" : "bg-slate-100 text-slate-600")}>
-                      {lists[t.key].length}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+        <div>
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[var(--k-ink)]">
+            <div role="tablist" className="flex gap-1">
+              {tabs.map((t) => {
+                const active = tab === t.key;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setTab(t.key)}
+                    className={cn(
+                      "-mb-[2px] flex items-center gap-1.5 border-b-[3px] px-3 py-2.5 text-[15px] font-bold transition-colors",
+                      active ? "border-[var(--k-petrol)] text-[var(--k-ink)]" : "border-transparent text-[var(--k-muted)] hover:text-[var(--k-ink)]",
+                    )}
+                  >
+                    {t.label}{" "}
+                    {lists && (
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums",
+                          active ? "bg-[var(--k-petrol-2)] text-[var(--k-petrol)]" : "bg-[var(--k-paper)] text-[var(--k-muted)]",
+                        )}
+                      >
+                        {lists[t.key].length}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="pb-2.5 text-xs text-[var(--k-muted)]">
+              {tab === "mentioned"
+                ? 'Tiket di "Disebut" hilang sendiri setelah Anda menanggapi'
+                : "Prioritas tertinggi dulu, lalu yang paling lama menunggu"}
+            </span>
           </div>
-          <span className="pb-3 text-xs text-slate-400">
-            {tab === "mentioned"
-              ? 'Tiket di "Disebut" hilang sendiri setelah Anda menanggapi'
-              : "Prioritas tertinggi dulu, lalu yang paling lama menunggu"}
-          </span>
+          {lists === null && !error ? (
+            <div className="flex justify-center p-8">
+              <Loader2 className="h-5 w-5 animate-spin text-[var(--k-muted)]" />
+            </div>
+          ) : (
+            lists && <MyTicketsTable mode={tab} rows={lists[tab]} />
+          )}
         </div>
-        {lists === null && !error ? (
-          <div className="flex justify-center p-8">
-            <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+      </main>
+
+      <aside className="flex flex-col gap-7 pt-1.5">
+        <div className="grid grid-cols-2 gap-[18px]">
+          <Stat value={s ? s.held : "…"} label="dipegang" />
+          <Stat value={s ? s.late : "…"} label="lewat SLA" tone={s && s.late > 0 ? "late" : undefined} />
+          <Stat value={s ? s.high : "…"} label="prioritas tinggi" />
+          <Stat value={s ? s.mentioned : "…"} label="disebut di tiket" />
+        </div>
+        {pm && (
+          <div className="border-t border-[var(--k-line)] pt-5">
+            <Stat value={pm.count} label="menunggu distribusi" tone="petrol" />
+            <Link href="/portal/distribution" className="mt-3 block font-semibold text-[var(--k-petrol)] hover:underline">
+              Buka Distribusi Tiket
+            </Link>
           </div>
-        ) : (
-          lists && <MyTicketsTable mode={tab} rows={lists[tab]} />
         )}
-      </div>
+      </aside>
     </div>
   );
 }

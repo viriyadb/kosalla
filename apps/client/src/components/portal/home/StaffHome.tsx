@@ -4,15 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import TicketTrack from "@/components/portal/TicketTrack";
 import TopTopicsCard from "@/components/ai-topics/TopTopicsCard";
-import { slaLabel } from "@/lib/sla-label";
+import { SLA_TONE_CLS, slaLabel } from "@/lib/sla-label";
 import { activityNote, formatMinutes, getStaffHome, greetingFor, type StaffHome as Home } from "@/lib/portal-home";
 
-const TONE: Record<string, string> = {
-  late: "text-[var(--k-signal)]",
-  soon: "text-[#8a5a10]",
-  muted: "text-[var(--k-muted)] font-medium",
-  work: "text-[var(--k-petrol)]",
-};
+const TONE = SLA_TONE_CLS;
 
 /** 240 → "4 jam", 90 → "1j 30m". */
 function targetText(m: number): string {

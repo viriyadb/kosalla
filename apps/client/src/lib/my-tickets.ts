@@ -1,5 +1,6 @@
 // Paket penugasan (fase 2): Tiket Saya (fitur 13).
 import { apiFetch } from "@/lib/api";
+import type { RunningSla } from "@/lib/sla-label";
 
 export type MyTicket = {
   id: number;
@@ -12,6 +13,8 @@ export type MyTicket = {
   last_public_from: "customer" | "viriya" | null;
   /** Tiket Internal staf Viriya ke tim tujuan (RND). */
   is_internal?: boolean;
+  /** Giliran SLA berjalan (redesign §6.7); null = tiket internal / tanpa giliran. */
+  sla?: RunningSla | null;
   /** Hanya di daftar "Disebut di tiket" (fitur 14): penyebut terbaru. */
   mentioned_by?: string | null;
   mentioned_at?: string | null;
@@ -47,12 +50,13 @@ export function lastSenderLabel(from: MyTicket["last_public_from"]): string {
   return "Belum ada balasan";
 }
 
-/** Angka kartu Tiket Saya: dipegang, prioritas tinggi, menunggu lebih dari sehari, disebut. */
+/** Angka ringkas Tiket Saya: dipegang, prioritas tinggi, lewat SLA, menunggu lebih dari sehari, disebut. */
 export function myTicketStats(lists: MyTicketLists, now: Date = new Date()) {
   const dayAgo = now.getTime() - 24 * 60 * 60 * 1000;
   return {
     held: lists.held.length,
     high: lists.held.filter((t) => t.priority === "high").length,
+    late: lists.held.filter((t) => t.sla?.side === "viriya" && t.sla.late).length,
     // Revisi B14: hanya giliran Viriya (customer terakhir membalas / belum ada balasan).
     waitingOverDay: lists.held.filter(
       (t) => t.last_public_from !== "viriya" && t.waiting_since !== null && new Date(t.waiting_since).getTime() <= dayAgo

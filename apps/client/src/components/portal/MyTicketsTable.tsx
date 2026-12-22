@@ -5,6 +5,7 @@ import { lastSenderLabel, waitingLabel, type MyTicket } from "@/lib/my-tickets";
 import { cn } from "@/lib/utils";
 import { RT } from "@/lib/responsive-table";
 import { PRIORITY_CLS, priorityLabel } from "@/lib/priority";
+import { SLA_TONE_CLS, slaLabel } from "@/lib/sla-label";
 
 const SENDER_CLS: Record<string, string> = {
   customer: "bg-amber-50 text-amber-700 border-amber-200",
@@ -14,6 +15,7 @@ const SENDER_CLS: Record<string, string> = {
 /**
  * Tabel Tiket Saya (fitur 13). Urutan dari server: prioritas, lalu paling lama menunggu.
  * mode "mentioned" (fitur 14): kolom terakhir = siapa yang menyebut.
+ * Kolom Giliran (redesign §6.7): giliran SLA berjalan; tiket internal "Tanpa SLA".
  */
 export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyTicket[]; now?: Date; mode?: "held" | "mentioned" }) {
   const mentioned = mode === "mentioned";
@@ -33,6 +35,7 @@ export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyT
             <th className="px-5 py-3 font-semibold">Tiket</th>
             <th className="px-5 py-3 font-semibold">Organisasi</th>
             <th className="px-5 py-3 font-semibold">Prioritas</th>
+            <th className="px-5 py-3 font-semibold">Giliran</th>
             <th className="px-5 py-3 font-semibold">Menunggu</th>
             <th className="px-5 py-3 font-semibold">{mentioned ? "Disebut oleh" : "Terakhir"}</th>
           </tr>
@@ -57,6 +60,9 @@ export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyT
                   {priorityLabel(t.priority)}
                 </span>
               </td>
+              <td className={RT.cell}>
+                <SlaCell sla={t.is_internal ? null : t.sla} />
+              </td>
               <td className={cn(RT.cell, "tabular-nums text-slate-700")}>{waitingLabel(t.waiting_since, now)}</td>
               <td className={RT.cell}>
                 {mentioned ? (
@@ -74,5 +80,14 @@ export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyT
         </tbody>
       </table>
     </div>
+  );
+}
+
+function SlaCell({ sla }: { sla: MyTicket["sla"] }) {
+  const label = slaLabel(sla);
+  return (
+    <span data-tone={label.tone} className={cn("whitespace-nowrap text-[13.5px] font-bold tabular-nums", SLA_TONE_CLS[label.tone])}>
+      {label.text}
+    </span>
   );
 }

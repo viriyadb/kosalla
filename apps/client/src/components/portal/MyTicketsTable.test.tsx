@@ -68,4 +68,21 @@ describe("MyTicketsTable", () => {
     expect(within(body[1]).getByText("Internal")).toBeTruthy();
     expect(within(body[0]).queryByText("Internal")).toBeNull();
   });
+  it("kolom Giliran memakai label SLA; lewat SLA bertanda late; tiket internal Tanpa SLA", () => {
+    const withSla: MyTicket[] = [
+      { ...rows[0], sla: { side: "viriya", minutes_left: -10, late: true } },
+      { ...rows[1], sla: { side: "customer", minutes_left: 2000, late: false } },
+      { id: 22, ticket_number: "INT-20261217-0002", subject: "EROR EUY", priority: "normal", status: "open",
+        organization: "Viriya (uji)", waiting_since: "2026-11-30T03:00:00Z", last_public_from: null, is_internal: true, sla: null },
+    ];
+    render(<MyTicketsTable rows={withSla} now={new Date("2026-12-01T03:00:00Z")} />);
+
+    expect(screen.getByRole("columnheader", { name: "Giliran" })).toBeTruthy();
+    const body = screen.getAllByRole("row").slice(1);
+    const late = within(body[0]).getByText("Lewat 10 mnt");
+    expect(late.getAttribute("data-tone")).toBe("late");
+    expect(within(body[1]).getByText("Giliran customer")).toBeTruthy();
+    expect(within(body[2]).getByText("Internal")).toBeTruthy();
+    expect(within(body[2]).getByText("Tanpa SLA")).toBeTruthy();
+  });
 });

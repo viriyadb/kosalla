@@ -16,3 +16,11 @@ export function slaLabel(sla: RunningSla | null | undefined): { text: string; to
   if (sla.late || left < 0) return { text: `Lewat ${span(Math.abs(left))}`, tone: "late" };
   return { text: `${span(left)} lagi`, tone: left <= 60 ? "soon" : "muted" };
 }
+
+/** Warna teks per nada label (beranda staf, Tiket Saya). */
+export const SLA_TONE_CLS: Record<ReturnType<typeof slaLabel>["tone"], string> = {
+  late: "text-[var(--k-signal)]",
+  soon: "text-[#8a5a10]",
+  muted: "text-[var(--k-muted)] font-medium",
+  work: "text-[var(--k-petrol)]",
+};
