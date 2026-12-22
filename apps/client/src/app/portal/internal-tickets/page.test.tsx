@@ -14,7 +14,9 @@ import InternalTicketsPage from "./page";
 describe("Tiket Internal: daftar", () => {
   beforeEach(() => list.mockReset().mockResolvedValue([
     { id: 1, ticket_number: "INT-20261217-0003", subject: "Ekspor Excel SATI gagal", product_name: "SATI",
-      assignee_name: "Rafi RND", reporter_name: "Dimas", status: "open", priority: "high", updated_at: "2026-12-17T02:12:00Z" },
+      assignee_name: "Rafi RND", reporter_name: "Dimas", reporter_team: "Sol&Dev", status: "open", priority: "high", updated_at: "2026-12-17T02:12:00Z" },
+    { id: 2, ticket_number: "INT-20261217-0004", subject: "Login SATI lambat", product_name: "SATI",
+      assignee_name: null, reporter_name: "Sari", reporter_team: null, status: "closed", priority: "normal", updated_at: "2026-12-17T03:00:00Z" },
   ]));
 
   it("menampilkan tiket saya lalu tab divisi", async () => {
@@ -47,5 +49,18 @@ describe("Tiket Internal: daftar", () => {
   it("tombol buat memakai nama tim tujuan", async () => {
     render(<InternalTicketsPage />);
     expect(await screen.findByRole("link", { name: /Buat tiket ke RND/ })).toBeTruthy();
+  });
+  it("baris memakai jalur status ungu, tanda pelapor + divisi, dan ringkasan", async () => {
+    render(<InternalTicketsPage />);
+    await screen.findByText("Ekspor Excel SATI gagal");
+
+    expect(screen.getByRole("heading", { name: "Tiket Internal" })).toBeTruthy();
+    const tracks = screen.getAllByRole("img", { name: /^Status:/ });
+    expect(tracks.map((t) => t.getAttribute("aria-label"))).toEqual(["Status: Dikerjakan", "Status: Selesai"]);
+    expect(tracks.every((t) => t.getAttribute("data-tone") === "violet")).toBe(true);
+    expect(screen.getByText("Pelapor · Sol&Dev")).toBeTruthy();
+    expect(screen.getByText("Pelapor")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Detail tiket" })[0].getAttribute("href")).toBe("/portal/tickets/1");
+    expect(screen.getByText("2 tiket · 1 dikerjakan · 1 selesai")).toBeTruthy();
   });
 });

@@ -182,4 +182,21 @@ class InternalTicketApiTest extends ApiTestCase
 
         $this->getJson("/api/portal/tickets/{$t->id}")->assertOk()->assertJsonPath('data.reporter_team', 'Sol&Dev');
     }
+
+    public function test_daftar_membawa_divisi_aktif_pelapor(): void
+    {
+        $qa = TeamGroup::factory()->create(['name' => 'QA', 'is_active' => true]);
+        $qa->users()->attach($this->reporter->id, ['role' => 'engineer-staff', 'is_active' => true]);
+        $nonaktif = TeamGroup::factory()->create(['name' => 'Lama', 'is_active' => true]);
+        $nonaktif->users()->attach($this->reporter->id, ['role' => 'engineer-staff', 'is_active' => false]);
+        $loner = $this->staffIn(null);
+        $a = Ticket::factory()->create(['organization_id' => $this->viriya->id, 'created_by' => $this->reporter->id, 'team_group_id' => $this->rnd->id, 'is_internal' => true]);
+        $b = Ticket::factory()->create(['organization_id' => $this->viriya->id, 'created_by' => $loner->id, 'team_group_id' => $this->rnd->id, 'is_internal' => true]);
+        Sanctum::actingAs($this->rndMember);
+
+        $rows = collect($this->getJson('/api/portal/internal-tickets?scope=division')->assertOk()->json('data'))->keyBy('id');
+
+        $this->assertSame('QA, Sol&Dev', $rows[$a->id]['reporter_team']);
+        $this->assertNull($rows[$b->id]['reporter_team']);
+    }
 }

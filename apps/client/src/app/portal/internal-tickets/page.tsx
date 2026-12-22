@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import TicketTrack from "@/components/portal/TicketTrack";
+import { ticketStage } from "@/lib/ticket-stage";
+import { cn } from "@/lib/utils";
 import {
   getInternalOptions,
   listInternalTickets,
@@ -17,13 +20,10 @@ const TABS: { scope: InternalScope; label: string; targetOnly?: boolean }[] = [
   { scope: "division", label: "Semua tiket internal divisi saya" },
 ];
 
-/** Status 3 tahap (sama dengan beranda): Diterima → Dikerjakan → Selesai. */
-function statusOf(t: InternalTicketRow): { label: string; cls: string } {
-  if (["closed", "resolved"].includes(t.status)) return { label: "Selesai", cls: "bg-green-100 text-green-800" };
-  if (t.assignee_name) return { label: "Dikerjakan", cls: "bg-blue-50 text-blue-700" };
-  return { label: "Diterima", cls: "bg-slate-100 text-slate-600" };
-}
+/** Tahap 3 langkah dari status + PIC (sama dengan beranda). */
+const stageOf = (t: InternalTicketRow) => ticketStage({ status: t.status, assigned_to: t.assignee_name ? 1 : null });
 
+/** Tiket Internal (redesign §6.10): aksen ungu, jalur status ungu, tanda pelapor + divisi. */
 export default function InternalTicketsPage() {
   const [scope, setScope] = useState<InternalScope>("mine");
   const [rows, setRows] = useState<InternalTicketRow[]>([]);
@@ -53,80 +53,94 @@ export default function InternalTicketsPage() {
   }, [scope]);
 
   const target = opts?.target_team?.name;
+  const stages = rows.map(stageOf);
+  const working = stages.filter((s) => s === "dikerjakan").length;
+  const done = stages.filter((s) => s === "selesai").length;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">
-          Laporkan bug di produk milik Viriya ke {target ?? "tim tujuan"}. Tiket internal tidak terlihat oleh customer.
-        </p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Tiket Internal</h1>
+          <p className="mt-2 text-[var(--k-muted)]">
+            Laporkan bug di produk milik Viriya ke {target ?? "tim tujuan"}. Tiket internal tidak terlihat oleh customer.
+          </p>
+        </div>
         <Link
           href="/portal/internal-tickets/new"
-          className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+          className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--k-violet,#6d4fc2)] px-4 py-2.5 font-semibold text-white hover:opacity-90"
         >
           <Plus className="size-4" />
           {target ? `Buat tiket ke ${target}` : "Buat tiket internal"}
         </Link>
       </div>
 
-      <div className="flex gap-2">
-        {TABS.filter((t) => !t.targetOnly || opts?.is_target_member).map((t) => (
-          <button
-            key={t.scope}
-            type="button"
-            onClick={() => setScope(t.scope)}
-            className={
-              scope === t.scope
-                ? "rounded-lg bg-teal-50 px-3 py-1.5 text-sm font-semibold text-teal-700"
-                : "rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100"
-            }
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-2">
+        {TABS.filter((t) => !t.targetOnly || opts?.is_target_member).map((t) => {
+          const active = scope === t.scope;
+          return (
+            <button
+              key={t.scope}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setScope(t.scope)}
+              className={cn(
+                "rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
+                active
+                  ? "border-[var(--k-violet,#6d4fc2)] bg-[var(--k-violet-2,#efeafb)] text-[var(--k-violet,#6d4fc2)]"
+                  : "border-[var(--k-line)] bg-white text-[var(--k-muted)] hover:text-[var(--k-ink)]",
+              )}
+            >
+              {t.label}
+            </button>
+          );
+        })}
       </div>
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-4 py-3">No. tiket</th>
-              <th className="px-4 py-3">Judul</th>
-              <th className="px-4 py-3">Produk</th>
-              <th className="px-4 py-3">PIC</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Diperbarui</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400">Memuat...</td></tr>
-            ) : rows.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400">Belum ada tiket internal.</td></tr>
-            ) : (
-              rows.map((t) => {
-                const s = statusOf(t);
-                return (
-                  <tr key={t.id} className="border-t border-slate-100">
-                    <td className="px-4 py-3 font-semibold text-teal-700">
-                      <Link href={`/portal/tickets/${t.id}`}>{t.ticket_number}</Link>
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">
-                      <Link href={`/portal/tickets/${t.id}`}>{t.subject}</Link>
-                    </td>
-                    <td className="px-4 py-3">{t.product_name ?? "-"}</td>
-                    <td className="px-4 py-3">{t.assignee_name ?? <span className="text-slate-400">Dipilih otomatis</span>}</td>
-                    <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.cls}`}>{s.label}</span></td>
-                    <td className="px-4 py-3 text-slate-500">{new Date(t.updated_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+      <div className="border-t-2 border-[var(--k-ink)]">
+        {loading ? (
+          <p className="py-8 text-[var(--k-muted)]">Memuat…</p>
+        ) : rows.length === 0 ? (
+          <p className="py-8 text-[var(--k-muted)]">Belum ada tiket internal.</p>
+        ) : (
+          rows.map((t, i) => (
+            <div key={t.id} className="grid items-center gap-5 border-b border-[var(--k-line)] py-5 md:grid-cols-[minmax(0,1fr)_270px_112px]">
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="break-words text-base font-bold">{t.subject}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-[var(--k-muted)]">
+                  <span className="font-mono text-xs">{t.ticket_number}</span>
+                  <span>·</span>
+                  <span>{t.product_name ?? "-"}</span>
+                  <span>·</span>
+                  <span>PIC</span>
+                  {t.assignee_name ? <span className="font-semibold text-[var(--k-ink)]">{t.assignee_name}</span> : <span>dipilih otomatis</span>}
+                </span>
+                <span className="flex flex-wrap items-center gap-2 text-[13px]">
+                  <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700">
+                    {t.reporter_team ? `Pelapor · ${t.reporter_team}` : "Pelapor"}
+                  </span>
+                  <span className="text-[var(--k-muted)]">{t.reporter_name ?? "-"}</span>
+                </span>
+              </div>
+              <TicketTrack stage={stages[i]} tone="violet" />
+              <Link
+                href={`/portal/tickets/${t.id}`}
+                className="whitespace-nowrap rounded-[10px] border border-[var(--k-violet,#6d4fc2)] px-4 py-2.5 text-center font-semibold text-[var(--k-violet,#6d4fc2)] hover:bg-[var(--k-violet-2,#efeafb)]"
+              >
+                Detail tiket
+              </Link>
+            </div>
+          ))
+        )}
       </div>
+
+      {!loading && rows.length > 0 && (
+        <p className="rounded-[14px] bg-[var(--k-violet-2,#efeafb)] px-5 py-4 font-semibold tabular-nums text-[var(--k-violet,#6d4fc2)]">
+          {`${rows.length} tiket · ${working} dikerjakan · ${done} selesai`}
+        </p>
+      )}
     </div>
   );
 }

@@ -18,6 +18,8 @@ export type InternalTicketRow = {
   product_name: string | null;
   assignee_name: string | null;
   reporter_name: string | null;
+  /** Divisi aktif pelapor ("Pelapor · <divisi>"); null = tanpa divisi aktif. */
+  reporter_team?: string | null;
   status: string;
   priority: string;
   updated_at: string;

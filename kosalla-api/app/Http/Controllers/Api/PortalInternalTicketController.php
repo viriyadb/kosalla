@@ -72,6 +72,7 @@ class PortalInternalTicketController extends Controller
         $page = $q->paginate(min(max((int) $request->query('per_page', 20), 1), 100));
         $products = MasterProduct::whereIn('id', collect($page->items())->pluck('master_product_id')->filter())
             ->pluck('name', 'id');
+        $reporterTeams = \App\Support\ReporterTeams::forUsers(collect($page->items())->pluck('created_by')->filter()->all());
 
         return response()->json([
             'data' => collect($page->items())->map(fn (Ticket $t) => [
@@ -81,6 +82,7 @@ class PortalInternalTicketController extends Controller
                 'product_name'  => $products[$t->master_product_id] ?? null,
                 'assignee_name' => $t->assignee?->name,
                 'reporter_name' => $t->creator?->name,
+                'reporter_team' => $reporterTeams[(int) $t->created_by] ?? null,
                 'status'        => $t->status,
                 'priority'      => $t->priority,
                 'updated_at'    => $t->updated_at,
