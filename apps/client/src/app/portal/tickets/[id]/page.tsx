@@ -705,10 +705,10 @@ export default function TicketDetailPage() {
         />
       )}
 
-      <div className={cn("mx-auto space-y-5", customer ? "max-w-6xl" : "max-w-4xl", busy && "pointer-events-none select-none")}>
+      <div className={cn("mx-auto space-y-5", customer || internal ? "max-w-6xl" : "max-w-4xl", busy && "pointer-events-none select-none")}>
 
-        {/* ── Page header ── */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        {/* ── Page header ── (judul + aksi: PDF, lempar, tutup) */}
+        <div data-testid="ticket-header" className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             {customer && ticket && !loading ? (
               <>
@@ -806,11 +806,6 @@ export default function TicketDetailPage() {
         )}
         {!loading && ticket && !customer && <TicketFacts facts={facts} />}
 
-        {/* Ringkasan AI (G4 fitur 26): staf, hanya saat diklik. */}
-        {!loading && ticket && internal && ticketAi?.summary && (
-          <TicketAiSummaryCard ticketId={ticket.id} initial={ticketAi.latest_summary} refreshKey={slaKey} />
-        )}
-
         {/* Alerts */}
         {(error || closeError) && (
           <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -828,62 +823,22 @@ export default function TicketDetailPage() {
             Ticket tidak ditemukan.
           </div>
         ) : (
-          // Customer: dua kolom (isi + "Tentang tiket ini"); staf: satu kolom seperti semula.
-          <div className={cn(customer && "grid gap-9 lg:grid-cols-[minmax(0,1fr)_280px]")}>
+          // Customer: isi + "Tentang tiket ini"; staf: isi + kolom kanan Penugasan → SLA → Riwayat (§6.8).
+          <div
+            className={cn(
+              "grid gap-9",
+              customer && "lg:grid-cols-[minmax(0,1fr)_280px]",
+              internal && "lg:grid-cols-[minmax(0,1fr)_340px]",
+            )}
+          >
           <div className="min-w-0 space-y-5">
-            {/* ── BASIC INFORMATION ── (subjek sudah jadi judul halaman) */}
-            {!customer && <SectionCard
-              icon={<ClipboardList className="size-4" />}
-              iconBg="bg-teal-100"
-              iconColor="text-teal-600"
-              title="Basic Information"
-            >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {meta.map((m) => (
-                  <FieldCard key={m.label} label={m.label} value={m.value} />
-                ))}
-              </div>
-            </SectionCard>}
-
-            {/* ── PENUGASAN (staf Viriya) ── */}
-            {internal && ticket.assignment && (
-              <TicketAssignmentCard
-                ticketId={ticket.id}
-                assignment={ticket.assignment}
-                canChangePic={!!ticket.can_change_pic}
-                onChanged={() => {
-                  setHistoryKey((k) => k + 1);
-                  loadTicket();
-                }}
-              />
+            {/* Ringkasan AI (G4 fitur 26): staf, hanya saat diklik; di atas percakapan. */}
+            {internal && ticketAi?.summary && (
+              <TicketAiSummaryCard ticketId={ticket.id} initial={ticketAi.latest_summary} refreshKey={slaKey} />
             )}
 
-            {/* ── SLA DUA ARAH (staf Viriya, fitur 18); tiket internal tanpa SLA customer ── */}
-            {internal && !ticket.is_internal && (
-              <SectionCard icon={<Timer className="size-4" />} iconBg="bg-indigo-100" iconColor="text-indigo-600" title="SLA tiket ini">
-                <TicketSlaCard ticketId={ticket.id} refreshKey={slaKey + historyKey} />
-              </SectionCard>
-            )}
-
-            {/* ── RIWAYAT ── */}
             {/* ── SEBELUM TIKET DIBUAT (staf, Asisten AI G4 fitur 23) ── */}
             {internal && <PreTicketConversation ticketId={ticket.id} />}
-
-            {!customer && <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />}
-
-            {/* ── ADDITIONAL INFORMATION ── */}
-            {!customer && <SectionCard
-              icon={<Layers className="size-4" />}
-              iconBg="bg-amber-100"
-              iconColor="text-amber-600"
-              title="Additional Information"
-            >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {additional.map((m) => (
-                  <FieldCard key={m.label} label={m.label} value={m.value} />
-                ))}
-              </div>
-            </SectionCard>}
 
             {/* ── ISSUE DETAILS ── */}
             <SectionCard
@@ -1191,8 +1146,61 @@ export default function TicketDetailPage() {
               </div>
             </SectionCard>
 
+            {/* ── BASIC INFORMATION ── (subjek sudah jadi judul halaman) */}
+            {!customer && <SectionCard
+              icon={<ClipboardList className="size-4" />}
+              iconBg="bg-teal-100"
+              iconColor="text-teal-600"
+              title="Basic Information"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {meta.map((m) => (
+                  <FieldCard key={m.label} label={m.label} value={m.value} />
+                ))}
+              </div>
+            </SectionCard>}
+
+            {/* ── ADDITIONAL INFORMATION ── */}
+            {!customer && <SectionCard
+              icon={<Layers className="size-4" />}
+              iconBg="bg-amber-100"
+              iconColor="text-amber-600"
+              title="Additional Information"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {additional.map((m) => (
+                  <FieldCard key={m.label} label={m.label} value={m.value} />
+                ))}
+              </div>
+            </SectionCard>}
+
             {customer && <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />}
           </div>
+            {internal && (
+              <aside data-testid="staff-aside" className="min-w-0 space-y-5">
+                {/* ── PENUGASAN (staf Viriya) ── */}
+                {internal && ticket.assignment && (
+                  <TicketAssignmentCard
+                    ticketId={ticket.id}
+                    assignment={ticket.assignment}
+                    canChangePic={!!ticket.can_change_pic}
+                    onChanged={() => {
+                      setHistoryKey((k) => k + 1);
+                      loadTicket();
+                    }}
+                  />
+                )}
+
+                {/* ── SLA DUA ARAH (staf Viriya, fitur 18); tiket internal tanpa SLA customer ── */}
+                {internal && !ticket.is_internal && (
+                  <SectionCard icon={<Timer className="size-4" />} iconBg="bg-indigo-100" iconColor="text-indigo-600" title="SLA tiket ini">
+                    <TicketSlaCard ticketId={ticket.id} refreshKey={slaKey + historyKey} />
+                  </SectionCard>
+                )}
+
+                <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
+              </aside>
+            )}
             {customerView && (
               <CustomerTicketAside
                 productName={ticket.inventory_item?.name ?? ticket.inventory_item_name ?? null}
