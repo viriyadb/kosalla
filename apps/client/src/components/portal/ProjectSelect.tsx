@@ -68,7 +68,13 @@ export default function ProjectSelect({
             </option>
           ))}
         </select>
-        {locked && <Lock className="pointer-events-none absolute right-8 top-1/2 size-4 -translate-y-1/2 text-teal-600" aria-hidden />}
+        {locked && (
+          <Lock
+            role="img"
+            aria-label="Proyek terkunci"
+            className="pointer-events-none absolute right-8 top-1/2 size-4 -translate-y-1/2 text-teal-600"
+          />
+        )}
       </div>
       {locked && <p className="text-xs text-slate-500">{PROJECT_LOCK_TEXT}</p>}
       {selected && (

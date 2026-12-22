@@ -59,12 +59,12 @@ export default function CreateTicketAssistant({ initialConversationId = null, au
   const answered = conv?.messages.some((m) => m.role === "assistant") ?? false;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-teal-200 bg-white shadow-sm">
-      <div className="flex items-center gap-2 border-b border-teal-100 bg-teal-50 px-4 py-3">
+    <div className="overflow-hidden rounded-[18px] border-[1.5px] border-[var(--k-petrol)] bg-white">
+      <div className="flex items-center gap-3 border-b border-[var(--k-line)] bg-[var(--k-petrol-2)] px-5 py-4">
         <SalaAvatar size={30} thinking={busy || answering} />
         <div>
-          <p className="text-sm font-semibold text-teal-900">Tanya Sala dulu</p>
-          <p className="text-xs text-teal-700">Mungkin jawabannya sudah ada, tanpa perlu menunggu tiket.</p>
+          <p className="text-base font-bold text-[var(--k-ink)]">Tanya Sala dulu</p>
+          <p className="text-[13.5px] text-[var(--k-muted)]">Mungkin jawabannya sudah ada, tanpa perlu menunggu tiket.</p>
         </div>
       </div>
       <AssistantChat
