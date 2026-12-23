@@ -34,7 +34,7 @@ beforeEach(() => {
   lists.value = {
     held: [
       t(1, { priority: "high", sla: { side: "viriya", minutes_left: -15, late: true } }),
-      t(2, { sla: { side: "viriya", minutes_left: 40, late: false } }),
+      t(2, { sla: { side: "viriya", minutes_left: 40, late: false }, waiting_since: "2020-01-01T00:00:00Z", last_public_from: "customer" }),
       t(3, { is_internal: true }),
     ],
     mentioned: [t(4)],
@@ -56,6 +56,8 @@ describe("/portal/my-tickets", () => {
     expect(stat("dipegang").textContent).toContain("3");
     expect(stat("lewat SLA").textContent).toContain("1");
     expect(stat("prioritas tinggi").textContent).toContain("1");
+    // Revisi pasca-E2E B14: hanya giliran Viriya yang menunggu lebih dari sehari.
+    expect(stat("menunggu balasan Anda > 1 hari").textContent).toContain("1");
     expect(stat("disebut di tiket").textContent).toContain("1");
     expect(screen.getByText("Lewat 15 mnt")).toBeTruthy();
     expect(screen.queryByText(/menunggu distribusi/i)).toBeNull();

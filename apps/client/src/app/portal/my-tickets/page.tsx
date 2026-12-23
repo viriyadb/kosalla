@@ -113,6 +113,10 @@ export default function MyTicketsPage() {
           <Stat value={s ? s.late : "…"} label="lewat SLA" tone={s && s.late > 0 ? "late" : undefined} />
           <Stat value={s ? s.high : "…"} label="prioritas tinggi" />
           <Stat value={s ? s.mentioned : "…"} label="disebut di tiket" />
+          {/* Revisi pasca-E2E B14: hanya giliran Viriya yang menunggu lebih dari sehari. */}
+          <div className="col-span-2">
+            <Stat value={s ? s.waitingOverDay : "…"} label="menunggu balasan Anda > 1 hari" tone={s && s.waitingOverDay > 0 ? "late" : undefined} />
+          </div>
         </div>
         {pm && (
           <div className="border-t border-[var(--k-line)] pt-5">
