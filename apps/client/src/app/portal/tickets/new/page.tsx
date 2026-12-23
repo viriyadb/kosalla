@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Info, Send, Save, Ban, Loader2 } from "lucide-react";
+import { Info, Send, Ban, Loader2 } from "lucide-react";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
 import { useUploadQueue } from "@/hooks/useUploadQueue";
@@ -336,7 +336,7 @@ export default function CreateTicketPage() {
     };
   }, [submitting]);
 
-  async function submit(status: "Draft" | "Open") {
+  async function submit() {
     setError("");
 
     if (roleBlocked) return;
@@ -362,7 +362,6 @@ export default function CreateTicketPage() {
       setSubmitting(true);
 
       const fd = new FormData();
-      fd.append("status", status);
       fd.append("subject", subject);
       fd.append("category", category);
       if (selectedProductName) fd.append("product_type", selectedProductName);
@@ -671,17 +670,7 @@ export default function CreateTicketPage() {
 
             <button
               type="button"
-              onClick={() => submit("Draft")}
-              disabled={submitting || !uploads.ready}
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--k-line)] bg-white px-4 py-2 text-sm font-semibold text-[var(--k-ink)] transition-colors hover:bg-[var(--k-paper)] disabled:opacity-60"
-            >
-              <Save className="size-4" />
-              Simpan draf
-            </button>
-
-            <button
-              type="button"
-              onClick={() => submit("Open")}
+              onClick={() => submit()}
               disabled={submitting || !uploads.ready}
               className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--k-petrol)] px-5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
             >

@@ -119,4 +119,15 @@ describe("/portal/tickets/new", () => {
     expect(await screen.findByRole("img", { name: "Proyek terkunci" })).toBeTruthy();
     expect(screen.getByText(/Organisasi Anda punya satu proyek/)).toBeTruthy();
   });
+
+  // API tidak punya status draf: tombol "Simpan draf" dulu diam-diam membuat tiket terbuka.
+  it("tanpa tombol Simpan draf; hanya Batal dan Kirim tiket", async () => {
+    caps.assistant = false;
+    render(<CreateTicketPage />);
+    await screen.findByLabelText(/^Judul/);
+
+    expect(screen.queryByRole("button", { name: /draf/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Batal" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Kirim tiket/ })).toBeTruthy();
+  });
 });
