@@ -48,13 +48,16 @@ export async function POST(req: Request) {
     String(form.get("requested_date") ?? "");
   if (reqDate) fd.set("requested_resolution_date", reqDate);
 
+  // Backend hanya low|normal|high. Huruf besar/kecil tidak dibedakan: halaman Buat tiket
+  // mengirim huruf kecil, klien lama huruf besar ("Urgent"/"Critical" = high).
   const priorityMap: Record<string, string> = {
-    Low: "low",
-    Normal: "normal",
-    High: "high",
-    Urgent: "high", // backend hanya low|normal|high
+    low: "low",
+    normal: "normal",
+    high: "high",
+    urgent: "high",
+    critical: "high",
   };
-  const priority = priorityMap[String(form.get("priority") ?? "Normal")] || "normal";
+  const priority = priorityMap[String(form.get("priority") ?? "").trim().toLowerCase()] || "normal";
   fd.set("priority", priority);
 
   const inventoryItemId = form.get("inventory_item_id");

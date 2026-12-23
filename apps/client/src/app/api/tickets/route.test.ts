@@ -64,4 +64,26 @@ describe("POST /api/tickets (route Next)", () => {
 
     expect((fetchMock.mock.calls[0][1].body as FormData).get("assistant_conversation_id")).toBe("42");
   });
+
+  // Halaman Buat tiket mengirim huruf kecil; klien lama huruf besar. Keduanya harus sampai.
+  it.each([
+    ["high", "high"],
+    ["low", "low"],
+    ["normal", "normal"],
+    ["High", "high"],
+    ["Low", "low"],
+    ["Urgent", "high"],
+    ["ngawur", "normal"],
+    [null, "normal"],
+  ])("prioritas %s diteruskan sebagai %s", async (input, expected) => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => ({ data: { id: 8 } }) });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const fd = new FormData();
+    fd.append("subject", "S");
+    if (input !== null) fd.append("priority", input);
+    await POST(new Request("http://localhost/api/tickets", { method: "POST", body: fd }));
+
+    expect((fetchMock.mock.calls[0][1].body as FormData).get("priority")).toBe(expected);
+  });
 });
