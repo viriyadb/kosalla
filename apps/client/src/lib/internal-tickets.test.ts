@@ -15,8 +15,16 @@ describe("lib/internal-tickets", () => {
 
   it("daftar memakai scope", async () => {
     apiFetch.mockResolvedValue({ data: [] });
-    await listInternalTickets("division");
-    expect(apiFetch).toHaveBeenCalledWith("/portal/internal-tickets?scope=division");
+    const res = await listInternalTickets("division");
+    expect(apiFetch).toHaveBeenCalledWith("/portal/internal-tickets?scope=division&page=1");
+    expect(res).toEqual({ data: [], current_page: 1, last_page: 1, total: 0 });
+  });
+
+  it("daftar membawa halaman dan jumlah dari server", async () => {
+    apiFetch.mockResolvedValue({ data: [{ id: 21 }], current_page: 2, last_page: 2, total: 21 });
+    const res = await listInternalTickets("mine", 2);
+    expect(apiFetch).toHaveBeenCalledWith("/portal/internal-tickets?scope=mine&page=2");
+    expect(res).toMatchObject({ current_page: 2, last_page: 2, total: 21 });
   });
 
   it("membuat tiket internal dengan JSON", async () => {

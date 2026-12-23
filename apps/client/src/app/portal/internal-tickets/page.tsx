@@ -27,16 +27,25 @@ const stageOf = (t: InternalTicketRow) => ticketStage({ status: t.status, assign
 export default function InternalTicketsPage() {
   const [scope, setScope] = useState<InternalScope>("mine");
   const [rows, setRows] = useState<InternalTicketRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [opts, setOpts] = useState<InternalOptions | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Ganti tab selalu mulai dari halaman pertama.
+  function changeScope(next: InternalScope) {
+    setScope(next);
+    setPage(1);
+  }
 
   useEffect(() => {
     getInternalOptions()
       .then((o) => {
         setOpts(o);
         // Anggota tim tujuan (RND) menangani tiket: buka "Ditugaskan ke saya".
-        if (o?.is_target_member) setScope("assigned");
+        if (o?.is_target_member) changeScope("assigned");
       })
       .catch(() => setOpts(null));
   }, []);
@@ -45,12 +54,17 @@ export default function InternalTicketsPage() {
     let alive = true;
     setLoading(true);
     setError("");
-    listInternalTickets(scope)
-      .then((r) => alive && setRows(r))
+    listInternalTickets(scope, page)
+      .then((r) => {
+        if (!alive) return;
+        setRows(r.data);
+        setLastPage(r.last_page);
+        setTotal(r.total);
+      })
       .catch((e) => alive && setError(e?.message ?? "Gagal memuat tiket internal"))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [scope]);
+  }, [scope, page]);
 
   const target = opts?.target_team?.name;
   const stages = rows.map(stageOf);
@@ -83,7 +97,7 @@ export default function InternalTicketsPage() {
               key={t.scope}
               type="button"
               aria-pressed={active}
-              onClick={() => setScope(t.scope)}
+              onClick={() => changeScope(t.scope)}
               className={cn(
                 "rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
                 active
@@ -136,9 +150,34 @@ export default function InternalTicketsPage() {
         )}
       </div>
 
+      {lastPage > 1 && (
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <button
+            type="button"
+            disabled={loading || page <= 1}
+            onClick={() => setPage((p) => p - 1)}
+            className="rounded-[10px] border border-[var(--k-line)] px-4 py-2 font-semibold disabled:opacity-40"
+          >
+            Sebelumnya
+          </button>
+          <span className="tabular-nums text-[var(--k-muted)]">{`Halaman ${page} dari ${lastPage}`}</span>
+          <button
+            type="button"
+            disabled={loading || page >= lastPage}
+            onClick={() => setPage((p) => p + 1)}
+            className="rounded-[10px] border border-[var(--k-line)] px-4 py-2 font-semibold disabled:opacity-40"
+          >
+            Berikutnya
+          </button>
+        </div>
+      )}
+
       {!loading && rows.length > 0 && (
         <p className="rounded-[14px] bg-[var(--k-violet-2,#efeafb)] px-5 py-4 font-semibold tabular-nums text-[var(--k-violet,#6d4fc2)]">
-          {`${rows.length} tiket · ${working} dikerjakan · ${done} selesai`}
+          {/* Jumlah tiket dari server; dikerjakan/selesai hanya bisa dihitung dari baris yang tampil. */}
+          {lastPage > 1
+            ? `${total} tiket · di halaman ini ${working} dikerjakan · ${done} selesai`
+            : `${total} tiket · ${working} dikerjakan · ${done} selesai`}
         </p>
       )}
     </div>

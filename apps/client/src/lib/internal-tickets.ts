@@ -39,9 +39,24 @@ export function getInternalOptions(): Promise<InternalOptions> {
   return apiFetch<InternalOptions>("/portal/internal-tickets/options");
 }
 
-export async function listInternalTickets(scope: InternalScope): Promise<InternalTicketRow[]> {
-  const res = await apiFetch<{ data: InternalTicketRow[] }>(`/portal/internal-tickets?scope=${scope}`);
-  return res?.data ?? [];
+export type InternalTicketPage = {
+  data: InternalTicketRow[];
+  current_page: number;
+  last_page: number;
+  /** Jumlah semua tiket di scope ini, bukan hanya halaman ini. */
+  total: number;
+};
+
+/** Daftar per halaman (20 baris dari server). */
+export async function listInternalTickets(scope: InternalScope, page = 1): Promise<InternalTicketPage> {
+  const res = await apiFetch<Partial<InternalTicketPage>>(`/portal/internal-tickets?scope=${scope}&page=${page}`);
+  const data = res?.data ?? [];
+  return {
+    data,
+    current_page: res?.current_page ?? 1,
+    last_page: res?.last_page ?? 1,
+    total: res?.total ?? data.length,
+  };
 }
 
 export function createInternalTicket(input: InternalTicketInput): Promise<{ id: number; ticket_number: string }> {
