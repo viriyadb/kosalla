@@ -122,4 +122,12 @@ class FriendlyApiErrorsTest extends ApiTestCase
             ->assertStatus(422)
             ->assertJsonPath('message', 'Email atau kata sandi salah.');
     }
+
+    /** Rute cadangan bernama `login`: tujuan pengalihan saat permintaan tanpa login tidak meminta JSON. */
+    public function test_fallback_login_route_returns_401_not_server_error(): void
+    {
+        $this->get('/api/login')
+            ->assertStatus(401)
+            ->assertJsonPath('message', FriendlyApiErrors::UNAUTHENTICATED);
+    }
 }

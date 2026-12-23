@@ -432,5 +432,5 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
 /**
  * fallback login route name
  */
-Route::get('/login', fn () => response()->json(['message' => AppxceptionsFriendlyApiErrors::UNAUTHENTICATED], 401))
+Route::get('/login', fn () => response()->json(['message' => \App\Exceptions\FriendlyApiErrors::UNAUTHENTICATED], 401))
     ->name('login');
