@@ -50,7 +50,9 @@ class AiTopicController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (AiBusy) {
             return response()->json(['message' => AiBusy::MESSAGE], 429);
-        } catch (AiUnavailable) {
+        } catch (AiUnavailable $e) {
+            $e->reportOnce();
+
             return response()->json(['message' => AiUnavailable::MESSAGE], 503);
         }
 

@@ -102,7 +102,9 @@ class PortalAssistantController extends Controller
             return response()->json(['message' => AssistantNotAllowed::MESSAGE], 403);
         } catch (AiBusy) {
             return response()->json(['message' => AiBusy::MESSAGE], 429);
-        } catch (AiUnavailable) {
+        } catch (AiUnavailable $e) {
+            $e->reportOnce();
+
             return response()->json(['message' => AiUnavailable::MESSAGE], 503);
         }
     }

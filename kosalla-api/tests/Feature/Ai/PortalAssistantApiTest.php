@@ -80,6 +80,26 @@ class PortalAssistantApiTest extends ApiTestCase
         $this->postJson(self::BASE . '/conversations')->assertForbidden();
     }
 
+    public function test_ai_down_is_recorded_in_admin_error_log_once_per_ten_minutes(): void
+    {
+        $id = $this->newConversation();
+        $this->chat->fail = true;
+        $ask = fn () => $this->postJson(self::BASE . "/conversations/{$id}/messages", ['text' => 'Halo'])->assertStatus(503);
+
+        $ask();
+        $ask();
+
+        $log = \App\Models\ErrorLog::query()->get();
+        $this->assertCount(1, $log, 'Server AI mati lama tidak boleh membanjiri Log Error.');
+        $this->assertSame('AiUnavailable', $log[0]->class);
+        $this->assertStringContainsString('Server AI palsu disetel gagal', $log[0]->message);
+        $this->assertStringContainsString("portal/assistant/conversations/{$id}/messages", $log[0]->page);
+
+        $this->travel(11)->minutes();
+        $ask();
+        $this->assertSame(2, \App\Models\ErrorLog::count());
+    }
+
     public function test_ai_down_returns_503_friendly_and_busy_429(): void
     {
         $id = $this->newConversation();
