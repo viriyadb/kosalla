@@ -11,7 +11,8 @@ import { missingUploadIds } from "@/lib/uploads";
 
 import ProjectSelect, { projectError } from "@/components/portal/ProjectSelect";
 import { getPortalProjects, type PortalProject } from "@/lib/projects";
-import { apiFetch } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
+import { CATEGORY_OPTIONS } from "@/lib/ticket-labels";
 import { cn } from "@/lib/utils";
 import { KbSuggestions } from "@/components/portal/KbSuggestions";
 import PicField from "@/components/portal/PicField";
@@ -425,7 +426,7 @@ export default function CreateTicketPage() {
   if (checkingRole) {
     return (
       <div className="flex items-center gap-2 py-10 text-sm text-slate-500">
-        <Loader2 className="size-4 animate-spin" /> Checking access…
+        <Loader2 className="size-4 animate-spin" /> Memeriksa akses…
       </div>
     );
   }
@@ -566,11 +567,11 @@ export default function CreateTicketPage() {
               <Field label="Kategori" htmlFor="ticket-category" required>
                 <select id="ticket-category" className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
                   <option value="">— Pilih kategori —</option>
-                  <option value="Installation">Installation</option>
-                  <option value="General Error">General Error</option>
-                  <option value="Performance Issue">Performance Issue</option>
-                  <option value="Bug">Bug</option>
-                  <option value="Others">Others</option>
+                  {CATEGORY_OPTIONS.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
                 </select>
               </Field>
 

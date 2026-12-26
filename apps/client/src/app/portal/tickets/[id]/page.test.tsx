@@ -78,13 +78,37 @@ describe("/portal/tickets/[id] staf", () => {
     expect(headings).toEqual(["Penugasan", "SLA tiket ini", "Riwayat"]);
 
     const summary = await screen.findByRole("heading", { name: "Ringkasan AI" });
-    expect(before(summary, screen.getByRole("heading", { name: "Conversation" }))).toBe(true);
+    expect(before(summary, screen.getByRole("heading", { name: "Percakapan" }))).toBe(true);
 
     const header = screen.getByTestId("ticket-header");
     expect(within(header).getByRole("heading", { name: "Koneksi putus" })).toBeTruthy();
     expect(within(header).getByRole("button", { name: "Unduh PDF" })).toBeTruthy();
-    expect(within(header).getByRole("button", { name: "Close Ticket" })).toBeTruthy();
+    expect(within(header).getByRole("button", { name: "Tutup tiket" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Tentang tiket ini" })).toBeNull();
+  });
+  it("label berbahasa Indonesia: tombol, judul kartu, status, dan nama isian", async () => {
+    render(<TicketDetailPage />);
+    const header = await screen.findByTestId("ticket-header");
+    await within(header).findByRole("button", { name: "Tutup tiket" });
+
+    for (const name of ["Muat ulang", "Kembali"]) expect(within(header).getByRole("button", { name })).toBeTruthy();
+    expect(within(header).getByText("Terbuka")).toBeTruthy();
+    for (const name of ["Uraian masalah", "Lampiran", "Informasi dasar", "Informasi tambahan"]) {
+      expect(screen.getByRole("heading", { name })).toBeTruthy();
+    }
+    for (const label of ["Nomor tiket", "Prioritas", "Kategori", "Pelapor", "Organisasi", "Dibuat", "Versi", "Kode error"]) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    }
+    expect(document.body.textContent).not.toMatch(/Close Ticket|Refresh|Back|Issue Details|Attachments|Basic Information|Additional Information|Not specified|Ticket Number/);
+  });
+
+  it("baris tombol di kepala boleh menyusut dan turun baris, supaya tidak melebar di layar HP", async () => {
+    render(<TicketDetailPage />);
+    const actions = await screen.findByTestId("ticket-actions");
+
+    expect(actions.className).toMatch(/\bflex-wrap\b/);
+    expect(actions.className).toMatch(/\bmin-w-0\b/);
+    expect(actions.className).not.toMatch(/\bshrink-0\b/);
   });
 });
 

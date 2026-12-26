@@ -49,7 +49,8 @@ import { shortDateTime, ticketFacts } from "@/lib/ticket-facts";
 import { TicketFacts } from "@/components/portal/TicketFacts";
 import MentionPicker from "@/components/portal/MentionPicker";
 import { MAX_MENTIONS, appendMentions, getMentionCandidates, highlightMentions, mentionLine, mentionsNotInBody, type MentionUser } from "@/lib/mentions";
-import { priorityLabel } from "@/lib/priority";
+import { priorityLabel } from "@/lib/priority";
+import { categoryLabel, statusLabel } from "@/lib/ticket-labels";
 import { markTicketRead } from "@/lib/inbox";
 import ReplySendButtons from "@/components/portal/ReplySendButtons";
 import { replyMode } from "@/lib/reply-mode";
@@ -328,7 +329,7 @@ function FieldCard({ label, value }: { label: string; value: string }) {
           empty ? "italic text-slate-300" : "text-slate-900"
         )}
       >
-        {empty ? "Not specified" : value}
+        {empty ? "Belum diisi" : value}
       </p>
     </div>
   );
@@ -350,7 +351,7 @@ function StatusBadge({ status }: { status: string }) {
       )}
     >
       <span className="size-1.5 rounded-full bg-current" />
-      {status}
+      {statusLabel(status)}
     </span>
   );
 }
@@ -535,37 +536,37 @@ export default function TicketDetailPage() {
   const meta = useMemo(() => {
     if (!ticket) return [];
     return [
-      { label: "Ticket Number", value: ticket.ticket_number },
-      { label: "Status", value: ticket.status },
-      { label: "Priority", value: priorityLabel(ticket.priority) },
-      { label: "Category", value: ticket.category ?? "-" },
-      { label: "Inventory", value: ticket.inventory_item?.name ?? ticket.inventory_item_name ?? "-" },
-      { label: "Reporter", value: ticket.reporter_name ?? ticket.user?.name ?? ticket.creator?.name ?? "-" },
+      { label: "Nomor tiket", value: ticket.ticket_number },
+      { label: "Status", value: statusLabel(ticket.status) },
+      { label: "Prioritas", value: priorityLabel(ticket.priority) },
+      { label: "Kategori", value: categoryLabel(ticket.category) },
+      { label: "Inventaris", value: ticket.inventory_item?.name ?? ticket.inventory_item_name ?? "-" },
+      { label: "Pelapor", value: ticket.reporter_name ?? ticket.user?.name ?? ticket.creator?.name ?? "-" },
       { label: "PIC", value: ticket.assignee?.name ?? "-" },
-      { label: "Organization", value: ticket.organization?.name ?? "-" },
-      { label: "Tagging Word", value: ticket.tagging_word || "-" },
-      { label: "Requested Date", value: fmtDateShort(ticket.requested_resolution_date ?? undefined) },
-      { label: "Expected Date (PS)", value: fmtDateShort(ticket.expected_date ?? undefined) },
-      { label: "Created At", value: fmtDate(ticket.created_at) },
+      { label: "Organisasi", value: ticket.organization?.name ?? "-" },
+      { label: "Kata kunci", value: ticket.tagging_word || "-" },
+      { label: "Tanggal diminta", value: fmtDateShort(ticket.requested_resolution_date ?? undefined) },
+      { label: "Tanggal perkiraan (PS)", value: fmtDateShort(ticket.expected_date ?? undefined) },
+      { label: "Dibuat", value: fmtDate(ticket.created_at) },
     ];
   }, [ticket]);
 
   const additional = useMemo(() => {
     if (!ticket) return [];
     return [
-      { label: "Version", value: ticket.version ?? "-" },
-      { label: "Build No", value: ticket.build_no ?? "-" },
-      { label: "Patch No", value: ticket.patch_no ?? "-" },
-      { label: "Module", value: ticket.module ?? "-" },
-      { label: "Error Code", value: ticket.error_code ?? "-" },
-      { label: "Severity", value: ticket.severity ?? "-" },
-      { label: "Project", value: ticket.project ?? "-" },
+      { label: "Versi", value: ticket.version ?? "-" },
+      { label: "No. build", value: ticket.build_no ?? "-" },
+      { label: "No. patch", value: ticket.patch_no ?? "-" },
+      { label: "Modul", value: ticket.module ?? "-" },
+      { label: "Kode error", value: ticket.error_code ?? "-" },
+      { label: "Tingkat keparahan", value: ticket.severity ?? "-" },
+      { label: "Proyek", value: ticket.project ?? "-" },
       { label: "Customer", value: ticket.customer ?? "-" },
       {
-        label: "Complete (PS)",
-        value: ticket.complete_ps === true ? "Yes" : ticket.complete_ps === false ? "No" : "-",
+        label: "Selesai (PS)",
+        value: ticket.complete_ps === true ? "Ya" : ticket.complete_ps === false ? "Tidak" : "-",
       },
-      { label: "Schedule Comment (PS)", value: ticket.schedule_comment ?? "-" },
+      { label: "Catatan jadwal (PS)", value: ticket.schedule_comment ?? "-" },
     ];
   }, [ticket]);
 
@@ -700,8 +701,8 @@ export default function TicketDetailPage() {
     <>
       {busy && (
         <BusyOverlay
-          title={sending ? "Sending message…" : "Closing ticket…"}
-          subtitle="Please wait. Do not click again or refresh."
+          title={sending ? "Mengirim pesan…" : "Menutup tiket…"}
+          subtitle="Mohon tunggu. Jangan klik lagi atau memuat ulang halaman."
         />
       )}
 
@@ -744,7 +745,7 @@ export default function TicketDetailPage() {
             ) : null}
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-start justify-end gap-2">
+          <div data-testid="ticket-actions" className="flex min-w-0 max-w-full flex-wrap items-start justify-end gap-2">
             {/* Export PDF (fitur 6): superadmin & staf Viriya saja */}
             {!meLoading && internal && ticket && (
               <TicketPdfButton
@@ -761,7 +762,7 @@ export default function TicketDetailPage() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
             >
               <RotateCcw className="size-4" />
-              Refresh
+              Muat ulang
             </button>
 
             {!loading && ticket?.can_transfer && !closed && (
@@ -783,7 +784,7 @@ export default function TicketDetailPage() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
             >
               <ArrowLeft className="size-4" />
-              Back
+              Kembali
             </button>}
 
             {/* Tutup hanya PIC / Team Lead divisi / superadmin (can_close dari server). */}
@@ -794,7 +795,7 @@ export default function TicketDetailPage() {
                 disabled={busy || closing || closed}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-red-700 disabled:opacity-60"
               >
-                {closed ? "✓ Closed" : closing ? "Closing…" : "Close Ticket"}
+                {closed ? "✓ Ditutup" : closing ? "Menutup…" : "Tutup tiket"}
               </button>
             )}
           </div>
@@ -845,7 +846,7 @@ export default function TicketDetailPage() {
               icon={<FileText className="size-4" />}
               iconBg="bg-green-100"
               iconColor="text-green-600"
-              title="Issue Details (Description)"
+              title="Uraian masalah"
             >
               <div className="min-h-[120px] rounded-xl border border-slate-200 bg-white p-4">
                 <div
@@ -862,7 +863,7 @@ export default function TicketDetailPage() {
               icon={<Paperclip className="size-4" />}
               iconBg="bg-blue-100"
               iconColor="text-blue-600"
-              title="Attachments"
+              title="Lampiran"
             >
               {ticket.attachments?.length ? (
                 <div className="space-y-2">
@@ -884,13 +885,13 @@ export default function TicketDetailPage() {
                         className="ml-4 inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                       >
                         <Download className="size-3.5" />
-                        Download
+                        Unduh
                       </button>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-slate-400">Tidak ada attachment.</p>
+                <p className="text-sm text-slate-400">Tidak ada lampiran.</p>
               )}
             </SectionCard>
 
@@ -899,7 +900,7 @@ export default function TicketDetailPage() {
               icon={<MessageSquare className="size-4" />}
               iconBg="bg-teal-100"
               iconColor="text-teal-600"
-              title={customer ? "Percakapan" : "Conversation"}
+              title="Percakapan"
               subtitle={conversationSubtitle(comments, internal)}
             >
               <div className="space-y-5">
@@ -1121,7 +1122,7 @@ export default function TicketDetailPage() {
                                           className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                                         >
                                           <Download className="size-3.5" />
-                                          Download
+                                          Unduh
                                         </button>
                                       </div>
                                       {isImg && (
@@ -1151,7 +1152,7 @@ export default function TicketDetailPage() {
               icon={<ClipboardList className="size-4" />}
               iconBg="bg-teal-100"
               iconColor="text-teal-600"
-              title="Basic Information"
+              title="Informasi dasar"
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {meta.map((m) => (
@@ -1165,7 +1166,7 @@ export default function TicketDetailPage() {
               icon={<Layers className="size-4" />}
               iconBg="bg-amber-100"
               iconColor="text-amber-600"
-              title="Additional Information"
+              title="Informasi tambahan"
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {additional.map((m) => (

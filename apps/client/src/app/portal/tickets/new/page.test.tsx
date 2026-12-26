@@ -121,6 +121,16 @@ describe("/portal/tickets/new", () => {
   });
 
   // API tidak punya status draf: tombol "Simpan draf" dulu diam-diam membuat tiket terbuka.
+  it("pilihan kategori tampil bahasa Indonesia, nilainya tetap yang lama", async () => {
+    caps.assistant = false;
+    render(<CreateTicketPage />);
+    const select = (await screen.findByLabelText(/^Kategori/)) as HTMLSelectElement;
+    const options = [...select.options].filter((o) => o.value);
+
+    expect(options.map((o) => o.textContent)).toEqual(["Instalasi", "Error umum", "Masalah performa", "Bug", "Lainnya"]);
+    expect(options.map((o) => o.value)).toEqual(["Installation", "General Error", "Performance Issue", "Bug", "Others"]);
+  });
+
   it("tanpa tombol Simpan draf; hanya Batal dan Kirim tiket", async () => {
     caps.assistant = false;
     render(<CreateTicketPage />);
