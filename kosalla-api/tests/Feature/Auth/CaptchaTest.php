@@ -66,9 +66,41 @@ class CaptchaTest extends ApiTestCase
 
     public function test_login_rejected_when_google_is_unreachable(): void
     {
-        Http::fake(fn () => throw new ConnectionException('timeout'));
+        $calls = 0;
+        Http::fake(function () use (&$calls) {
+            $calls++;
+            throw new ConnectionException('timeout');
+        });
 
         $this->login(['captcha_token' => 'tok-1'])->assertStatus(422)->assertExactJson(['message' => self::FAILED]);
+
+        // Dicoba dua kali, lalu tetap ditolak: login tidak pernah lolos tanpa jawaban Google.
+        $this->assertSame(2, $calls);
+    }
+
+    public function test_login_succeeds_when_google_answers_on_the_second_try(): void
+    {
+        $calls = 0;
+        Http::fake(function () use (&$calls) {
+            if (++$calls === 1) {
+                throw new ConnectionException('timeout');
+            }
+
+            return Http::response(['success' => true]);
+        });
+
+        $this->login(['captcha_token' => 'tok-1'])->assertOk()->assertJsonStructure(['token', 'user']);
+
+        $this->assertSame(2, $calls);
+    }
+
+    public function test_rejection_from_google_is_not_retried(): void
+    {
+        $this->fakeGoogle(false);
+
+        $this->login(['captcha_token' => 'tok-palsu'])->assertStatus(422);
+
+        Http::assertSentCount(1);
     }
 
     public function test_login_rejected_when_google_answers_with_non_json(): void
