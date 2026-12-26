@@ -25,6 +25,9 @@ class TicketDraftService
         if (!$this->gate->allows('draft', (int) $t->organization_id)) {
             throw new AiFeatureNotAllowed(AiFeatureNotAllowed::MESSAGE);
         }
+        if ($this->context->isClosed($t)) {
+            throw new TicketClosed(TicketClosed::MESSAGE);
+        }
 
         $src = $this->context->sources($t);
         $prompt = "<tiket>\n" . $this->context->ticketText($t, withInternal: false) . "\n</tiket>\n\n"

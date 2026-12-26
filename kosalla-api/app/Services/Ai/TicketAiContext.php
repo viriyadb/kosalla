@@ -4,6 +4,7 @@ namespace App\Services\Ai;
 
 use App\Models\Ticket;
 use App\Models\TicketComment;
+use App\Services\TicketPdfService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,6 +20,13 @@ class TicketAiContext
 
     private const CUSTOMER_ROLE = 3;
 
+    /** Sama dengan label di layar (apps/client/src/lib/ticket-labels.ts). */
+    private const STATUS_LABELS = [
+        'open' => 'Terbuka',
+        'in_progress' => 'Dikerjakan',
+        'resolved' => 'Selesai',
+    ];
+
     public function __construct(private AiKbSearch $kb, private AiDocumentSearch $documents) {}
 
     /**
@@ -30,6 +38,7 @@ class TicketAiContext
         $lines = [
             'Subjek: ' . self::clean((string) $t->subject),
             'Deskripsi: ' . self::clean((string) $t->description_html),
+            'Status tiket: ' . $this->statusText($t),
             '',
         ];
 
@@ -54,6 +63,23 @@ class TicketAiContext
         }
 
         return trim(implode("\n", $lines));
+    }
+
+    public function isClosed(Ticket $t): bool
+    {
+        return TicketPdfService::isClosedStatus($t->status);
+    }
+
+    private function statusText(Ticket $t): string
+    {
+        if ($this->isClosed($t)) {
+            $at = $t->closed_at?->timezone('Asia/Jakarta')->format('Y-m-d H:i');
+
+            return 'Ditutup' . ($at ? " (ditutup {$at} WIB)" : '');
+        }
+        $status = trim((string) $t->status);
+
+        return self::STATUS_LABELS[strtolower($status)] ?? self::clean($status);
     }
 
     public function messageCount(Ticket $t): int

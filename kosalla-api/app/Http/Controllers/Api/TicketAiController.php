@@ -8,6 +8,7 @@ use App\Services\Ai\AiBusy;
 use App\Services\Ai\AiFeatureNotAllowed;
 use App\Services\Ai\AiGate;
 use App\Services\Ai\AiUnavailable;
+use App\Services\Ai\TicketClosed;
 use App\Services\Ai\TicketDraftService;
 use App\Services\Ai\TicketSummaryService;
 use App\Services\TicketAccessService;
@@ -17,7 +18,8 @@ use Illuminate\Http\Request;
 
 /**
  * AI untuk staf di detail tiket (G4 fitur 24 draf balasan, 26 ringkasan). Hanya
- * staf yang boleh melihat tiket; fitur/organisasi mati → 403; server AI → 503/429.
+ * staf yang boleh melihat tiket; fitur/organisasi mati → 403; draf tiket tertutup →
+ * 422; server AI → 503/429.
  */
 class TicketAiController extends Controller
 {
@@ -57,6 +59,8 @@ class TicketAiController extends Controller
             return $fn();
         } catch (AiFeatureNotAllowed) {
             return response()->json(['message' => AiFeatureNotAllowed::MESSAGE], 403);
+        } catch (TicketClosed) {
+            return response()->json(['message' => TicketClosed::MESSAGE], 422);
         } catch (AiBusy) {
             return response()->json(['message' => AiBusy::MESSAGE], 429);
         } catch (AiUnavailable $e) {

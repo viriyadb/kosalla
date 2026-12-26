@@ -64,6 +64,17 @@ class TicketAiContextTest extends ApiTestCase
         $this->assertSame(2, $this->ctx->messageCount($this->ticket));
     }
 
+    public function test_ticket_text_states_ticket_status_in_indonesian(): void
+    {
+        foreach (['open' => 'Terbuka', 'in_progress' => 'Dikerjakan', 'resolved' => 'Selesai', 'closed' => 'Ditutup', 'close' => 'Ditutup'] as $status => $label) {
+            $this->ticket->update(['status' => $status, 'closed_at' => null]);
+            $this->assertMatchesRegularExpression("/^Status tiket: {$label}$/m", $this->ctx->ticketText($this->ticket));
+        }
+
+        $this->ticket->update(['status' => 'closed', 'closed_at' => '2026-12-20 03:15:00']);
+        $this->assertMatchesRegularExpression('/^Status tiket: Ditutup \(ditutup 2026-12-20 10:15 WIB\)$/m', $this->ctx->ticketText($this->ticket));
+    }
+
     public function test_ticket_text_without_internal_keeps_twenty_public_comments(): void
     {
         for ($i = 1; $i <= 20; $i++) {

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Ai;
 
 use App\Models\AiSetting;
+use App\Models\AiUsageDaily;
 use App\Models\TeamGroup;
 use App\Models\Ticket;
 use App\Models\TicketComment;
@@ -60,6 +61,30 @@ class TicketAiApiTest extends ApiTestCase
             ->assertJsonPath('posisi', 'Contoh posisi dari AI palsu.')
             ->assertJsonPath('stale', false);
         $this->assertSame(1, TicketComment::where('ticket_id', $this->ticket->id)->count());
+    }
+
+    public function test_draft_closed_ticket_422_without_ai_call_or_usage(): void
+    {
+        $this->actingAsRole('superadmin');
+
+        foreach (['closed', 'close'] as $status) {
+            $this->ticket->update(['status' => $status, 'closed_at' => now()]);
+            $this->postJson($this->base() . '/draft')->assertStatus(422)
+                ->assertJsonPath('message', 'Tiket ini sudah ditutup, draf balasan tidak bisa dibuat.');
+        }
+
+        $this->assertSame([], $this->chat->calls);
+        $this->assertSame(0, AiUsageDaily::where('organization_id', $this->org->id)->count());
+    }
+
+    public function test_summary_closed_ticket_still_allowed(): void
+    {
+        $this->actingAsRole('superadmin');
+        $this->ticket->update(['status' => 'closed', 'closed_at' => now()]);
+
+        $this->postJson($this->base() . '/summary')->assertOk();
+
+        $this->assertStringContainsString("\nStatus tiket: Ditutup (", $this->chat->calls[0]['messages'][1]['content']);
     }
 
     public function test_staff_outside_visibility_403_without_ai_call(): void

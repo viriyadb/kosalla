@@ -72,6 +72,7 @@ class TicketDraftServiceTest extends ApiTestCase
         $this->assertStringNotContainsString('[Catatan internal]', $this->promptText());
         $this->assertStringContainsString('Tablespace penuh SOP internal', $call['messages'][1]['content']);
         $this->assertStringContainsString('<tiket>', $call['messages'][1]['content']);
+        $this->assertStringContainsString("\nStatus tiket: Terbuka\n", $call['messages'][1]['content']);
     }
 
     public function test_draft_prompt_no_longer_mentions_internal_notes_but_keeps_secrecy_rule(): void
