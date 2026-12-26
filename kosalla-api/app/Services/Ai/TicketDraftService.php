@@ -27,7 +27,7 @@ class TicketDraftService
         }
 
         $src = $this->context->sources($t);
-        $prompt = "<tiket>\n" . $this->context->ticketText($t) . "\n</tiket>\n\n"
+        $prompt = "<tiket>\n" . $this->context->ticketText($t, withInternal: false) . "\n</tiket>\n\n"
             . "<konteks>\n" . ($src['text'] !== '' ? $src['text'] : '(kosong)') . "\n</konteks>\n\n"
             . 'Tulis draf balasan engineer untuk pesan customer terakhir.';
 

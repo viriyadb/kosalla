@@ -50,6 +50,19 @@ class TicketSummaryServiceTest extends ApiTestCase
         $this->assertSame(1, AiUsageDaily::where('organization_id', $this->org->id)->where('feature', 'summary')->value('count'));
     }
 
+    public function test_summary_prompt_contains_internal_note(): void
+    {
+        TicketComment::create(['ticket_id' => $this->ticket->id, 'user_id' => $this->userWithRole('viriyastaff')->id, 'is_internal' => true, 'body' => '<p>Sedang cek log backup</p>']);
+        $this->aiReplies($this->summaryJson());
+
+        app(TicketSummaryService::class)->summarize($this->ticket, $this->customer);
+
+        $prompt = $this->chat->calls[0]['messages'][1]['content'];
+        $this->assertStringContainsString('[Catatan internal]', $prompt);
+        $this->assertStringContainsString('Sedang cek log backup', $prompt);
+        $this->assertStringContainsString('Masih penuh', $prompt);
+    }
+
     public function test_summary_stale_after_new_internal_note(): void
     {
         $this->aiReplies($this->summaryJson());

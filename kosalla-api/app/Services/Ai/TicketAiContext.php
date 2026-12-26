@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Bahan AI dari satu tiket untuk staf (G4 §4.3 draf balasan, §4.5 ringkasan):
- * isi tiket + percakapan publik + catatan internal (disensor), serta KB dan dokumen
- * berlabel apa pun untuk produk tiket / khusus organisasinya.
+ * isi tiket + percakapan publik (disensor), serta KB dan dokumen berlabel apa pun
+ * untuk produk tiket / khusus organisasinya. Catatan internal hanya untuk ringkasan.
  */
 class TicketAiContext
 {
@@ -21,7 +21,11 @@ class TicketAiContext
 
     public function __construct(private AiKbSearch $kb, private AiDocumentSearch $documents) {}
 
-    public function ticketText(Ticket $t): string
+    /**
+     * $withInternal = false untuk teks yang hasilnya dibaca customer (draf balasan):
+     * catatan internal tidak diambil sama sekali. Larangan di prompt saja terbukti bocor.
+     */
+    public function ticketText(Ticket $t, bool $withInternal = true): string
     {
         $lines = [
             'Subjek: ' . self::clean((string) $t->subject),
@@ -31,6 +35,7 @@ class TicketAiContext
 
         $comments = TicketComment::query()
             ->where('ticket_id', $t->id)
+            ->when(!$withInternal, fn ($q) => $q->where('is_internal', false))
             ->with('user:id,name,master_role_id')
             ->orderByDesc('id')
             ->limit(self::MAX_COMMENTS)

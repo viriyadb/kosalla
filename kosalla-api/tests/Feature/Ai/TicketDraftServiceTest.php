@@ -56,18 +56,28 @@ class TicketDraftServiceTest extends ApiTestCase
         $this->assertSame($before, TicketComment::count());
     }
 
-    public function test_draft_prompt_contains_internal_note_and_staff_document(): void
+    public function test_draft_prompt_contains_public_comment_and_staff_document_but_no_internal_note(): void
     {
         app(FakeDocumentReader::class)->pages = [['page' => 1, 'text' => 'Tablespace penuh SOP internal']];
         app(AiDocumentStore::class)->create(UploadedFile::fake()->create('sop.pdf', 10, 'application/pdf'), $this->product->id, null, 'staff', $this->userWithRole('superadmin'));
+
+        TicketComment::create(['ticket_id' => $this->ticket->id, 'user_id' => $this->customer->id, 'is_internal' => false, 'body' => '<p>Kapan bisa normal lagi?</p>']);
 
         $this->draft();
 
         $call = $this->chat->calls[0];
         $this->assertSame(AssistantPrompts::DRAFT, $call['messages'][0]['content']);
-        $this->assertStringContainsString('[Catatan internal]', $call['messages'][1]['content']);
+        $this->assertStringContainsString('Kapan bisa normal lagi?', $call['messages'][1]['content']);
+        $this->assertStringNotContainsString('Server prod di', $this->promptText());
+        $this->assertStringNotContainsString('[Catatan internal]', $this->promptText());
         $this->assertStringContainsString('Tablespace penuh SOP internal', $call['messages'][1]['content']);
         $this->assertStringContainsString('<tiket>', $call['messages'][1]['content']);
+    }
+
+    public function test_draft_prompt_no_longer_mentions_internal_notes_but_keeps_secrecy_rule(): void
+    {
+        $this->assertStringNotContainsStringIgnoringCase('catatan internal', AssistantPrompts::DRAFT);
+        $this->assertStringContainsString('Jangan mengutip alamat IP, kata sandi, topologi, atau nama dokumen internal', AssistantPrompts::DRAFT);
     }
 
     public function test_draft_refused_when_org_or_feature_off(): void
