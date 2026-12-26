@@ -10,11 +10,13 @@ export type MessageRow = {
   sources: AssistantSource[];
   unanswered: boolean;
   blocked: boolean;
+  /** Balasan tetap: pertanyaan tentang produk yang bukan milik organisasi penanya. */
+  other_product?: boolean;
   feedback: "terjawab" | "belum" | null;
   created_at: string | null;
 };
 
-export type Outcome = "terjawab" | "belum_terjawab" | "luar_lingkup" | "jadi_tiket" | null;
+export type Outcome = "terjawab" | "belum_terjawab" | "luar_lingkup" | "produk_lain" | "jadi_tiket" | null;
 
 export type ConvRow = {
   id: number;
@@ -108,6 +110,7 @@ export const OUTCOME_LABEL: Record<Exclude<Outcome, null>, string> = {
   terjawab: "Terjawab",
   belum_terjawab: "Belum terjawab",
   luar_lingkup: "Di luar lingkup",
+  produk_lain: "Produk lain",
   jadi_tiket: "Jadi tiket",
 };
 

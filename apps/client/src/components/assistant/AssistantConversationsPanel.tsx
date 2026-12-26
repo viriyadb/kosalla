@@ -22,6 +22,7 @@ const OUTCOME_TONE: Record<string, string> = {
   terjawab: "bg-teal-50 text-teal-700",
   belum_terjawab: "bg-amber-50 text-amber-700",
   luar_lingkup: "bg-slate-100 text-slate-600",
+  produk_lain: "bg-orange-50 text-orange-700",
   jadi_tiket: "bg-indigo-50 text-indigo-700",
   berjalan: "bg-slate-100 text-slate-600",
 };

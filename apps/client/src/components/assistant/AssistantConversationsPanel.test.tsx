@@ -17,6 +17,7 @@ const rows: StaffConvRow[] = [
   { id: 1, organization: "PT Uji", user: "Customer Uji", first_question: "Lisensi habis?", outcome: "belum_terjawab", ticket_id: null, ticket_number: null, updated_at: "2026-12-16T03:00:00Z" },
   { id: 2, organization: "PT Uji", user: "Customer Uji", first_question: "DB lambat", outcome: "jadi_tiket", ticket_id: 9, ticket_number: "TCK-1-0001", updated_at: "2026-12-16T03:00:00Z" },
   { id: 3, organization: "PT Uji", user: "Customer Uji", first_question: "Halo", outcome: null, ticket_id: null, ticket_number: null, updated_at: null },
+  { id: 4, organization: "PT Uji", user: "Customer Uji", first_question: "bifast error", outcome: "produk_lain", ticket_id: null, ticket_number: null, updated_at: null },
 ];
 
 beforeEach(() => {
@@ -40,6 +41,24 @@ describe("AssistantConversationsPanel", () => {
     expect(screen.getByText("Jadi tiket TCK-1-0001")).toBeTruthy();
     expect(screen.getByText("Berjalan")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /artikel/i })).toBeNull();
+  });
+
+  it("produk lain: label di daftar dan penanda di isi percakapan", async () => {
+    detail.mockResolvedValue({
+      id: 4, outcome: "produk_lain", ticket_id: null, offer_ticket: true, organization: "PT Uji", user: "Customer Uji", ticket_number: null,
+      messages: [
+        { id: 12, role: "user", content: "bifast error", sources: [], unanswered: false, blocked: false, feedback: null, created_at: null },
+        { id: 13, role: "assistant", content: "Maaf, produk tidak terdaftar.", sources: [], unanswered: false, blocked: false, other_product: true, feedback: null, created_at: null },
+      ],
+    });
+    render(<AssistantConversationsPanel />);
+
+    expect((await screen.findByText("Produk lain")).className).toContain("bg-orange-50");
+    fireEvent.click(screen.getByText("bifast error"));
+
+    expect(await screen.findByText("Maaf, produk tidak terdaftar.")).toBeTruthy();
+    expect(screen.getByText("Ditolak: produk lain")).toBeTruthy();
+    expect(screen.queryByText("Belum terjawab (AI)")).toBeNull();
   });
 
   it("unanswered filter refetches with belum_terjawab=1", async () => {

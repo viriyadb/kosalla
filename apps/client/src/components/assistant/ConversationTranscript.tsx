@@ -23,6 +23,7 @@ export default function ConversationTranscript({ messages }: { messages: Message
           <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
             {m.unanswered && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">Belum terjawab (AI)</span>}
             {m.blocked && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">Ditolak penyaring</span>}
+            {m.other_product && <span className="rounded-full bg-orange-50 px-2 py-0.5 text-orange-700">Ditolak: produk lain</span>}
             {m.feedback && (
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
                 Umpan balik: {m.feedback === "terjawab" ? "Terjawab" : "Belum terjawab"}

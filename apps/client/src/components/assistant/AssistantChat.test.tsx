@@ -146,6 +146,23 @@ describe("AssistantChat", () => {
     expect(screen.queryByRole("button", { name: "Belum terjawab" })).toBeNull();
   });
 
+  it("penolakan produk lain: nama produk tebal, tombol Buat tiket, tanpa tombol penilaian", async () => {
+    get.mockResolvedValueOnce({
+      ...answered,
+      outcome: "produk_lain",
+      offer_ticket: true,
+      messages: [
+        answered.messages[0],
+        { ...answered.messages[1], content: "Sala hanya membantu untuk produk Anda: **Oracle Database**.", sources: [], other_product: true },
+      ],
+    });
+    render(<AssistantChat conversationId={7} onConversation={() => {}} onOfferTicket={() => {}} />);
+
+    expect((await screen.findByText("Oracle Database")).tagName).toBe("STRONG");
+    expect(screen.getByRole("button", { name: "Buat tiket" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Belum terjawab" })).toBeNull();
+  });
+
   it("chat kosong menampilkan contoh pertanyaan yang bisa diklik", async () => {
     suggestions.mockResolvedValueOnce(["Reset password user database", "Backup Oracle gagal karena disk penuh"]);
     render(<AssistantChat conversationId={null} onConversation={() => {}} />);
