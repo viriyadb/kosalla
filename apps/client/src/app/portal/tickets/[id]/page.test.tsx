@@ -11,7 +11,11 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const api = vi.hoisted(() => ({ me: { id: 2, master_role_id: 2, name: "Andi Engineer" } as Record<string, unknown> }));
+const api = vi.hoisted(() => ({
+  me: { id: 2, master_role_id: 2, name: "Andi Engineer" } as Record<string, unknown>,
+  status: "open",
+  aiDraft: false,
+}));
 const ticket = {
   id: 5,
   organization_id: 1,
@@ -33,7 +37,7 @@ const ticket = {
 vi.mock("@/lib/api", () => ({
   apiFetch: (path: string) => {
     if (path === "/auth/me") return Promise.resolve({ user: api.me });
-    if (path === "/portal/tickets/5") return Promise.resolve({ data: ticket });
+    if (path === "/portal/tickets/5") return Promise.resolve({ data: { ...ticket, status: api.status } });
     if (path === "/tickets/5/comments") return Promise.resolve({ comments: [] });
     return Promise.resolve({});
   },
@@ -41,7 +45,9 @@ vi.mock("@/lib/api", () => ({
   downloadWithAuth: vi.fn(),
 }));
 vi.mock("@/lib/inbox", () => ({ markTicketRead: () => Promise.resolve(0) }));
-vi.mock("@/lib/ticket-ai", () => ({ getTicketAi: () => Promise.resolve({ summary: true, draft: false, latest_summary: null }) }));
+vi.mock("@/lib/ticket-ai", () => ({
+  getTicketAi: () => Promise.resolve({ summary: true, draft: api.aiDraft, latest_summary: null }),
+}));
 vi.mock("@/hooks/useUploadQueue", () => ({
   useUploadQueue: () => ({ ready: true, pending: 0, uploadIds: [], hold: vi.fn(), clear: vi.fn(), markMissing: vi.fn() }),
 }));
@@ -52,7 +58,7 @@ vi.mock("@/components/portal/TicketAssignmentCard", () => ({ default: () => <h3>
 vi.mock("@/components/portal/TicketSlaCard", () => ({ default: () => <p>giliran</p> }));
 vi.mock("@/components/portal/TicketHistory", () => ({ default: () => <h3>Riwayat</h3> }));
 vi.mock("@/components/ticket-ai/TicketAiSummaryCard", () => ({ default: () => <h3>Ringkasan AI</h3> }));
-vi.mock("@/components/ticket-ai/TicketAiDraft", () => ({ default: () => null }));
+vi.mock("@/components/ticket-ai/TicketAiDraft", () => ({ default: () => <div data-testid="draf-ai" /> }));
 vi.mock("@/components/assistant/PreTicketConversation", () => ({ default: () => null }));
 vi.mock("@/components/portal/KbInsertPicker", () => ({ default: () => null }));
 vi.mock("@/components/portal/MentionPicker", () => ({ default: () => null }));
@@ -62,6 +68,8 @@ import TicketDetailPage from "./page";
 
 beforeEach(() => {
   api.me = { id: 2, master_role_id: 2, name: "Andi Engineer" };
+  api.status = "open";
+  api.aiDraft = false;
 });
 afterEach(() => cleanup());
 
@@ -109,6 +117,27 @@ describe("/portal/tickets/[id] staf", () => {
     expect(actions.className).toMatch(/\bflex-wrap\b/);
     expect(actions.className).toMatch(/\bmin-w-0\b/);
     expect(actions.className).not.toMatch(/\bshrink-0\b/);
+  });
+});
+
+describe("/portal/tickets/[id] Draf AI", () => {
+  it("tiket terbuka: staf dengan fitur draf melihat Draf AI", async () => {
+    api.aiDraft = true;
+    render(<TicketDetailPage />);
+
+    expect(await screen.findByTestId("draf-ai")).toBeTruthy();
+  });
+
+  it("tiket ditutup: Draf AI disembunyikan (API juga menolaknya), balasan manual staf tetap ada", async () => {
+    api.aiDraft = true;
+    api.status = "closed";
+    render(<TicketDetailPage />);
+
+    const header = await screen.findByTestId("ticket-header");
+    await within(header).findByText("Ditutup");
+    await screen.findByRole("heading", { name: "Ringkasan AI" });
+    expect(screen.queryByTestId("draf-ai")).toBeNull();
+    expect(screen.getByRole("button", { name: "Kirim" })).toBeTruthy();
   });
 });
 

@@ -925,8 +925,9 @@ export default function TicketDetailPage() {
                     </div>
                   )}
 
-                  {/* Draf AI (G4 fitur 24): hanya balasan publik staf; tidak pernah terkirim sendiri. */}
-                  {internal && !internalTab && canSend && ticketAi?.draft && ticketId && (
+                  {/* Draf AI (G4 fitur 24): hanya balasan publik staf; tidak pernah terkirim sendiri.
+                      Tiket yang sudah ditutup tidak diberi draf (API menolaknya dengan 422). */}
+                  {internal && !internalTab && canSend && !closed && ticketAi?.draft && ticketId && (
                     <TicketAiDraft
                       ticketId={Number(ticketId)}
                       onUse={(html) => {
