@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class AssistantConversation extends Model
 {
-    public const OUTCOMES = ['terjawab', 'belum_terjawab', 'luar_lingkup', 'jadi_tiket'];
+    public const OUTCOMES = ['terjawab', 'belum_terjawab', 'luar_lingkup', 'produk_lain', 'jadi_tiket'];
 
     /** Tawarkan tiket setelah sekian umpan balik "Belum terjawab". */
     public const OFFER_AFTER_NEGATIVE = 2;
@@ -48,11 +48,11 @@ class AssistantConversation extends Model
         return $this->messages()->where('role', 'user')->value('content');
     }
 
-    /** Jawaban terakhir belum terjawab, atau sudah ≥ 2 kali "Belum terjawab". */
+    /** Jawaban terakhir belum terjawab / ditolak karena produk lain, atau sudah ≥ 2 kali "Belum terjawab". */
     public function offerTicket(): bool
     {
         $last = $this->messages()->where('role', 'assistant')->reorder('id', 'desc')->first();
-        if ($last?->unanswered) {
+        if ($last?->unanswered || $last?->other_product) {
             return true;
         }
 

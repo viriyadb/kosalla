@@ -4,6 +4,9 @@ namespace Tests\Feature\Ai;
 
 use App\Models\AiUsageDaily;
 use App\Models\AssistantConversation;
+use App\Models\AssistantMessage;
+use App\Models\InventoryItem;
+use App\Models\MasterProduct;
 use App\Models\Ticket;
 use App\Services\Ai\AiBusy;
 use App\Services\Ai\AiDocumentStore;
@@ -289,11 +292,11 @@ class AssistantServiceTest extends ApiTestCase
         $this->assertSame($ticket->id, $c->fresh()->ticket_id);
     }
 
-    private function kbArticle(string $title, string $html): void
+    private function kbArticle(string $title, string $html, ?MasterProduct $product = null, string $status = 'published'): void
     {
         DB::table('kb_articles')->insert([
-            'product_id' => $this->product->id, 'title' => $title, 'slug' => Str::slug($title) . '-' . Str::random(5),
-            'body_html' => $html, 'status' => 'published', 'created_by' => $this->userWithRole('superadmin')->id,
+            'product_id' => ($product ?? $this->product)->id, 'title' => $title, 'slug' => Str::slug($title) . '-' . Str::random(5),
+            'body_html' => $html, 'status' => $status, 'created_by' => $this->userWithRole('superadmin')->id,
             'published_at' => now(), 'created_at' => now(), 'updated_at' => now(),
         ]);
     }
@@ -471,5 +474,181 @@ class AssistantServiceTest extends ApiTestCase
         $this->assertStringContainsString('Anda adalah Sala', AssistantPrompts::ANSWER);
         $this->assertStringContainsString('kapan perlu membuat tiket', AssistantPrompts::ANSWER);
         $this->assertStringStartsWith('Maaf, Sala hanya dapat membantu', AssistantPrompts::BLOCKED_REPLY);
+    }
+
+    /** Organisasi uji memiliki $own; BI-FAST (dan artikelnya) milik organisasi lain. */
+    private function otherProduct(string $own = 'Oracle Database', string $name = 'BI-FAST Middleware (Iris Connect)'): MasterProduct
+    {
+        MasterProduct::query()->whereKeyNot($this->product->id)->update(['is_active' => false]);
+        $this->product->update(['name' => $own]);
+        $other = MasterProduct::factory()->create(['name' => $name]);
+        $this->kbArticle('Reason code U258 - Timeout', '<p>Kode U258 berarti timeout di PSR.</p>', $other);
+
+        return $other;
+    }
+
+    private function assertOtherProductRefusal(AssistantMessage $m, AssistantConversation $c, string $question): void
+    {
+        $this->assertSame(
+            'Maaf, pertanyaan ini tentang produk yang tidak terdaftar untuk organisasi Anda, jadi Sala tidak dapat menjawabnya. '
+            . 'Sala hanya membantu untuk produk Anda: **Oracle Database**. '
+            . 'Bila menurut Anda ini keliru, silakan buat tiket agar tim Viriya memeriksanya.',
+            $m->content, $question
+        );
+        $this->assertTrue($m->fresh()->other_product, $question);
+        $this->assertFalse($m->fresh()->unanswered, $question);
+        $this->assertSame([], $m->fresh()->sources, $question);
+        $this->assertSame('produk_lain', $c->fresh()->outcome, $question);
+        $this->assertTrue($c->fresh()->offerTicket(), $question);
+        $this->assertCount(1, $this->chat->calls, "Hanya penyaring yang dipanggil: {$question}");
+    }
+
+    public function test_kode_milik_produk_lain_ditolak_tegas_tanpa_memanggil_penjawab(): void
+    {
+        $this->otherProduct();
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'JANGAN DIPAKAI');
+
+        $m = $this->svc->reply($c, 'Apa arti reason code U258?');
+
+        $this->assertOtherProductRefusal($m, $c, 'U258');
+        $this->assertStringNotContainsStringIgnoringCase('fast', $m->content);
+        $this->assertSame(1, $this->usage()->count);
+        $this->assertSame(0, $this->usage()->unanswered);
+    }
+
+    public function test_nama_produk_lain_dalam_berbagai_tulisan_ditolak_tegas(): void
+    {
+        $this->otherProduct();
+        foreach (['Apa itu PSR di BI-FAST?', 'bifast error', 'Bi Fast', 'Iris tidak jalan'] as $question) {
+            $c = $this->conv();
+            $this->chat->calls = [];
+            $this->aiReplies('lanjut', 'JANGAN DIPAKAI');
+
+            $this->assertOtherProductRefusal($this->svc->reply($c, $question), $c, $question);
+        }
+    }
+
+    public function test_pemilik_produk_dijawab_seperti_biasa(): void
+    {
+        $other = $this->otherProduct();
+        InventoryItem::factory()->create(['organization_id' => $this->org->id, 'master_product_id' => $other->id]);
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'U258 berarti timeout.');
+
+        $m = $this->svc->reply($c, 'Apa arti reason code U258 di BI-FAST?');
+
+        $this->assertSame('U258 berarti timeout.', $m->content);
+        $this->assertFalse($m->other_product);
+        $this->assertSame('Reason code U258 - Timeout', $m->sources[0]['title']);
+        $this->assertNull($c->fresh()->outcome);
+    }
+
+    public function test_tanpa_sinyal_produk_lain_tetap_alur_lama(): void
+    {
+        $other = $this->otherProduct();
+        $this->kbArticle('Backup gagal karena disk penuh', '<p>Backup saya gagal karena disk penuh.</p>', $other);
+        $this->kbArticle('Reason code U777', '<p>Draf U777.</p>', $other, 'draft');
+        $questions = [
+            'kode di KB mana pun tidak ada' => 'Apa arti reason code U555?',
+            'artikel berkode belum terbit' => 'Apa arti reason code U777?',
+            'mirip artikel produk lain' => 'backup saya gagal karena disk penuh',
+            'produk sendiri + produk lain' => 'cara migrasi dari BI-FAST ke Oracle',
+            'kata generik' => 'middleware database server connect error',
+            'potongan kata' => 'proses irisan gambar breakfast rusak',
+        ];
+        foreach ($questions as $label => $question) {
+            $c = $this->conv();
+            $this->chat->calls = [];
+            $this->aiReplies('lanjut', 'apa saja');
+
+            $m = $this->svc->reply($c, $question);
+
+            $this->assertCount(2, $this->chat->calls, $label);
+            $this->assertTrue($m->unanswered, $label);
+            $this->assertFalse($m->other_product, $label);
+            $this->assertSame('belum_terjawab', $c->fresh()->outcome, $label);
+        }
+    }
+
+    public function test_produk_nonaktif_dan_kata_bersama_bukan_sinyal(): void
+    {
+        $this->otherProduct()->update(['is_active' => false]);
+        MasterProduct::factory()->create(['name' => 'Oracle GoldenGate']);
+        foreach (['bifast error terus', 'oracle error terus'] as $question) {
+            $c = $this->conv();
+            $this->aiReplies('lanjut', 'apa saja');
+
+            $this->assertTrue($this->svc->reply($c, $question)->unanswered, $question);
+        }
+    }
+
+    public function test_penolakan_produk_lain_tidak_menimpa_jadi_tiket(): void
+    {
+        $this->otherProduct();
+        $c = $this->conv();
+        $c->update(['outcome' => 'jadi_tiket']);
+        $this->aiReplies('lanjut');
+
+        $this->assertTrue($this->svc->reply($c, 'bifast error')->other_product);
+        $this->assertSame('jadi_tiket', $c->fresh()->outcome);
+    }
+
+    public function test_riwayat_penjawab_tanpa_giliran_produk_lain(): void
+    {
+        $this->otherProduct();
+        $this->kbArticle('Backup Oracle gagal karena disk penuh', '<p>Bersihkan archive log lama lalu backup ulang.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'lanjut', 'Bersihkan archive log lama.');
+
+        $this->svc->reply($c, 'bifast error');
+        $m = $this->svc->reply($c, 'backup oracle gagal');
+
+        $this->assertSame('Bersihkan archive log lama.', $m->content);
+        $this->assertFalse($c->fresh()->offerTicket());
+        foreach ([1, 2] as $call) {
+            $prompt = $this->chat->calls[$call]['messages'][1]['content'];
+            $this->assertStringNotContainsString('bifast', $prompt);
+            $this->assertStringNotContainsString('tidak terdaftar', $prompt);
+        }
+    }
+
+    public function test_organisasi_tanpa_produk_ditolak_tanpa_daftar_produk(): void
+    {
+        $this->otherProduct();
+        InventoryItem::where('organization_id', $this->org->id)->delete();
+        $c = $this->conv();
+        $this->aiReplies('lanjut');
+
+        $m = $this->svc->reply($c, 'Apa arti reason code U258?');
+
+        $this->assertSame(
+            'Maaf, pertanyaan ini tentang produk yang tidak terdaftar untuk organisasi Anda, jadi Sala tidak dapat menjawabnya. '
+            . 'Bila menurut Anda ini keliru, silakan buat tiket agar tim Viriya memeriksanya.',
+            $m->content
+        );
+        $this->assertSame('produk_lain', $c->fresh()->outcome);
+    }
+
+    public function test_beberapa_produk_milik_organisasi_dipisah_koma(): void
+    {
+        $this->otherProduct();
+        $second = MasterProduct::factory()->create(['name' => 'Tibero']);
+        InventoryItem::factory()->create(['organization_id' => $this->org->id, 'master_product_id' => $second->id]);
+        $c = $this->conv();
+        $this->aiReplies('lanjut');
+
+        $this->assertStringContainsString('produk Anda: **Oracle Database**, **Tibero**. Bila', $this->svc->reply($c, 'bifast error')->content);
+    }
+
+    public function test_umpan_balik_untuk_penolakan_produk_lain_ditolak(): void
+    {
+        $this->otherProduct();
+        $c = $this->conv();
+        $this->aiReplies('lanjut');
+        $m = $this->svc->reply($c, 'bifast error');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->svc->feedback($m, true);
     }
 }

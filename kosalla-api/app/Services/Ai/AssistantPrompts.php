@@ -12,9 +12,26 @@ final class AssistantPrompts
 
     public const BLOCKED_REPLY = 'Maaf, Sala hanya dapat membantu seputar produk dan layanan Viriya yang Anda gunakan. Silakan sampaikan pertanyaan Anda tentang hal tersebut.';
 
+    /** Penolakan produk lain (kalimat tetap); %s = OTHER_PRODUCT_OWN atau kosong. */
+    private const OTHER_PRODUCT_REPLY = 'Maaf, pertanyaan ini tentang produk yang tidak terdaftar untuk organisasi Anda, jadi Sala tidak dapat menjawabnya. %sBila menurut Anda ini keliru, silakan buat tiket agar tim Viriya memeriksanya.';
+
+    private const OTHER_PRODUCT_OWN = 'Sala hanya membantu untuk produk Anda: %s. ';
+
     public const HISTORY_MESSAGES = 6;
 
     public const MESSAGE_CHARS = 1500;
+
+    /**
+     * Balasan untuk pertanyaan tentang produk yang bukan milik organisasi penanya.
+     *
+     * @param list<string> $ownProducts nama produk milik organisasi
+     */
+    public static function otherProductReply(array $ownProducts): string
+    {
+        $own = implode(', ', array_map(fn ($name) => "**{$name}**", $ownProducts));
+
+        return sprintf(self::OTHER_PRODUCT_REPLY, $own !== '' ? sprintf(self::OTHER_PRODUCT_OWN, $own) : '');
+    }
 
     /**
      * Buang pertanyaan yang ditolak / belum terjawab beserta balasannya. Tanpa ini, model

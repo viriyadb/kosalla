@@ -157,4 +157,19 @@ class PortalAssistantApiTest extends ApiTestCase
 
         $this->getJson(self::BASE . '/suggestions')->assertOk()->assertJsonPath('data', ['Reset password user database']);
     }
+
+    public function test_pertanyaan_produk_lain_menawarkan_tiket_dan_ditandai(): void
+    {
+        $this->product->update(['name' => 'Oracle Database']);
+        \App\Models\MasterProduct::factory()->create(['name' => 'BI-FAST Middleware']);
+        $id = $this->newConversation();
+        $this->aiReplies('lanjut');
+
+        $this->postJson(self::BASE . "/conversations/{$id}/messages", ['text' => 'bifast error'])->assertOk()
+            ->assertJsonPath('outcome', 'produk_lain')
+            ->assertJsonPath('offer_ticket', true)
+            ->assertJsonPath('messages.1.other_product', true)
+            ->assertJsonPath('messages.1.unanswered', false)
+            ->assertJsonPath('messages.1.sources', []);
+    }
 }

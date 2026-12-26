@@ -18,6 +18,7 @@ final class AssistantMessageRows
             'sources' => $m->sources ?? [],
             'unanswered' => $m->unanswered,
             'blocked' => $m->blocked,
+            'other_product' => $m->other_product,
             'feedback' => $m->feedback,
             'created_at' => $m->created_at?->toIso8601String(),
         ])->values()->all();

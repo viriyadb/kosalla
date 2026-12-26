@@ -94,4 +94,17 @@ class AssistantConversationApiTest extends ApiTestCase
 
         $this->getJson('/api/assistant-conversations')->assertForbidden();
     }
+
+    public function test_hasil_produk_lain_tampil_dan_tidak_ikut_saringan_belum_terjawab(): void
+    {
+        $c = $this->conv($this->org, 'produk_lain', 'bifast error');
+        $this->teamStaffFor($this->org);
+
+        $this->assertContains('produk_lain', AssistantConversation::OUTCOMES);
+        $this->getJson('/api/assistant-conversations')->assertOk()
+            ->assertJsonPath('data.0.id', $c->id)->assertJsonPath('data.0.outcome', 'produk_lain');
+        $this->getJson('/api/assistant-conversations?belum_terjawab=1')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/assistant-conversations/{$c->id}")->assertOk()
+            ->assertJsonPath('messages.1.other_product', false);
+    }
 }

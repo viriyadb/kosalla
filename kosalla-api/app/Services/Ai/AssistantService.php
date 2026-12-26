@@ -14,7 +14,8 @@ use Throwable;
 /**
  * Otak Asisten AI (G4 §4.2). Tidak tahu HTTP atau kanal: portal hanya salah satu
  * pemakainya (nanti WhatsApp). Alur: penyaring → konteks (KB + dokumen customer) →
- * penjawab → simpan. Teks disensor sebelum ke AI; percakapan menyimpan teks asli.
+ * penjawab → simpan. Pertanyaan tentang produk yang bukan milik organisasi ditolak dengan
+ * kalimat tetap sebelum penjawab. Teks disensor sebelum ke AI; percakapan menyimpan teks asli.
  */
 class AssistantService
 {
@@ -32,6 +33,7 @@ class AssistantService
         private AiUsage $usage,
         private AssistantGuard $guard,
         private AssistantContext $context,
+        private OtherProductSignal $otherProduct,
     ) {}
 
     public function start(User $customer, string $channel = 'portal'): AssistantConversation
@@ -64,6 +66,19 @@ class AssistantService
         $smallTalk = AiKbSearch::isSmallTalk($text);
         if ($smallTalk) {
             $ctx = ['text' => '', 'sources' => []];
+        } elseif ($ctx['sources'] === [] && $this->otherProduct->detect($text, $own = $this->context->productIds($c->organization_id))) {
+            $message = $c->messages()->create([
+                'role' => 'assistant',
+                'content' => AssistantPrompts::otherProductReply($this->otherProduct->names($own)),
+                'sources' => [],
+                'other_product' => true,
+            ]);
+            $this->setOutcome($c, 'produk_lain');
+            // Sudah dibalas dengan pasti: dihitung terpakai, bukan "belum terjawab".
+            $this->usage->record($c->organization_id, 'assistant');
+            $c->touch();
+
+            return $message;
         } elseif ($ctx['sources'] === [] && AiKbSearch::codes($text) === []) {
             // Pertanyaan lanjutan ("lalu bagaimana?", "bahasa indo"): mundur ke pertanyaan
             // sebelumnya yang punya sumber. Pertanyaan berkode ("U555?") tidak meminjam
@@ -120,7 +135,7 @@ class AssistantService
 
     public function feedback(AssistantMessage $m, bool $answered): AssistantConversation
     {
-        if ($m->role !== 'assistant' || $m->blocked) {
+        if ($m->role !== 'assistant' || $m->blocked || $m->other_product) {
             throw new InvalidArgumentException('Umpan balik hanya untuk jawaban Asisten.');
         }
         $m->update(['feedback' => $answered ? 'terjawab' : 'belum']);
@@ -268,17 +283,17 @@ class AssistantService
     }
 
     /**
-     * full=false: tanpa giliran ditolak/belum terjawab (untuk penyaring & penjawab); draf tiket butuh semuanya.
+     * full=false: tanpa giliran ditolak/belum terjawab/produk lain (untuk penyaring & penjawab); draf tiket butuh semuanya.
      *
      * @return list<array{role:string,content:string}>
      */
     private function redactedHistory(AssistantConversation $c, bool $full = false): array
     {
-        $rows = $c->messages()->get(['role', 'content', 'blocked', 'unanswered'])
+        $rows = $c->messages()->get(['role', 'content', 'blocked', 'unanswered', 'other_product'])
             ->map(fn ($m) => [
                 'role' => $m->role,
                 'content' => Redactor::redact($m->content),
-                'skip' => $m->role === 'assistant' && ($m->blocked || $m->unanswered),
+                'skip' => $m->role === 'assistant' && ($m->blocked || $m->unanswered || $m->other_product),
             ])
             ->all();
 
