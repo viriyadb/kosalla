@@ -76,6 +76,10 @@ final class FriendlyApiErrors
         // Satu entri log per error, diawali ringkasan: kode, lokasi di kode kita,
         // halaman, dan user. Jejak lengkap tetap ada di konteks 'exception'.
         $exceptions->report(function (Throwable $e) {
+            if (self::badIdInUrl($e)) {
+                return false; // dijawab 404 biasa, bukan gangguan server
+            }
+
             $ref = self::newRef();
             if (!app()->runningInConsole() || app()->runningUnitTests()) {
                 request()->attributes->set(self::REF_ATTR, $ref);
@@ -96,6 +100,26 @@ final class FriendlyApiErrors
 
             return self::respond($e);
         });
+    }
+
+    /**
+     * ID di URL yang bukan angka/UUID sah (mis. /tickets/abc) membuat PostgreSQL menolak
+     * query pencarian datanya (22P02). Itu sama saja dengan "data tidak ada", bukan
+     * gangguan server. Hanya berlaku bila nilai yang ditolak memang berasal dari URL.
+     */
+    private static function badIdInUrl(Throwable $e): bool
+    {
+        if (!$e instanceof QueryException || (string) ($e->errorInfo[0] ?? $e->getCode()) !== '22P02') {
+            return false;
+        }
+        $route = request()->route();
+        if (!$route instanceof \Illuminate\Routing\Route || !$route->hasParameters()) {
+            return false;
+        }
+        $fromUrl = array_filter($route->originalParameters(), fn ($v) => is_string($v) && !ctype_digit($v));
+        $rejected = array_map('strval', array_filter($e->getBindings(), 'is_scalar'));
+
+        return array_intersect($rejected, $fromUrl) !== [];
     }
 
     /** Token bearer permintaan ini ada, dan pemiliknya akun yang dinonaktifkan. */
@@ -124,6 +148,10 @@ final class FriendlyApiErrors
             }
 
             return response()->json(['message' => self::UNAUTHENTICATED], 401);
+        }
+
+        if (self::badIdInUrl($e)) {
+            return response()->json(['message' => self::NOT_FOUND], 404);
         }
 
         if ($e instanceof QueryException) {

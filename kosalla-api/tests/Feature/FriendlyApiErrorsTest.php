@@ -35,6 +35,7 @@ class FriendlyApiErrorsTest extends ApiTestCase
             Route::get('tolak', fn () => throw new AuthorizationException());
             Route::get('tolak-khusus', fn () => abort(403, 'Hanya Team Lead yang bisa mengganti PIC.'));
             Route::get('kebanyakan', fn () => throw new ThrottleRequestsException());
+            Route::get('organisasi/{organization}', fn (Organization $organization) => ['id' => $organization->id]);
         });
     }
 
@@ -129,5 +130,17 @@ class FriendlyApiErrorsTest extends ApiTestCase
         $this->get('/api/login')
             ->assertStatus(401)
             ->assertJsonPath('message', FriendlyApiErrors::UNAUTHENTICATED);
+    }
+
+    /** ID di URL bukan angka (mis. /tickets/abc): bukan gangguan server, cukup "tidak ditemukan" dan tidak masuk Log Error. */
+    public function test_non_numeric_id_in_url_is_not_found_and_not_logged_as_server_error(): void
+    {
+        Log::spy();
+
+        $this->getJson('/api/_uji/organisasi/abc')
+            ->assertStatus(404)
+            ->assertExactJson(['message' => FriendlyApiErrors::NOT_FOUND]);
+
+        Log::shouldNotHaveReceived('error');
     }
 }
