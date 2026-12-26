@@ -436,6 +436,7 @@ export default function AdminUsersPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nama user"
+              autoComplete="off"
             />
           </Field>
 
@@ -445,6 +446,7 @@ export default function AdminUsersPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="email@domain.com"
+              autoComplete="off"
             />
           </Field>
 
@@ -454,6 +456,7 @@ export default function AdminUsersPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="min 6 karakter"
+              autoComplete="new-password"
               type="password"
             />
           </Field>
