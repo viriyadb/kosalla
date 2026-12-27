@@ -86,6 +86,64 @@ class TextChunkerTest extends TestCase
         $this->assertStringNotContainsString('Rahasia#1', $chunks[0]['content']);
     }
 
+    public function test_memotong_di_batas_judul_markdown_bukan_di_tengah_bagian(): void
+    {
+        $a = "## Syarat koneksi\n\n" . $this->words(420, 'syarat');
+        $b = "## Langkah pemulihan\n\n" . $this->words(560, 'langkah');
+
+        $chunks = TextChunker::chunk([['page' => 1, 'text' => $a . "\n\n" . $b]]);
+
+        $this->assertCount(2, $chunks);
+        $this->assertStringStartsWith('## Syarat koneksi', $chunks[0]['content']);
+        $this->assertStringNotContainsString('langkah', $chunks[0]['content']);
+        $this->assertStringStartsWith('## Langkah pemulihan', $chunks[1]['content']);
+        $this->assertStringNotContainsString('syarat', $chunks[1]['content']);
+    }
+
+    public function test_memotong_di_batas_paragraf(): void
+    {
+        $paragraphs = [$this->words(350, 'satu'), $this->words(350, 'dua'), $this->words(350, 'tiga')];
+
+        $chunks = TextChunker::chunk([['page' => 1, 'text' => implode("\n\n", $paragraphs)]]);
+
+        $this->assertSame([$paragraphs[0] . "\n\n" . $paragraphs[1], $paragraphs[2]], array_column($chunks, 'content'));
+    }
+
+    public function test_baris_tabel_tidak_terbelah(): void
+    {
+        $rows = ['| Kode | Arti | Tindakan |', '| --- | --- | --- |'];
+        for ($i = 1; $i <= 40; $i++) {
+            $rows[] = "| U{$i}00 | Transaksi ditolak karena alasan nomor {$i} | Hubungi bank penerima lalu ulangi |";
+        }
+
+        $chunks = TextChunker::chunk([['page' => 7, 'text' => "Daftar kode penolakan.\n\n" . implode("\n", $rows)]]);
+
+        $this->assertGreaterThan(2, count($chunks));
+        foreach ($chunks as $c) {
+            $this->assertLessThanOrEqual(800, mb_strlen($c['content']));
+            foreach (explode("\n", $c['content']) as $line) {
+                if (str_contains($line, '|')) {
+                    $this->assertContains($line, $rows, "baris tabel terbelah: {$line}");
+                }
+            }
+        }
+        // Tidak ada baris yang hilang.
+        $all = implode("\n", array_column($chunks, 'content'));
+        foreach ($rows as $row) {
+            $this->assertStringContainsString($row, $all);
+        }
+    }
+
+    public function test_kata_lebih_panjang_dari_batas_tetap_dipotong(): void
+    {
+        $chunks = TextChunker::chunk([['page' => 1, 'text' => str_repeat('a', 2000)]]);
+
+        $this->assertGreaterThanOrEqual(3, count($chunks));
+        foreach ($chunks as $c) {
+            $this->assertLessThanOrEqual(800, mb_strlen($c['content']));
+        }
+    }
+
     public function test_blank_pages_are_skipped(): void
     {
         $chunks = TextChunker::chunk([
