@@ -1,7 +1,7 @@
 #!/bin/sh
 # Entrypoint Kosalla API. Peran dipilih lewat argumen pertama atau env ROLE:
 #   api        -> tunggu DB, migrate --force, cache, storage:link, jalankan Apache
-#   worker     -> queue:work database
+#   worker     -> queue:work database --queue=default,ai (ubah lewat WORKER_QUEUES)
 #   scheduler  -> schedule:work
 # Argumen lain diteruskan apa adanya (mis. "php artisan tinker").
 set -e
@@ -66,7 +66,13 @@ case "$ROLE" in
     ;;
   worker)
     log "menjalankan queue worker."
-    exec su -s /bin/sh www-data -c "exec php artisan queue:work database --sleep=3 --tries=3 --max-time=3600"
+    # Antrean `ai` (dokumen AI, rekap topik) harus disebut: tanpa --queue worker hanya
+    # mengambil `default`, sehingga dokumen macet "Diproses" dan rekap topik tidak jalan.
+    # `default` didahulukan supaya email tidak menunggu di belakang pekerjaan AI yang baru
+    # masuk. Batas waktu panjang diatur di job-nya sendiri (ProcessAiDocument::$timeout).
+    # Untuk worker AI terpisah: jalankan service kedua dengan WORKER_QUEUES=ai dan
+    # WORKER_QUEUES=default di service ini.
+    exec su -s /bin/sh www-data -c "exec php artisan queue:work database --queue=${WORKER_QUEUES:-default,ai} --sleep=3 --tries=3 --max-time=3600"
     ;;
   scheduler)
     log "menjalankan scheduler."
