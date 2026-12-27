@@ -195,6 +195,33 @@ class AiClientTest extends TestCase
         @unlink($path);
     }
 
+    public function test_http_docling_mengirim_kunci_api_di_header_x_api_key(): void
+    {
+        config(['ai.docling_api_key' => 'kunci-docling-uji']);
+        Http::fake(['docling.test/*' => Http::response(['document' => ['md_content' => 'Isi dokumen yang terbaca.']])]);
+        $path = tempnam(sys_get_temp_dir(), 'doc');
+        file_put_contents($path, '%PDF-1.4');
+
+        app(HttpDocumentReader::class)->read($path, 'manual.pdf');
+
+        // docling-serve menolak (401) tanpa header ini; kunci server AI (Authorization) tidak berlaku di sana.
+        Http::assertSent(fn (Request $r) => $r->header('X-Api-Key') === ['kunci-docling-uji'] && !$r->hasHeader('Authorization'));
+        @unlink($path);
+    }
+
+    public function test_http_docling_tanpa_kunci_tidak_mengirim_header_kosong(): void
+    {
+        config(['ai.docling_api_key' => '']);
+        Http::fake(['docling.test/*' => Http::response(['document' => ['md_content' => 'Isi dokumen yang terbaca.']])]);
+        $path = tempnam(sys_get_temp_dir(), 'doc');
+        file_put_contents($path, '%PDF-1.4');
+
+        app(HttpDocumentReader::class)->read($path, 'manual.pdf');
+
+        Http::assertSent(fn (Request $r) => !$r->hasHeader('X-Api-Key'));
+        @unlink($path);
+    }
+
     public function test_http_docling_file_hilang_melempar_unavailable(): void
     {
         Http::fake(['docling.test/*' => Http::response(['document' => ['md_content' => 'Isi']])]);

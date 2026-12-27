@@ -25,6 +25,8 @@ return [
     'embed_dim' => (int) env('AI_EMBED_DIM', 1024),
 
     'docling_url' => rtrim((string) env('AI_DOCLING_URL', ''), '/'),
+    // docling-serve memakai kuncinya sendiri (header X-Api-Key), bukan AI_API_KEY.
+    'docling_api_key' => env('AI_DOCLING_API_KEY', ''),
     // Dokumen besar (±500 hlm + OCR) jauh lebih lama dari panggilan chat.
     'docling_timeout' => (int) env('AI_DOCLING_TIMEOUT_SECONDS', 900),
 

@@ -60,9 +60,13 @@ class HttpDocumentReader implements DocumentReader
             $options['force_ocr'] = 'true';
         }
 
+        // docling-serve menolak (401) tanpa kuncinya sendiri; kunci server AI tidak berlaku di sana.
+        $key = (string) config('ai.docling_api_key');
+
         try {
             $res = Http::timeout((int) config('ai.docling_timeout', 900))
                 ->acceptJson()
+                ->withHeaders($key === '' ? [] : ['X-Api-Key' => $key])
                 ->attach('files', $file, $originalName)
                 ->post(config('ai.docling_url') . '/v1/convert/file', $options);
         } catch (Throwable $e) {
