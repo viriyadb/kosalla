@@ -100,6 +100,11 @@ class TicketSummaryServiceTest extends ApiTestCase
         $this->assertStringContainsString('jangan menulis menunggu siapa pun', AssistantPrompts::SUMMARY);
     }
 
+    public function test_summary_prompt_says_resolved_ticket_waits_for_nobody(): void
+    {
+        $this->assertStringContainsString('Bila baris "Status tiket" berisi Selesai, "posisi" harus menyatakan tiket sudah selesai', AssistantPrompts::SUMMARY);
+    }
+
     public function test_summary_refused_when_feature_off(): void
     {
         AiSetting::current()->update(['summary_enabled' => false]);

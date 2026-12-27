@@ -35,10 +35,12 @@ class TicketAiContext
      */
     public function ticketText(Ticket $t, bool $withInternal = true): string
     {
+        // Status asli di baris pertama: teks dari customer (subjek/deskripsi) diratakan jadi
+        // satu baris, jadi tidak bisa menyisipkan baris "Status tiket" tiruan di atasnya.
         $lines = [
+            'Status tiket: ' . $this->statusText($t),
             'Subjek: ' . self::clean((string) $t->subject),
             'Deskripsi: ' . self::clean((string) $t->description_html),
-            'Status tiket: ' . $this->statusText($t),
             '',
         ];
 
