@@ -21,7 +21,7 @@ use Throwable;
 
 /**
  * Proses satu versi dokumen AI di antrean `ai` (G4 §4.6): docling → potongan
- * 800/150 → embedding → pgvector. Potongan versi lama baru dihapus setelah versi
+ * 800/150 di batas Markdown → embedding → pgvector. Potongan versi lama baru dihapus setelah versi
  * ini Siap; gagal tidak menyentuh versi aktif. Job usang (dokumen dihapus atau
  * sudah diganti versi lain) berhenti tanpa menulis apa pun.
  */
@@ -41,9 +41,10 @@ class ProcessAiDocument implements ShouldQueue
 
     /**
      * Detik. Bawaan worker 60 detik, padahal pembaca dokumen diberi waktu sampai
-     * `ai.docling_timeout` (900) lalu masih ada embedding ratusan potongan.
+     * `ai.docling_timeout` (900), bisa dua kali bila lapisan teksnya rusak dan dokumen
+     * dibaca ulang dengan OCR paksa, lalu masih ada embedding ratusan potongan.
      */
-    public int $timeout = 1500;
+    public int $timeout = 2100;
 
     public function __construct(public int $documentId, public int $version)
     {
@@ -140,10 +141,11 @@ class ProcessAiDocument implements ShouldQueue
                 return null;
             }
 
+            $model = (string) config('ai.embed_model') ?: null;
             foreach ($chunks as $i => $chunk) {
                 DB::insert(
-                    'insert into ai_document_chunks (ai_document_id, version, page, chunk_index, content, embedding) values (?, ?, ?, ?, ?, ?::vector)',
-                    [$doc->id, $this->version, $chunk['page'], $chunk['index'], $chunk['content'], self::vectorLiteral($vectors[$i])]
+                    'insert into ai_document_chunks (ai_document_id, version, page, chunk_index, content, embedding, embedding_model) values (?, ?, ?, ?, ?, ?::vector, ?)',
+                    [$doc->id, $this->version, $chunk['page'], $chunk['index'], $chunk['content'], self::vectorLiteral($vectors[$i]), $model]
                 );
             }
             DB::table('ai_document_chunks')->where('ai_document_id', $doc->id)->where('version', '!=', $this->version)->delete();

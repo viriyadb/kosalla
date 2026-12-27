@@ -174,7 +174,17 @@ class AiDocumentProcessingTest extends ApiTestCase
     public function test_batas_waktu_job_lebih_panjang_dari_batas_waktu_pembaca_dokumen(): void
     {
         // Bawaan worker 60 detik; dokumen ratusan halaman butuh bermenit-menit di pembaca dokumen.
-        $this->assertGreaterThan((int) config('ai.docling_timeout'), (new ProcessAiDocument(1, 1))->timeout);
+        // Dua kali: dokumen yang lapisan teksnya rusak dibaca ulang dengan OCR paksa.
+        $this->assertGreaterThan(2 * (int) config('ai.docling_timeout'), (new ProcessAiDocument(1, 1))->timeout);
+    }
+
+    public function test_potongan_mencatat_model_embedding_yang_membuatnya(): void
+    {
+        config(['ai.embed_model' => 'model-embed-uji']);
+
+        $doc = $this->upload();
+
+        $this->assertSame(['model-embed-uji'], $doc->chunks()->distinct()->pluck('embedding_model')->all());
     }
 
     public function test_job_yang_dihentikan_worker_menandai_gagal_bukan_macet_diproses(): void
