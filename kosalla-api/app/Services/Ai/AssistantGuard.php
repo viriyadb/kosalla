@@ -21,8 +21,12 @@ class AssistantGuard
 
     public function __construct(private ChatClient $chat) {}
 
-    /** @param list<array{role:string,content:string}> $messages pesan terakhir = pesan customer yang dinilai */
-    public function classify(array $messages): string
+    /**
+     * @param list<array{role:string,content:string}> $messages pesan terakhir = pesan customer yang dinilai
+     * @param list<string> $ownProducts nama produk milik organisasi customer
+     * @param list<string> $otherProducts nama produk Viriya lain
+     */
+    public function classify(array $messages, array $ownProducts = [], array $otherProducts = []): string
     {
         // Jawaban Asisten panjang (daftar langkah, blok kode) membuat model penyaring keliru
         // menilai pertanyaan berikutnya: cukup kirim intinya. Balasan penolakan tidak diikutkan.
@@ -35,7 +39,8 @@ class AssistantGuard
         $last = array_pop($recent);
         $earlier = $recent === [] ? '' : AssistantPrompts::history($recent) . "\n";
 
-        $user = "<percakapan>\n{$earlier}PESAN TERAKHIR - " . ($last ? AssistantPrompts::line($last) : '')
+        $user = AssistantPrompts::guardProducts($ownProducts, $otherProducts)
+            . "\n\n<percakapan>\n{$earlier}PESAN TERAKHIR - " . ($last ? AssistantPrompts::line($last) : '')
             . "\n</percakapan>\n\nJawab dengan satu kata: lanjut, luar_lingkup, atau manipulasi.";
 
         try {

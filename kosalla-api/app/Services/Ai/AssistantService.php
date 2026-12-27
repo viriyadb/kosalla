@@ -54,7 +54,8 @@ class AssistantService
         $c->messages()->create(['role' => 'user', 'content' => $text]);
         $history = $this->redactedHistory($c);
 
-        if ($this->guard->classify($history) !== 'lanjut') {
+        $own = $this->context->productIds($c->organization_id);
+        if ($this->guard->classify($history, $this->otherProduct->names($own), $this->otherProduct->otherNames($own)) !== 'lanjut') {
             $message = $c->messages()->create(['role' => 'assistant', 'content' => AssistantPrompts::BLOCKED_REPLY, 'blocked' => true]);
             $this->setOutcome($c, 'luar_lingkup');
 
@@ -66,7 +67,7 @@ class AssistantService
         $smallTalk = AiKbSearch::isSmallTalk($text);
         if ($smallTalk) {
             $ctx = ['text' => '', 'sources' => []];
-        } elseif ($this->otherProduct->detect($text, $own = $this->context->productIds($c->organization_id), $ctx['text'])) {
+        } elseif ($this->otherProduct->detect($text, $own, $ctx['text'])) {
             $message = $c->messages()->create([
                 'role' => 'assistant',
                 'content' => AssistantPrompts::otherProductReply($this->otherProduct->names($own)),
@@ -262,6 +263,9 @@ class AssistantService
         $phrase = 'berdasarkan (?:konteks|artikel|informasi|data|kb)\b[^,.:\n]*';
         $text = preg_replace('/(^|\n)[ \t]*' . $phrase . '[,:][ \t]*/iu', '$1', $text);
         $text = preg_replace_callback('/,?[ \t]+' . $phrase . '([,:])[ \t]*/iu', fn ($m) => $m[1] === ':' ? ':' : ' ', $text);
+
+        // "Sila sebutkan…" → "Silakan sebutkan…"; "Sila pertama" (urutan) dibiarkan.
+        $text = preg_replace('/\bSila(?=\s+(?!ke\p{L}+\b|pertama\b)\p{Ll})/u', 'Silakan', $text);
 
         return trim(preg_replace_callback('/(^|\n\n)(\p{Ll})/u', fn ($m) => $m[1] . mb_strtoupper($m[2]), $text));
     }

@@ -45,12 +45,29 @@ class AssistantContext
             $sources[] = ['type' => 'document', 'title' => $d['name'], 'page' => $d['page']];
         }
 
+        if (self::aboutKosalla($question)) {
+            $blocks[] = "[Panduan Kosalla]\n" . AssistantPrompts::KOSALLA_GUIDE;
+            $sources[] = ['type' => 'panduan', 'title' => 'Panduan Kosalla', 'page' => null];
+        }
+
         $unique = [];
         foreach ($sources as $s) {
             $unique[$s['type'] . '|' . $s['title'] . '|' . $s['page']] = $s;
         }
 
         return ['text' => implode("\n\n", $blocks), 'sources' => array_values($unique)];
+    }
+
+    /**
+     * Pertanyaan seputar Kosalla sendiri (tiket, akun, password, kontak): tidak ada artikel KB
+     * produk yang menjawabnya, jadi panduan portal disertakan ke Konteks.
+     */
+    public static function aboutKosalla(string $question): bool
+    {
+        return (bool) preg_match(
+            '/\b(kosalla|tiket|ticket|portal|password|kata\s+sandi|sandi|login|log\s+in|akun|profil|lampir\w*|lampiran|telepon|telp|whatsapp|kontak|kontrak)\b/iu',
+            $question
+        );
     }
 
     /** Buang tag pembungkus prompt dari isi konteks supaya isi tidak bisa "keluar" dari <konteks>. */

@@ -62,6 +62,39 @@ class AssistantContextTest extends ApiTestCase
         );
     }
 
+    /** Keputusan user 27 Des 2026: Sala melayani produk di KB DAN seputar Kosalla sendiri. */
+    public function test_pertanyaan_seputar_kosalla_mendapat_panduan_kosalla(): void
+    {
+        $ctx = app(AssistantContext::class)->build('Gimana cara buat tiket di Kosalla?', $this->org->id);
+
+        $this->assertStringContainsString('[Panduan Kosalla]', $ctx['text']);
+        $this->assertStringContainsString('"Kirim tiket"', $ctx['text']);
+        $this->assertContains(['type' => 'panduan', 'title' => 'Panduan Kosalla', 'page' => null], $ctx['sources']);
+    }
+
+    public function test_pertanyaan_produk_tidak_mendapat_panduan_kosalla(): void
+    {
+        $this->article('Reason code U110 - Payment Not Accepted', '<p>U110 berarti pembayaran tidak diterima.</p>');
+
+        $ctx = app(AssistantContext::class)->build('Apa arti reason code U110?', $this->org->id);
+
+        $this->assertStringNotContainsString('Panduan Kosalla', $ctx['text']);
+        $this->assertSame([['type' => 'kb', 'title' => 'Reason code U110 - Payment Not Accepted', 'page' => null]], $ctx['sources']);
+    }
+
+    public function test_pertanyaan_seputar_kosalla_dikenali_dari_kata_kuncinya(): void
+    {
+        foreach ([
+            'Saya lupa password akun Kosalla', 'Tiket saya kok belum dibalas ya?', 'cara ganti kata sandi', 'tidak bisa login ke portal',
+            'Nomor telepon support Viriya berapa?', 'cara lampirkan file gimana', 'TIKET gw mana', 'kontrak support saya habis kapan?',
+        ] as $q) {
+            $this->assertTrue(AssistantContext::aboutKosalla($q), $q);
+        }
+        foreach (['Backup Oracle saya gagal', 'U110', 'Transfer BI-FAST saya gagal terus', 'tiketing system', 'Apa itu proxy alias?'] as $q) {
+            $this->assertFalse(AssistantContext::aboutKosalla($q), $q);
+        }
+    }
+
     public function test_pertanyaan_daftar_mengambil_lebih_banyak_artikel(): void
     {
         foreach ([804, 805, 808, 809, 810, 811] as $n) {

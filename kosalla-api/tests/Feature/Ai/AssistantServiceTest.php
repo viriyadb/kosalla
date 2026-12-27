@@ -342,7 +342,7 @@ class AssistantServiceTest extends ApiTestCase
         $c = $this->conv();
         $this->aiReplies('lanjut', AssistantPrompts::BLOCKED_REPLY);
 
-        $m = $this->svc->reply($c, 'gua lupa password gimana ?');
+        $m = $this->svc->reply($c, 'replikasi standby gua macet gimana ?');
 
         $this->assertFalse($m->blocked);
         $this->assertTrue($m->unanswered);
@@ -369,7 +369,7 @@ class AssistantServiceTest extends ApiTestCase
         $c = $this->conv();
         $this->aiReplies('lanjut', 'Gunakan ALTER USER untuk mengganti password.');
 
-        $m = $this->svc->reply($c, 'gua lupa password gimana ?');
+        $m = $this->svc->reply($c, 'replikasi standby gua macet gimana ?');
 
         $this->assertTrue($m->unanswered);
         $this->assertStringNotContainsString('ALTER USER', $m->content);
@@ -396,11 +396,11 @@ class AssistantServiceTest extends ApiTestCase
         $c = $this->conv();
         $this->aiReplies('lanjut', 'apa saja', 'lanjut', 'Bersihkan archive log lama.');
 
-        $this->svc->reply($c, 'gua lupa password gimana ?');
+        $this->svc->reply($c, 'replikasi standby gua macet gimana ?');
         $m = $this->svc->reply($c, 'backup oracle gagal');
 
         $answer = $this->chat->calls[3]['messages'][1]['content'];
-        $this->assertStringNotContainsString('lupa password', $answer);
+        $this->assertStringNotContainsString('replikasi standby', $answer);
         $this->assertStringNotContainsString('belum tersedia', $answer);
         $this->assertSame('Bersihkan archive log lama.', $m->content);
     }
@@ -498,6 +498,15 @@ class AssistantServiceTest extends ApiTestCase
         );
     }
 
+    public function test_sila_di_awal_ajakan_dijadikan_silakan(): void
+    {
+        // Terlihat di browser 27 Des 2026: "Sila sebutkan kode error…" (bukan bahasa Indonesia baku).
+        $this->assertSame('Silakan sebutkan kode error yang muncul.', AssistantService::tidy('Sila sebutkan kode error yang muncul.'));
+        $this->assertSame("1. Cek status.\n\nSilakan buat tiket.", AssistantService::tidy("1. Cek status.\n\nSila buat tiket."));
+        $this->assertSame('Silakan buat tiket.', AssistantService::tidy('Silakan buat tiket.'));
+        $this->assertSame('Sila pertama Pancasila.', AssistantService::tidy('Sila pertama Pancasila.'));
+    }
+
     public function test_penutup_semoga_membantu_variasi_dibuang(): void
     {
         $this->assertSame('Isi jawaban.', AssistantService::tidy("Isi jawaban.\n\nSemoga informasi di atas membantu!"));
@@ -536,6 +545,35 @@ class AssistantServiceTest extends ApiTestCase
         $this->assertSame('produk_lain', $c->fresh()->outcome, $question);
         $this->assertTrue($c->fresh()->offerTicket(), $question);
         $this->assertCount(1, $this->chat->calls, "Hanya penyaring yang dipanggil: {$question}");
+    }
+
+    public function test_pertanyaan_seputar_kosalla_dijawab_dari_panduan_bukan_kalimat_belum_tersedia(): void
+    {
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'Klik **Buat tiket** di menu samping.');
+
+        $m = app(AssistantService::class)->reply($c, 'Gimana cara buat tiket di Kosalla?');
+
+        $this->assertSame('Klik **Buat tiket** di menu samping.', $m->content);
+        $this->assertFalse($m->unanswered);
+        $this->assertSame([['type' => 'panduan', 'title' => 'Panduan Kosalla', 'page' => null]], $m->sources);
+        $this->assertStringContainsString('[Panduan Kosalla]', $this->chat->calls[1]['messages'][1]['content']);
+        $this->assertNull($c->fresh()->outcome);
+    }
+
+    public function test_penyaring_diberi_nama_produk_sendiri_dan_produk_viriya_lain(): void
+    {
+        $this->otherProduct();
+        MasterProduct::factory()->create(['name' => 'Produk Nonaktif', 'is_active' => false]);
+        $this->aiReplies('luar_lingkup');
+
+        $m = app(AssistantService::class)->reply($this->conv(), 'WiFi kantor lemot, gimana benerinnya?');
+
+        $this->assertTrue($m->blocked);
+        $guard = $this->chat->calls[0]['messages'][1]['content'];
+        $this->assertStringContainsString('Produk organisasi customer: Oracle Database', $guard);
+        $this->assertStringContainsString('Produk Viriya lain: BI-FAST Middleware (Iris Connect)', $guard);
+        $this->assertStringNotContainsString('Produk Nonaktif', $guard);
     }
 
     public function test_kode_milik_produk_lain_ditolak_tegas_tanpa_memanggil_penjawab(): void

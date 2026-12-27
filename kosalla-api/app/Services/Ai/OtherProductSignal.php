@@ -107,6 +107,18 @@ class OtherProductSignal
     }
 
     /**
+     * Nama produk Viriya aktif yang bukan milik organisasi (untuk penyaring).
+     *
+     * @param list<int> $ownProductIds
+     * @return list<string>
+     */
+    public function otherNames(array $ownProductIds, int $limit = AssistantPrompts::GUARD_PRODUCTS): array
+    {
+        return DB::table('master_products')->whereNotIn('id', $ownProductIds)->where('is_active', true)
+            ->orderBy('name')->limit($limit)->pluck('name')->map(fn ($n) => (string) $n)->all();
+    }
+
+    /**
      * Kata pembeda nama produk: "BI-FAST Middleware (Iris Connect)" → bifast, iris.
      *
      * @param list<string> $names
