@@ -10,6 +10,8 @@ use App\Models\MasterProduct;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Ai\AiDocumentStore;
+use App\Services\Ai\Contracts\DocumentReader;
+use App\Services\Ai\DocumentTooLong;
 use App\Services\Ai\Fake\FakeDocumentReader;
 use App\Services\Ai\Fake\FakeEmbedClient;
 use Illuminate\Http\UploadedFile;
@@ -80,6 +82,23 @@ class AiDocumentProcessingTest extends ApiTestCase
 
         $this->assertSame('failed', $doc->status);
         $this->assertSame('Dokumen lebih dari 500 halaman. Pecah dokumen menjadi beberapa file lalu unggah lagi.', $doc->error);
+        $this->assertSame(0, $doc->chunks()->count());
+    }
+
+    public function test_pembaca_melaporkan_dokumen_terlalu_panjang_memberi_pesan_pecah_dokumen(): void
+    {
+        $this->app->instance(DocumentReader::class, new class implements DocumentReader
+        {
+            public function read(string $absolutePath, string $originalName): array
+            {
+                throw new DocumentTooLong();
+            }
+        });
+
+        $doc = $this->upload();
+
+        $this->assertSame('failed', $doc->status);
+        $this->assertSame(ProcessAiDocument::ERROR_TOO_MANY_PAGES, $doc->error);
         $this->assertSame(0, $doc->chunks()->count());
     }
 

@@ -8,6 +8,7 @@ use App\Services\Ai\AiDocumentStore;
 use App\Services\Ai\AiUsage;
 use App\Services\Ai\Contracts\DocumentReader;
 use App\Services\Ai\Contracts\EmbedClient;
+use App\Services\Ai\DocumentTooLong;
 use App\Services\Ai\TextChunker;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -83,6 +84,10 @@ class ProcessAiDocument implements ShouldQueue
                 }
                 array_push($vectors, ...$result);
             }
+        } catch (DocumentTooLong) {
+            $this->fail($doc, self::ERROR_TOO_MANY_PAGES);
+
+            return;
         } catch (Throwable $e) {
             Log::warning('Dokumen AI gagal diproses', ['document_id' => $this->documentId, 'version' => $this->version, 'error' => $e->getMessage()]);
             $this->fail($doc, self::ERROR_UNREADABLE);

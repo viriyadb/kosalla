@@ -29,6 +29,8 @@ return [
     'docling_api_key' => env('AI_DOCLING_API_KEY', ''),
     // Dokumen besar (±500 hlm + OCR) jauh lebih lama dari panggilan chat.
     'docling_timeout' => (int) env('AI_DOCLING_TIMEOUT_SECONDS', 900),
+    // Jeda tanya status tugas docling.
+    'docling_poll_seconds' => (int) env('AI_DOCLING_POLL_SECONDS', 5),
 
     // Pencarian dokumen (G4 §4.6): K potongan teratas, kemiripan cosine minimal.
     'top_k' => (int) env('AI_TOP_K', 5),

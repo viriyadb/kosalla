@@ -134,6 +134,27 @@ class TextChunkerTest extends TestCase
         }
     }
 
+    public function test_garis_pemisah_tabel_docling_dipendekkan(): void
+    {
+        // docling melebarkan garis pemisah selebar kolom; terukur 12-27% isi potongan dokumen
+        // BI-FAST hanyalah tanda hubung, dan ada potongan yang berisi garis saja.
+        $table = "| Reason Code | Comment |\n|" . str_repeat('-', 15) . '|' . str_repeat('-', 900) . "|\n| U110 | Saldo tidak cukup |";
+
+        $chunks = TextChunker::chunk([['page' => 1, 'text' => "Teks -------- biasa tidak diubah.\n\n" . $table]]);
+
+        $this->assertSame(
+            ["Teks -------- biasa tidak diubah.\n\n| Reason Code | Comment |\n|---|---|\n| U110 | Saldo tidak cukup |"],
+            array_column($chunks, 'content'),
+        );
+    }
+
+    public function test_garis_pemisah_dengan_perataan_tetap_sah(): void
+    {
+        $chunks = TextChunker::chunk([['page' => 1, 'text' => "| A | B |\n| :------ | ------: |\n| 1 | 2 |"]]);
+
+        $this->assertSame("| A | B |\n| :--- | ---: |\n| 1 | 2 |", $chunks[0]['content']);
+    }
+
     public function test_kata_lebih_panjang_dari_batas_tetap_dipotong(): void
     {
         $chunks = TextChunker::chunk([['page' => 1, 'text' => str_repeat('a', 2000)]]);

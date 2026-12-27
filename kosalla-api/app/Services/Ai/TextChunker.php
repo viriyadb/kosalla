@@ -36,6 +36,8 @@ class TextChunker
         foreach ($pages as $page) {
             $text = Redactor::redact((string) $page['text']);
             $text = preg_replace('/[ \t]+/u', ' ', $text);
+            // Garis pemisah tabel docling selebar kolomnya (ratusan tanda hubung): dipendekkan.
+            $text = preg_replace_callback('/^\|[-:| ]+$/mu', fn ($m) => preg_replace('/-{3,}/', '---', $m[0]), $text);
             $text = trim(preg_replace("/\n{3,}/u", "\n\n", $text));
             if ($text === '') {
                 continue;
