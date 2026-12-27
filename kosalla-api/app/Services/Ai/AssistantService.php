@@ -66,7 +66,7 @@ class AssistantService
         $smallTalk = AiKbSearch::isSmallTalk($text);
         if ($smallTalk) {
             $ctx = ['text' => '', 'sources' => []];
-        } elseif ($ctx['sources'] === [] && $this->otherProduct->detect($text, $own = $this->context->productIds($c->organization_id))) {
+        } elseif ($this->otherProduct->detect($text, $own = $this->context->productIds($c->organization_id), $ctx['text'])) {
             $message = $c->messages()->create([
                 'role' => 'assistant',
                 'content' => AssistantPrompts::otherProductReply($this->otherProduct->names($own)),

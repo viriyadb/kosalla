@@ -571,6 +571,63 @@ class AssistantServiceTest extends ApiTestCase
         }
     }
 
+    public function test_nama_produk_lain_ditolak_walau_artikel_produk_sendiri_kebetulan_mirip(): void
+    {
+        $this->otherProduct();
+        $this->kbArticle('Backup gagal karena disk penuh', '<p>Bersihkan archive log lalu jalankan backup ulang.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'JANGAN DIPAKAI');
+
+        // Tanpa pemeriksaan ini Sala menjawab soal BI-FAST dengan isi artikel Oracle.
+        $question = 'backup BI-FAST gagal karena disk penuh';
+        $this->assertOtherProductRefusal($this->svc->reply($c, $question), $c, $question);
+    }
+
+    public function test_nama_produk_lain_tidak_ditolak_bila_artikel_produk_sendiri_memang_membahasnya(): void
+    {
+        $this->otherProduct('Tibero', 'Oracle Database');
+        $this->kbArticle('Migrasi data dari Oracle', '<p>Langkah migrasi data dari Oracle: ekspor skema, lalu impor.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'Ekspor skema, lalu impor.');
+
+        $m = $this->svc->reply($c, 'bagaimana langkah migrasi data dari Oracle?');
+
+        $this->assertSame('Ekspor skema, lalu impor.', $m->content);
+        $this->assertFalse($m->other_product);
+        $this->assertSame('Migrasi data dari Oracle', $m->sources[0]['title']);
+    }
+
+    public function test_kode_produk_lain_tidak_ditolak_bila_customer_menyebut_produknya_sendiri(): void
+    {
+        $this->otherProduct();
+        $c = $this->conv();
+        $this->aiReplies('lanjut', 'apa saja');
+
+        $m = $this->svc->reply($c, 'Oracle saya error U258, kenapa?');
+
+        $this->assertFalse($m->other_product);
+        $this->assertTrue($m->unanswered);
+        $this->assertSame('belum_terjawab', $c->fresh()->outcome);
+    }
+
+    public function test_kode_yang_hanya_ada_di_isi_artikel_produk_lain_bukan_sinyal(): void
+    {
+        $other = $this->otherProduct();
+        // "v19" / "x86" adalah istilah biasa yang berbentuk seperti kode; hanya judul artikel
+        // (mis. "Reason code U258 - …") yang menunjukkan kode itu memang milik produk tersebut.
+        $this->kbArticle('Catatan instalasi', '<p>Didukung di v19 dan arsitektur x86.</p>', $other);
+        foreach (['upgrade ke v19 gagal terus', 'server x86 saya lambat sekali'] as $question) {
+            $c = $this->conv();
+            $this->chat->calls = [];
+            $this->aiReplies('lanjut', 'apa saja');
+
+            $m = $this->svc->reply($c, $question);
+
+            $this->assertFalse($m->other_product, $question);
+            $this->assertTrue($m->unanswered, $question);
+        }
+    }
+
     public function test_produk_nonaktif_dan_kata_bersama_bukan_sinyal(): void
     {
         $this->otherProduct()->update(['is_active' => false]);

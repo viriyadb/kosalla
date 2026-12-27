@@ -6,11 +6,12 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Apakah pertanyaan customer jelas tentang produk yang BUKAN milik organisasinya?
- * Hanya dua sinyal: (a) kode yang ada di artikel KB terbit produk lain, atau (b) nama
+ * Hanya dua sinyal: (a) kode yang ada di judul artikel KB terbit produk lain, atau (b) nama
  * produk lain disebut tanpa menyebut produk sendiri. Kemiripan isi dengan artikel produk
  * lain BUKAN sinyal: "backup gagal karena disk penuh" bisa terjadi di produk apa pun.
  *
- * Dipanggil hanya bila pencarian di produk milik organisasi tidak menemukan sumber.
+ * Dipanggil untuk tiap pertanyaan sungguhan; sumber yang ditemukan di produk sendiri ikut
+ * diberikan supaya pertanyaan yang memang terjawab di sana tidak ditolak.
  */
 class OtherProductSignal
 {
@@ -38,26 +39,61 @@ class OtherProductSignal
         'dan', 'untuk', 'dengan', 'dari', 'and', 'for', 'with', 'from', 'the',
     ];
 
-    public function __construct(private AiKbSearch $kb) {}
-
-    /** @param list<int> $ownProductIds produk milik organisasi penanya */
-    public function detect(string $question, array $ownProductIds): bool
+    /**
+     * @param list<int> $ownProductIds produk milik organisasi penanya
+     * @param string $ownContext teks sumber yang ditemukan di produk milik organisasi ('' = tidak ada)
+     */
+    public function detect(string $question, array $ownProductIds, string $ownContext = ''): bool
     {
         $others = DB::table('master_products')->whereNotIn('id', $ownProductIds)->get(['id', 'name', 'is_active']);
         if ($others->isEmpty()) {
             return false;
         }
 
-        if (AiKbSearch::codes($question) !== []
-            && $this->kb->search($question, $others->pluck('id')->all(), 1) !== []) {
+        $own = self::nameWords($this->names($ownProductIds));
+        $asked = self::questionWords($question);
+        if (array_intersect($asked, $own) !== []) {
+            // Menyebut produknya sendiri ("Oracle saya error U258", "migrasi dari BI-FAST ke
+            // Oracle"): tidak jelas tentang produk lain, jadi tidak ditolak.
+            return false;
+        }
+
+        // (b) Nama produk lain disebut. Diperiksa walau produk sendiri punya artikel yang
+        // mirip ("backup BI-FAST gagal" cocok dengan artikel backup Oracle), kecuali artikel
+        // produk sendiri itu memang membahas produk tersebut ("Migrasi data dari Oracle").
+        $foreign = array_diff(self::nameWords($others->where('is_active', true)->pluck('name')->all()), $own);
+        $named = array_intersect($asked, $foreign);
+        if ($named !== [] && array_intersect($named, self::questionWords($ownContext)) === []) {
             return true;
         }
 
-        $own = self::nameWords($this->names($ownProductIds));
-        $foreign = array_diff(self::nameWords($others->where('is_active', true)->pluck('name')->all()), $own);
-        $asked = self::questionWords($question);
+        // (a) Kode milik produk lain, hanya bila produk sendiri tidak punya sumbernya.
+        return $ownContext === '' && $this->codeBelongsTo(AiKbSearch::codes($question), $others->pluck('id')->all());
+    }
 
-        return array_intersect($asked, $foreign) !== [] && array_intersect($asked, $own) === [];
+    /**
+     * Kode dianggap milik sebuah produk bila tertulis di JUDUL artikel terbitnya
+     * ("Reason code U258 - …"). Isi artikel tidak dipakai: istilah seperti "v19" atau "x86"
+     * berbentuk seperti kode dan bisa muncul di artikel produk mana pun.
+     *
+     * @param list<string> $codes
+     * @param list<int> $productIds
+     */
+    private function codeBelongsTo(array $codes, array $productIds): bool
+    {
+        if ($codes === [] || $productIds === []) {
+            return false;
+        }
+
+        return DB::table('kb_articles')
+            ->where('status', 'published')
+            ->whereIn('product_id', $productIds)
+            ->where(function ($q) use ($codes) {
+                foreach ($codes as $code) {
+                    $q->orWhereRaw('title ~* ?', ['\\y' . preg_quote($code, '/') . '\\y']);
+                }
+            })
+            ->exists();
     }
 
     /**
