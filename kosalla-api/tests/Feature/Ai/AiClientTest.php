@@ -137,6 +137,64 @@ class AiClientTest extends TestCase
         @unlink($path);
     }
 
+    /** Nilai satu isian formulir multipart (di antaranya ada baris header seperti Content-Length). */
+    private static function partValue(string $body, string $name): ?string
+    {
+        return preg_match('/name="' . preg_quote($name, '/') . '"\r\n(?:[^\r\n]+\r\n)*\r\n([^\r\n]*)\r\n--/', $body, $m) ? $m[1] : null;
+    }
+
+    public function test_http_docling_meminta_gambar_sebagai_penanda_bukan_data_gambar(): void
+    {
+        Http::fake(['docling.test/*' => Http::response(['document' => ['md_content' => 'Isi dokumen yang terbaca dengan baik.']])]);
+        $path = tempnam(sys_get_temp_dir(), 'doc');
+        file_put_contents($path, '%PDF-1.4');
+
+        app(HttpDocumentReader::class)->read($path, 'manual.pdf');
+
+        // Tanpa ini docling menaruh gambar sebagai base64 di Markdown dan ikut terpotong sebagai "teks".
+        Http::assertSent(fn (Request $r) => self::partValue($r->body(), 'image_export_mode') === 'placeholder');
+        @unlink($path);
+    }
+
+    public function test_http_docling_teks_terbaca_hanya_dibaca_sekali_tanpa_ocr_paksa(): void
+    {
+        Http::fake(['docling.test/*' => Http::response(['document' => [
+            'md_content' => 'Transaksi ditolak karena rekening penerima tidak aktif.<!-- halaman -->| 2026 | 1.250,50 | 35% |',
+        ]])]);
+        $path = tempnam(sys_get_temp_dir(), 'doc');
+        file_put_contents($path, '%PDF-1.4');
+
+        app(HttpDocumentReader::class)->read($path, 'manual.pdf');
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $r) => !str_contains($r->body(), 'name="force_ocr"'));
+        @unlink($path);
+    }
+
+    public function test_http_docling_teks_rusak_dibaca_ulang_dengan_ocr_paksa(): void
+    {
+        $rusak = '%( 2 %(%3. /(((1&/& $#!@ ^&*( )(*& %$#@ !@#$ ^&*() _+{} :"<>?';
+        Http::fake(['docling.test/*' => Http::sequence()
+            ->push(['document' => ['md_content' => "Kop surat yang terbaca dengan baik.<!-- halaman -->{$rusak}"]])
+            ->push(['document' => ['md_content' => 'Kop surat yang terbaca dengan baik.<!-- halaman -->Isi surat hasil baca ulang.']]),
+        ]);
+        $path = tempnam(sys_get_temp_dir(), 'doc');
+        file_put_contents($path, '%PDF-1.4 ISI-FILE-UJI');
+
+        $pages = app(HttpDocumentReader::class)->read($path, 'surat.pdf');
+
+        $this->assertSame([
+            ['page' => 1, 'text' => 'Kop surat yang terbaca dengan baik.'],
+            ['page' => 2, 'text' => 'Isi surat hasil baca ulang.'],
+        ], $pages);
+        Http::assertSentCount(2);
+        $bodies = Http::recorded()->map(fn ($pair) => $pair[0]->body())->all();
+        $this->assertStringNotContainsString('name="force_ocr"', $bodies[0]);
+        $this->assertSame('true', self::partValue($bodies[1], 'force_ocr'));
+        $this->assertStringContainsString('%PDF-1.4 ISI-FILE-UJI', $bodies[1], 'baca ulang harus mengirim file yang sama');
+        @unlink($path);
+    }
+
     public function test_http_docling_file_hilang_melempar_unavailable(): void
     {
         Http::fake(['docling.test/*' => Http::response(['document' => ['md_content' => 'Isi']])]);
