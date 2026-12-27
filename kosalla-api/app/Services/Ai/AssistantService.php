@@ -256,7 +256,12 @@ class AssistantService
             array_pop($paras);
         }
         $text = implode("\n\n", $paras);
-        $text = preg_replace('/\bberdasarkan (konteks|artikel|informasi|data|kb)\b[^,.:\n]*[,:]\s*/iu', '', $text);
+        // Frasa "berdasarkan konteks/data …": di awal paragraf dibuang; di tengah kalimat dibuang
+        // tanpa memakan baris baru sesudahnya, supaya kalimat pengantar tidak menempel ke butir
+        // daftar pertama ("…alias berdasarkan data:\n- U804" tetap "…alias:\n- U804").
+        $phrase = 'berdasarkan (?:konteks|artikel|informasi|data|kb)\b[^,.:\n]*';
+        $text = preg_replace('/(^|\n)[ \t]*' . $phrase . '[,:][ \t]*/iu', '$1', $text);
+        $text = preg_replace_callback('/,?[ \t]+' . $phrase . '([,:])[ \t]*/iu', fn ($m) => $m[1] === ':' ? ':' : ' ', $text);
 
         return trim(preg_replace_callback('/(^|\n\n)(\p{Ll})/u', fn ($m) => $m[1] . mb_strtoupper($m[2]), $text));
     }

@@ -463,6 +463,41 @@ class AssistantServiceTest extends ApiTestCase
         }
     }
 
+    public function test_prompt_jawaban_tidak_menolak_bila_konteks_relevan(): void
+    {
+        // Terukur 27 Des 2026 lewat KLH: "Backup Oracle gagal, langkah pengecekannya apa?" dan
+        // lanjutan "terus saya harus ngapain?" dijawab "belum tersedia" padahal artikelnya ada.
+        foreach ([
+            'walau kata-katanya berbeda dari pertanyaan',
+            'Pertanyaan lanjutan',
+            'hanya menjawab sebagian',
+            'sama sekali tidak membahas',
+            'jangan menyatakan daftar itu lengkap',
+        ] as $rule) {
+            $this->assertStringContainsString($rule, AssistantPrompts::ANSWER);
+        }
+        // Contoh kalimat penutup pernah tersalin mentah ke jawaban yang tidak soal koneksi.
+        $this->assertStringNotContainsString('mengecek koneksinya', AssistantPrompts::ANSWER);
+    }
+
+    public function test_frasa_berdasarkan_dibuang_tanpa_menyatukan_pengantar_dengan_butir_daftar(): void
+    {
+        // Terlihat 27 Des 2026: "...berhubungan dengan alias - **U804**: ..." — butir pertama
+        // menempel ke kalimat pengantar sehingga daftarnya rusak di layar.
+        $this->assertSame(
+            "Berikut daftar kode alias:\n- **U804**: A\n- **U805**: B",
+            AssistantService::tidy("Berikut daftar kode alias berdasarkan data yang tersedia:\n- **U804**: A\n- **U805**: B"),
+        );
+        $this->assertSame(
+            "Kode ini muncul saat alias tidak aktif.\n\n1. Cek status alias.",
+            AssistantService::tidy("Berdasarkan informasi yang ada, kode ini muncul saat alias tidak aktif.\n\n1. Cek status alias."),
+        );
+        $this->assertSame(
+            'Kode ini berarti alias tidak aktif.',
+            AssistantService::tidy('Kode ini, berdasarkan data kami, berarti alias tidak aktif.'),
+        );
+    }
+
     public function test_penutup_semoga_membantu_variasi_dibuang(): void
     {
         $this->assertSame('Isi jawaban.', AssistantService::tidy("Isi jawaban.\n\nSemoga informasi di atas membantu!"));

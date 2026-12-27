@@ -62,6 +62,31 @@ class AssistantContextTest extends ApiTestCase
         );
     }
 
+    public function test_pertanyaan_daftar_mengambil_lebih_banyak_artikel(): void
+    {
+        foreach ([804, 805, 808, 809, 810, 811] as $n) {
+            $this->article("Reason code U{$n} - Alias kasus {$n}", "<p>Reason code alias nomor {$n}.</p>");
+        }
+        $context = app(AssistantContext::class);
+
+        $list = $context->build('Sebutkan semua reason code yang berhubungan dengan alias', $this->org->id);
+        $single = $context->build('reason code alias kenapa muncul', $this->org->id);
+
+        // Diminta "semua": tiga artikel teratas saja membuat daftar yang tampak lengkap padahal tidak.
+        $this->assertCount(6, $list['sources']);
+        $this->assertCount(3, $single['sources']);
+    }
+
+    public function test_pertanyaan_daftar_dikenali_dari_kata_kuncinya(): void
+    {
+        foreach (['Sebutkan semua kode alias', 'daftar reason code alias', 'apa saja kode untuk alias?', 'kode alias apa aja', 'list all alias codes'] as $q) {
+            $this->assertTrue(AiKbSearch::wantsList($q), $q);
+        }
+        foreach (['Apa arti U110?', 'transfer saya gagal semua tadi pagi kenapa ya', 'backup gagal'] as $q) {
+            $this->assertFalse(AiKbSearch::wantsList($q), $q);
+        }
+    }
+
     public function test_kb_search_finds_published_article_for_org_products_only(): void
     {
         $id = $this->article('Cara reset password database', '<p>Jalankan perintah reset.</p>');

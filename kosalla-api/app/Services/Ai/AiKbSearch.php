@@ -13,6 +13,9 @@ class AiKbSearch
 {
     public const CONTENT_CHARS = 1500;
 
+    /** Jumlah artikel untuk pertanyaan yang meminta daftar (bawaan pencarian: 3). */
+    public const LIST_K = 8;
+
     private const MAX_WORDS = 12;
 
     /** Artikel dipakai bila cocok ≥ 40% kata penting pertanyaan (minimal 2 kata bila ada ≥ 2). */
@@ -112,6 +115,15 @@ class AiKbSearch
     ];
 
     /** Sapaan / basa-basi saja ("halo", "terima kasih", "oke"): tidak dicarikan sumber. */
+    /**
+     * Customer meminta daftar ("sebutkan semua…", "apa saja…"): tiga artikel teratas saja
+     * membuat daftar yang tampak lengkap padahal tidak, jadi diambil sampai LIST_K.
+     */
+    public static function wantsList(string $text): bool
+    {
+        return (bool) preg_match('/\b(sebutkan|daftar|apa\s+(saja|aja)|list|all)\b|^\s*(semua|seluruh)\b/iu', $text);
+    }
+
     public static function isSmallTalk(string $text): bool
     {
         $parts = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];

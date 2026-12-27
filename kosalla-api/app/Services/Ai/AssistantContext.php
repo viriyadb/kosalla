@@ -35,7 +35,8 @@ class AssistantContext
         $blocks = [];
         $sources = [];
 
-        foreach ($this->kb->search($question, $productIds) as $a) {
+        $k = AiKbSearch::wantsList($question) ? AiKbSearch::LIST_K : 3;
+        foreach ($this->kb->search($question, $productIds, $k) as $a) {
             $blocks[] = "[Artikel KB: {$a['title']}]\n" . self::inert($a['content']);
             $sources[] = ['type' => 'kb', 'title' => $a['title'], 'page' => null];
         }
