@@ -7,7 +7,7 @@ import { sourcesText, type MessageRow } from "@/lib/assistant";
 /** Isi percakapan Asisten untuk staf (hanya baca): label, sumber, penanda, umpan balik. */
 export default function ConversationTranscript({ messages }: { messages: MessageRow[] }) {
   return (
-    <div className="space-y-3">
+    <div className="@container/chat space-y-3">
       {messages.map((m) => (
         <div key={m.id} className={cn("flex flex-col", m.role === "user" ? "items-start" : "items-end")}>
           <span className="mb-0.5 text-[11px] font-semibold text-slate-500">{m.role === "user" ? "Customer" : "Sala"}</span>

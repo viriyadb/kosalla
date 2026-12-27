@@ -120,7 +120,7 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
 
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+      <div className="@container/chat min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {messages.length === 0 && !pending && (
           <div className="space-y-2">
             <p className="text-sm text-slate-500">
@@ -162,7 +162,7 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
               {m.role === "assistant" ? <SimpleMarkdown text={m.content} /> : m.content}
             </div>
             {m.role === "assistant" && m.sources.length > 0 && (
-              <span className="mt-1 text-xs text-slate-500">Sumber: {sourcesText(m.sources)}</span>
+              <span className="mt-1 text-xs text-slate-500">Sumber: {sourcesText(m.sources, 3)}</span>
             )}
             {/* Penilaian hanya untuk jawaban sungguhan: bukan sapaan, penolakan, atau "belum terjawab". */}
             {m.role === "assistant" && !m.blocked && !m.unanswered && m.sources.length > 0 && m.feedback === null && (

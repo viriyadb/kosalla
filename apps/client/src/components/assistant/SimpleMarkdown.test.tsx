@@ -48,6 +48,34 @@ describe("SimpleMarkdown", () => {
     expect(out).toContain("&lt;img");
   });
 
+  // Dilihat di browser 27 Des 2026: tabel 4 kolom terpotong di panel chat sempit (440px) dan
+  // kolom "Tindakan" harus digeser. Tabel 3+ kolom ditandai supaya tiap baris bisa ditumpuk
+  // jadi kartu "label: nilai" lewat container query (jsdom tidak menghitung CSS-nya).
+  it("marks tables with 3+ columns so a narrow chat panel can stack each row as a labelled card", () => {
+    const { container } = render(
+      <SimpleMarkdown
+        text={["| Kode | **Arti** | Tindakan `Bank` |", "| :--- | :--- | :--- |", "| **U170** | Route Not Found | Hubungi operator |"].join("\n")}
+      />
+    );
+
+    const table = container.querySelector("table")!;
+    expect(table.getAttribute("data-stack")).toBe("true");
+    expect(table.querySelector("thead")!.className).toContain("@max-xl/chat:hidden");
+    const cells = Array.from(table.querySelectorAll("tbody td"));
+    expect(cells.map((td) => td.getAttribute("data-label"))).toEqual(["Kode", "Arti", "Tindakan Bank"]);
+    expect(cells[0].className).toContain("@max-xl/chat:before:content-[attr(data-label)]");
+    expect(cells[0].textContent).toBe("U170");
+  });
+
+  it("keeps two-column tables as plain tables in any panel width", () => {
+    const { container } = render(<SimpleMarkdown text={["| Kode | Arti |", "| --- | --- |", "| U170 | Route Not Found |"].join("\n")} />);
+
+    const table = container.querySelector("table")!;
+    expect(table.getAttribute("data-stack")).toBeNull();
+    expect(table.querySelector("td")!.getAttribute("data-label")).toBeNull();
+    expect(table.outerHTML).not.toContain("@max-xl/chat");
+  });
+
   it("renders markdown tables (with alignment row) as real tables", () => {
     const { container } = render(
       <SimpleMarkdown

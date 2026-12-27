@@ -1,7 +1,7 @@
 // Asisten AI di portal customer (G4 fitur 23) + halaman staf "Percakapan Asisten".
 import { apiFetch } from "@/lib/api";
 
-export type AssistantSource = { type: "kb" | "document"; title: string; page: number | null };
+export type AssistantSource = { type: "kb" | "document" | "panduan"; title: string; page: number | null };
 
 export type MessageRow = {
   id: number;
@@ -121,6 +121,9 @@ export function outcomeLabel(row: { outcome: Outcome; ticket_number?: string | n
 }
 
 /** "Sumber: A · b.pdf hlm. 3" */
-export function sourcesText(sources: AssistantSource[]): string {
-  return sources.map((s) => (s.page ? `${s.title} hlm. ${s.page}` : s.title)).join(" · ");
+/** `max` menyingkat daftar panjang ("… · dan 3 lainnya"); tanpa `max` semua sumber ditulis. */
+export function sourcesText(sources: AssistantSource[], max?: number): string {
+  const shown = max && sources.length > max ? sources.slice(0, max) : sources;
+  const text = shown.map((s) => (s.page ? `${s.title} hlm. ${s.page}` : s.title)).join(" · ");
+  return shown.length < sources.length ? `${text} · dan ${sources.length - shown.length} lainnya` : text;
 }

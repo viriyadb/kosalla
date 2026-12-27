@@ -174,6 +174,9 @@ function inline(text: string): React.ReactNode[] {
   return out;
 }
 
+/** Teks judul kolom tanpa tanda Markdown, untuk label kartu di panel sempit. */
+const plainLabel = (text: string) => text.replace(/[`*_]/g, "").replace(/\s+/g, " ").trim();
+
 const withBreaks = (lines: string[]) =>
   lines.map((l, i) => (
     <React.Fragment key={i}>
@@ -196,11 +199,18 @@ export default function SimpleMarkdown({ text, className }: { text: string; clas
         if (b.kind === "h") return <p key={i} className="font-semibold">{inline(b.text)}</p>;
         if (b.kind === "code") return <CodeBlock key={i} code={b.code} />;
         if (b.kind === "hr") return <hr key={i} className="border-slate-300" />;
-        if (b.kind === "table")
+        if (b.kind === "table") {
+          // Panel chat sempit (<36rem): tabel 3+ kolom tidak muat, jadi tiap baris ditumpuk
+          // menjadi kartu "label kolom + nilai". Berlaku hanya di dalam @container/chat.
+          const stack = b.head.length >= 3;
+          const labels = b.head.map(plainLabel);
           return (
             <div key={i} className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
+              <table
+                data-stack={stack ? "true" : undefined}
+                className={cn("w-full border-collapse text-left text-xs", stack && "@max-xl/chat:block")}
+              >
+                <thead className={cn(stack && "@max-xl/chat:hidden")}>
                   <tr>
                     {b.head.map((c, j) => (
                       <th key={j} className="border border-slate-300 bg-slate-200/60 px-2 py-1 font-semibold">
@@ -209,11 +219,25 @@ export default function SimpleMarkdown({ text, className }: { text: string; clas
                     ))}
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className={cn(stack && "@max-xl/chat:block @max-xl/chat:space-y-2")}>
                   {b.rows.map((r, j) => (
-                    <tr key={j}>
+                    <tr
+                      key={j}
+                      className={cn(
+                        stack &&
+                          "@max-xl/chat:block @max-xl/chat:rounded-lg @max-xl/chat:border @max-xl/chat:border-slate-300 @max-xl/chat:bg-white/60 @max-xl/chat:px-2.5 @max-xl/chat:py-1.5"
+                      )}
+                    >
                       {b.head.map((_, k) => (
-                        <td key={k} className="border border-slate-300 bg-white/60 px-2 py-1 align-top">
+                        <td
+                          key={k}
+                          data-label={stack ? labels[k] : undefined}
+                          className={cn(
+                            "border border-slate-300 bg-white/60 px-2 py-1 align-top",
+                            stack &&
+                              "@max-xl/chat:block @max-xl/chat:border-0 @max-xl/chat:bg-transparent @max-xl/chat:px-0 @max-xl/chat:py-1 @max-xl/chat:before:block @max-xl/chat:before:text-[0.68rem] @max-xl/chat:before:font-semibold @max-xl/chat:before:uppercase @max-xl/chat:before:tracking-wide @max-xl/chat:before:text-slate-500 @max-xl/chat:before:content-[attr(data-label)]"
+                          )}
+                        >
                           {inline(r[k] ?? "")}
                         </td>
                       ))}
@@ -223,6 +247,7 @@ export default function SimpleMarkdown({ text, className }: { text: string; clas
               </table>
             </div>
           );
+        }
         const List = b.kind === "ol" ? "ol" : "ul";
         return (
           <List key={i} className={cn("space-y-1 pl-5", b.kind === "ol" ? "list-decimal" : "list-disc")}>
