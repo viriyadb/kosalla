@@ -53,6 +53,21 @@ x-api-env: &api-env
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-support@viriyadb.com}
   MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Kosalla}
   SLA_TARGET_HOURS: ${SLA_TARGET_HOURS:-4}
+  # Captcha login. Kosong = pemeriksaan captcha di API dilewati.
+  RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY:-}
+  # AI (Gelombang 4). AI_DRIVER=fake = jawaban palsu tanpa server AI; "http" = server AI sungguhan.
+  AI_DRIVER: ${AI_DRIVER:-fake}
+  AI_PROVIDER: ${AI_PROVIDER:-vllm}
+  AI_BASE_URL: ${AI_BASE_URL:-}
+  AI_API_KEY: ${AI_API_KEY:-}
+  AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
+  AI_EMBED_BASE_URL: ${AI_EMBED_BASE_URL:-}
+  AI_EMBED_MODEL: ${AI_EMBED_MODEL:-}
+  AI_EMBED_DIM: ${AI_EMBED_DIM:-1024}
+  AI_DOCLING_URL: ${AI_DOCLING_URL:-}
+  AI_DOCLING_API_KEY: ${AI_DOCLING_API_KEY:-}
+  # Antrean yang diambil worker (lihat kosalla-api/docker/entrypoint.sh).
+  WORKER_QUEUES: ${WORKER_QUEUES:-default,ai}
 
 services:
   db:
