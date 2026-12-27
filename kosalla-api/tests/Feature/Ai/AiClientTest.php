@@ -123,6 +123,33 @@ class AiClientTest extends TestCase
         @unlink($path);
     }
 
+    public function test_http_docling_mengirim_isi_dan_nama_file(): void
+    {
+        Http::fake(['docling.test/*' => Http::response(['document' => ['md_content' => 'Isi']])]);
+        $path = tempnam(sys_get_temp_dir(), 'doc');
+        file_put_contents($path, '%PDF-1.4 ISI-FILE-UJI');
+
+        app(HttpDocumentReader::class)->read($path, 'manual besar.pdf');
+
+        Http::assertSent(fn (Request $r) => str_contains($r->body(), '%PDF-1.4 ISI-FILE-UJI')
+            && str_contains($r->body(), 'filename="manual besar.pdf"')
+            && str_contains($r->body(), 'name="do_ocr"'));
+        @unlink($path);
+    }
+
+    public function test_http_docling_file_hilang_melempar_unavailable(): void
+    {
+        Http::fake(['docling.test/*' => Http::response(['document' => ['md_content' => 'Isi']])]);
+
+        try {
+            app(HttpDocumentReader::class)->read(sys_get_temp_dir() . '/tidak-ada-' . uniqid() . '.pdf', 'x.pdf');
+            $this->fail('Seharusnya melempar AiUnavailable.');
+        } catch (AiUnavailable $e) {
+            $this->assertStringContainsString('tidak bisa dibuka', $e->getMessage());
+        }
+        Http::assertNothingSent();
+    }
+
     public function test_http_docling_throws_unavailable_on_error(): void
     {
         Http::fake(['docling.test/*' => Http::response([], 503)]);

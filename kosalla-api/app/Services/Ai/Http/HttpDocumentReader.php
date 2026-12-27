@@ -17,10 +17,17 @@ class HttpDocumentReader implements DocumentReader
 
     public function read(string $absolutePath, string $originalName): array
     {
+        // Dialirkan dari disk: file 50 MB tidak dimuat utuh ke memori worker (batas 256 MB).
+        // Tidak ditutup di sini: stream milik permintaan HTTP dan ditutup saat permintaan itu dibuang.
+        $file = @fopen($absolutePath, 'r');
+        if ($file === false) {
+            throw new AiUnavailable('File dokumen tidak bisa dibuka.');
+        }
+
         try {
             $res = Http::timeout((int) config('ai.docling_timeout', 900))
                 ->acceptJson()
-                ->attach('files', (string) file_get_contents($absolutePath), $originalName)
+                ->attach('files', $file, $originalName)
                 ->post(config('ai.docling_url') . '/v1/convert/file', [
                     'to_formats' => 'md',
                     'do_ocr' => 'true',

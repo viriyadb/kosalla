@@ -33,9 +33,17 @@ class ProcessAiDocument implements ShouldQueue
     public const ERROR_UNREADABLE = 'Dokumen tidak bisa dibaca. Coba Ulangi atau unggah ulang.';
     public const ERROR_NO_TEXT = 'Tidak ada teks yang bisa dibaca dari dokumen ini.';
 
+    public const ERROR_INTERRUPTED = 'Dokumen tidak selesai diproses. Coba Ulangi; bila dokumennya besar, pecah menjadi beberapa file.';
+
     private const EMBED_BATCH = 32;
 
     public int $tries = 1;
+
+    /**
+     * Detik. Bawaan worker 60 detik, padahal pembaca dokumen diberi waktu sampai
+     * `ai.docling_timeout` (900) lalu masih ada embedding ratusan potongan.
+     */
+    public int $timeout = 1500;
 
     public function __construct(public int $documentId, public int $version)
     {
@@ -103,6 +111,24 @@ class ProcessAiDocument implements ShouldQueue
         }
 
         app(AiUsage::class)->record($saved->organization_id, 'document');
+    }
+
+    /**
+     * Dipanggil worker bila job melewati batas waktu atau prosesnya terhenti: tanpa ini
+     * dokumen macet "Diproses" selamanya dan tombol Ulangi tidak pernah muncul.
+     */
+    public function failed(?Throwable $e): void
+    {
+        Log::warning('Job dokumen AI terhenti', ['document_id' => $this->documentId, 'version' => $this->version, 'error' => $e?->getMessage()]);
+
+        DB::transaction(function () {
+            $doc = $this->current(lock: true);
+            if ($doc === null || $doc->status !== 'processing') {
+                return;
+            }
+            $doc->update(['status' => 'failed', 'error' => self::ERROR_INTERRUPTED]);
+            AiDocumentEvent::log($doc, 'failed', null, $this->version);
+        });
     }
 
     /** Simpan potongan versi ini, buang versi lain, tandai Siap. Null bila job sudah usang. */

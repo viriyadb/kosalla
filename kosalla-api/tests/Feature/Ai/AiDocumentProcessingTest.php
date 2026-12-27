@@ -13,8 +13,10 @@ use App\Services\Ai\AiDocumentStore;
 use App\Services\Ai\Fake\FakeDocumentReader;
 use App\Services\Ai\Fake\FakeEmbedClient;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Tests\Feature\ApiTestCase;
 
 /** G4 tahap 2 Task 4: unggah → antrean docling → potongan → pgvector; versi, ulangi, hapus. */
@@ -167,6 +169,40 @@ class AiDocumentProcessingTest extends ApiTestCase
         $this->assertSame('failed', $doc->status);
         $this->assertSame('Dokumen tidak bisa dibaca. Coba Ulangi atau unggah ulang.', $doc->error);
         $this->assertSame(0, $doc->chunks()->count());
+    }
+
+    public function test_batas_waktu_job_lebih_panjang_dari_batas_waktu_pembaca_dokumen(): void
+    {
+        // Bawaan worker 60 detik; dokumen ratusan halaman butuh bermenit-menit di pembaca dokumen.
+        $this->assertGreaterThan((int) config('ai.docling_timeout'), (new ProcessAiDocument(1, 1))->timeout);
+    }
+
+    public function test_job_yang_dihentikan_worker_menandai_gagal_bukan_macet_diproses(): void
+    {
+        Queue::fake();
+        $doc = $this->upload();
+        $this->assertSame('processing', $doc->status);
+
+        // Worker memanggil failed() saat job melewati batas waktu atau prosesnya terhenti.
+        (new ProcessAiDocument($doc->id, $doc->version))->failed(new RuntimeException('ProcessAiDocument has timed out.'));
+
+        $doc->refresh();
+        $this->assertSame('failed', $doc->status);
+        $this->assertSame('Dokumen tidak selesai diproses. Coba Ulangi; bila dokumennya besar, pecah menjadi beberapa file.', $doc->error);
+        $this->assertSame('failed', $doc->events()->latest('id')->value('action'));
+        $this->assertSame(0, $doc->chunks()->count());
+    }
+
+    public function test_failed_tidak_menimpa_dokumen_yang_sudah_siap_atau_versi_lain(): void
+    {
+        $doc = $this->upload();
+        $this->assertSame('ready', $doc->status);
+
+        (new ProcessAiDocument($doc->id, $doc->version))->failed(new RuntimeException('telat'));
+        (new ProcessAiDocument($doc->id, $doc->version + 1))->failed(new RuntimeException('versi lain'));
+
+        $this->assertSame('ready', $doc->fresh()->status);
+        $this->assertNull($doc->fresh()->error);
     }
 
     public function test_empty_text_fails_with_no_text_message(): void
