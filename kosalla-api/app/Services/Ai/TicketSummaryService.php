@@ -55,7 +55,7 @@ class TicketSummaryService
         return $summary;
     }
 
-    /** @return array{masalah:string, sudah_dicoba:string, posisi:string, created_at:?string, created_by:?string, stale:bool}|null */
+    /** @return array{masalah:string, sudah_dicoba:string, posisi:string, created_at:?string, created_by:?string, stale:bool, stale_reason:?string}|null */
     public function latest(Ticket $t): ?array
     {
         $s = TicketAiSummary::latestFor($t->id);
@@ -63,14 +63,31 @@ class TicketSummaryService
             return null;
         }
 
+        $reason = $this->staleReason($t, $s);
+
         return [
             'masalah' => $s->masalah,
             'sudah_dicoba' => $s->sudah_dicoba,
             'posisi' => $s->posisi,
             'created_at' => $s->created_at?->toIso8601String(),
             'created_by' => $s->creator?->name,
-            'stale' => $this->context->messageCount($t) > $s->message_count,
+            'stale' => $reason !== null,
+            'stale_reason' => $reason,
         ];
+    }
+
+    /**
+     * Kenapa ringkasan ini sudah tidak cocok dengan tiketnya; null = masih cocok.
+     * Penutupan didahulukan: "posisi" yang ditulis sebelum tiket ditutup pasti salah,
+     * sedangkan menutup tiket tidak menambah pesan (jumlah pesan saja tidak cukup).
+     */
+    private function staleReason(Ticket $t, TicketAiSummary $s): ?string
+    {
+        if ($this->context->isClosed($t) && $t->closed_at !== null && $s->created_at !== null && $t->closed_at->gt($s->created_at)) {
+            return 'ticket_closed';
+        }
+
+        return $this->context->messageCount($t) > $s->message_count ? 'new_messages' : null;
     }
 
     private static function schema(): array

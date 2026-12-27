@@ -9,6 +9,8 @@ export type SummaryRow = {
   created_at: string | null;
   created_by: string | null;
   stale: boolean;
+  /** Kenapa usang: tiket ditutup setelah ringkasan dibuat, atau ada pesan baru. */
+  stale_reason?: "ticket_closed" | "new_messages" | null;
 };
 
 export type TicketAiFlags = { draft: boolean; summary: boolean; latest_summary: SummaryRow | null };

@@ -58,6 +58,21 @@ describe("TicketAiSummaryCard", () => {
     await waitFor(() => expect(screen.queryByText("Ada pesan baru sejak ringkasan")).toBeNull());
   });
 
+  it("tiket ditutup setelah ringkasan: penanda menyebut penutupan dan Ringkas lagi tampil", async () => {
+    render(<TicketAiSummaryCard ticketId={5} initial={{ ...row, stale: true, stale_reason: "ticket_closed" }} />);
+
+    expect(screen.getByText("Tiket ditutup setelah ringkasan ini dibuat")).toBeTruthy();
+    expect(screen.queryByText("Ada pesan baru sejak ringkasan")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "✦ Ringkas lagi" }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith(5));
+  });
+
+  it("alasan pesan baru (atau server lama tanpa alasan) tetap memakai teks pesan baru", () => {
+    render(<TicketAiSummaryCard ticketId={5} initial={{ ...row, stale: true, stale_reason: "new_messages" }} />);
+
+    expect(screen.getByText("Ada pesan baru sejak ringkasan")).toBeTruthy();
+  });
+
   it("refreshKey reloads stale flag", async () => {
     flags.mockResolvedValue({ draft: true, summary: true, latest_summary: { ...row, stale: true } });
     const { rerender } = render(<TicketAiSummaryCard ticketId={5} initial={row} refreshKey={0} />);

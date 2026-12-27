@@ -96,7 +96,7 @@ export default function TicketAiSummaryCard({ ticketId, initial, refreshKey = 0 
             </p>
             {summary.stale && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                <span>Ada pesan baru sejak ringkasan</span>
+                <span>{summary.stale_reason === "ticket_closed" ? "Tiket ditutup setelah ringkasan ini dibuat" : "Ada pesan baru sejak ringkasan"}</span>
                 {button("✦ Ringkas lagi")}
               </div>
             )}

@@ -87,6 +87,55 @@ class TicketAiApiTest extends ApiTestCase
         $this->assertStringContainsString("\nStatus tiket: Ditutup (", $this->chat->calls[0]['messages'][1]['content']);
     }
 
+    public function test_summary_without_changes_is_not_stale(): void
+    {
+        $this->actingAsRole('superadmin');
+        $this->postJson($this->base() . '/summary')->assertOk()
+            ->assertJsonPath('stale', false)
+            ->assertJsonPath('stale_reason', null);
+
+        $this->travel(5)->minutes();
+
+        $this->getJson($this->base())->assertOk()
+            ->assertJsonPath('latest_summary.stale', false)
+            ->assertJsonPath('latest_summary.stale_reason', null);
+    }
+
+    public function test_summary_stale_after_new_message(): void
+    {
+        $this->actingAsRole('superadmin');
+        $this->postJson($this->base() . '/summary')->assertOk();
+        TicketComment::create(['ticket_id' => $this->ticket->id, 'user_id' => $this->customer->id, 'is_internal' => false, 'body' => '<p>Ada kabar?</p>']);
+
+        $this->assertStale('new_messages');
+    }
+
+    public function test_summary_stale_after_ticket_closed_until_summarized_again(): void
+    {
+        $this->actingAsRole('superadmin');
+        $this->postJson($this->base() . '/summary')->assertOk();
+
+        $this->travel(5)->minutes();
+        $this->patchJson("/api/tickets/{$this->ticket->id}/close")->assertOk();
+        $this->assertStale('ticket_closed');
+
+        // Penutupan lebih penting daripada pesan baru: "posisi" lama sudah pasti salah.
+        TicketComment::create(['ticket_id' => $this->ticket->id, 'user_id' => $this->customer->id, 'is_internal' => false, 'body' => '<p>Terima kasih</p>']);
+        $this->assertStale('ticket_closed');
+
+        $this->travel(5)->minutes();
+        $this->postJson($this->base() . '/summary')->assertOk()
+            ->assertJsonPath('stale', false)
+            ->assertJsonPath('stale_reason', null);
+    }
+
+    private function assertStale(string $reason): void
+    {
+        $this->getJson($this->base())->assertOk()
+            ->assertJsonPath('latest_summary.stale', true)
+            ->assertJsonPath('latest_summary.stale_reason', $reason);
+    }
+
     public function test_staff_outside_visibility_403_without_ai_call(): void
     {
         $staff = $this->userWithRole('viriyastaff');
@@ -108,6 +157,34 @@ class TicketAiApiTest extends ApiTestCase
 
         $this->getJson($this->base())->assertForbidden();
         $this->postJson($this->base() . '/draft')->assertForbidden();
+    }
+
+    public function test_tiket_tertutup_tetap_403_untuk_yang_tidak_berhak_bukan_422(): void
+    {
+        $this->ticket->update(['status' => 'closed', 'closed_at' => now()]);
+
+        // Customer: tidak boleh tahu apa pun, termasuk bahwa tiketnya sudah ditutup.
+        Sanctum::actingAs($this->customer);
+        $this->postJson($this->base() . '/draft')->assertForbidden();
+        $this->postJson($this->base() . '/summary')->assertForbidden();
+
+        // Staf di luar cakupan tiket.
+        $staff = $this->userWithRole('viriyastaff');
+        $team = TeamGroup::factory()->create();
+        $staff->teamGroups()->attach($team->id, ['role' => 'engineer-staff', 'is_active' => true]);
+        Sanctum::actingAs($staff);
+        $this->postJson($this->base() . '/draft')->assertForbidden();
+
+        // Fitur AI organisasi mati: tetap 403, bukan 422.
+        $this->actingAsRole('superadmin');
+        $this->org->forceFill(['ai_enabled' => false])->save();
+        $this->postJson($this->base() . '/draft')->assertForbidden()
+            ->assertJsonPath('message', 'Fitur AI tidak tersedia untuk organisasi tiket ini.');
+
+        // Hanya staf yang berhak, dengan fitur menyala, yang menerima 422.
+        $this->org->forceFill(['ai_enabled' => true])->save();
+        $this->postJson($this->base() . '/draft')->assertStatus(422);
+        $this->assertSame([], $this->chat->calls);
     }
 
     public function test_feature_off_403_message(): void
