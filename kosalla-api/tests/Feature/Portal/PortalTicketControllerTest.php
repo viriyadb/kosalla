@@ -6,11 +6,14 @@ use App\Models\Contract;
 use App\Models\InventoryItem;
 use App\Models\Location;
 use App\Models\Organization;
+use App\Models\SlaSetting;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
+use Laravel\Sanctum\Sanctum;
 use Tests\Feature\ApiTestCase;
+use Tests\Feature\Penugasan\PenugasanFixtures;
 
 /**
  * Feature tests for PortalTicketController.
@@ -22,6 +25,8 @@ use Tests\Feature\ApiTestCase;
  */
 class PortalTicketControllerTest extends ApiTestCase
 {
+    use PenugasanFixtures;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -312,5 +317,65 @@ class PortalTicketControllerTest extends ApiTestCase
             ->assertJsonPath('data.project_info', ['id' => $projectId, 'name' => 'Gudang Tahap 2']);
         $this->getJson("/api/portal/tickets/{$without->id}")->assertOk()
             ->assertJsonPath('data.project_info', null);
+    }
+
+    /** Tiga tiket: lewat target (ada PIC), tertutup, dan baru (tanpa PIC). */
+    private function slaListFixture(): array
+    {
+        SlaSetting::query()->delete();
+        SlaSetting::create(['viriya_value' => 4, 'viriya_unit' => 'jam', 'customer_value' => 2, 'customer_unit' => 'hari', 'business_hours' => false]);
+        [$org, $location] = $this->orgWithContract();
+        $andi = $this->member($this->division($org), 'engineer-staff', ['name' => 'Andi Engineer', 'organization_id' => $org->id]);
+        $cust = $this->customer($org, $location);
+        $base = ['organization_id' => $org->id, 'created_by' => $cust->id, 'status' => 'open'];
+
+        return [
+            'org'    => $org,
+            'andi'   => $andi,
+            'cust'   => $cust,
+            'late'   => Ticket::factory()->create(['assigned_to' => $andi->id, 'created_at' => now()->subHours(6)] + $base),
+            'closed' => Ticket::factory()->create(['status' => 'closed', 'assigned_to' => $andi->id, 'created_at' => now()->subDays(2), 'closed_at' => now()->subDay()] + $base),
+            'fresh'  => Ticket::factory()->create(['created_at' => now()->subMinutes(30)] + $base),
+        ];
+    }
+
+    public function test_index_staf_dan_superadmin_menerima_sla_dan_nama_pic(): void
+    {
+        $f = $this->slaListFixture();
+        $superadmin = $this->userWithRole('superadmin', ['organization_id' => $f['org']->id]);
+
+        foreach ([$f['andi'], $superadmin] as $user) {
+            Sanctum::actingAs($user);
+            $rows = collect($this->getJson('/api/portal/tickets')->assertOk()->assertJsonCount(3, 'data')->json('data'))->keyBy('id');
+
+            $late = $rows[$f['late']->id];
+            $this->assertSame('viriya', $late['sla']['side']);
+            $this->assertTrue($late['sla']['late']);
+            $this->assertLessThan(0, $late['sla']['minutes_left']);
+            $this->assertSame('Andi Engineer', $late['pic_name']);
+
+            $this->assertArrayHasKey('sla', $rows[$f['closed']->id]);
+            $this->assertNull($rows[$f['closed']->id]['sla']);
+            $this->assertSame('Andi Engineer', $rows[$f['closed']->id]['pic_name']);
+
+            $fresh = $rows[$f['fresh']->id];
+            $this->assertFalse($fresh['sla']['late']);
+            $this->assertGreaterThan(0, $fresh['sla']['minutes_left']);
+            $this->assertArrayHasKey('pic_name', $fresh);
+            $this->assertNull($fresh['pic_name']);
+        }
+    }
+
+    public function test_index_customer_tidak_menerima_sla_maupun_nama_pic(): void
+    {
+        $f = $this->slaListFixture();
+        Sanctum::actingAs($f['cust']);
+
+        $rows = $this->getJson('/api/portal/tickets')->assertOk()->assertJsonCount(3, 'data')->json('data');
+
+        foreach ($rows as $row) {
+            $this->assertArrayNotHasKey('sla', $row);
+            $this->assertArrayNotHasKey('pic_name', $row);
+        }
     }
 }

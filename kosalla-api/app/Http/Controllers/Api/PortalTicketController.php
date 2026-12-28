@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use App\Services\NotificationRecipientService;
 use App\Services\PendingUploadService;
+use App\Services\Sla\SlaReportService;
 
 use App\Services\Assignment\TicketAssignmentService;
 use App\Services\TicketAccessService;
@@ -159,8 +160,16 @@ class PortalTicketController extends Controller
         $projects = DB::table('projects')->whereIn('id', $items->pluck('project_id')->filter()->unique())->pluck('name', 'id');
 
         $isStaffList = in_array((int) $roleId, [1, 2], true);
-        $tickets->getCollection()->transform(function ($t) use ($firstByTicket, $isStaffList, $activity, $projects) {
-            if (!$isStaffList) {
+        // Sisa SLA dan nama PIC hanya untuk staf; customer tidak menerima kuncinya sama sekali.
+        $turns = $isStaffList ? app(SlaReportService::class)->runningTurns($items) : [];
+        $picNames = $isStaffList
+            ? User::query()->whereIn('id', $items->pluck('assigned_to')->filter()->unique())->pluck('name', 'id')
+            : collect();
+        $tickets->getCollection()->transform(function ($t) use ($firstByTicket, $isStaffList, $activity, $projects, $turns, $picNames) {
+            if ($isStaffList) {
+                $t->setAttribute('sla', $turns[$t->id] ?? null);
+                $t->setAttribute('pic_name', $picNames[$t->assigned_to] ?? null);
+            } else {
                 // Kolom penugasan internal tidak untuk customer.
                 $t->makeHidden(['team_group_id', 'assigned_at', 'assignment_waiting_since']);
             }
