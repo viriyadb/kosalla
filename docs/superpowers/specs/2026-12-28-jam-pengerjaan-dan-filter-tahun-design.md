@@ -46,14 +46,17 @@ Tujuan:
 - **[Claude]** Yang boleh mengisi, mengubah, dan menghapus: sama dengan yang boleh menutup tiket,
   yaitu PIC tiket, Team Lead divisinya, dan superadmin (`TicketAssignmentService::closeRole` tidak null).
   CEO tidak bisa.
-- **[Claude]** Hanya bisa diisi pada tiket yang sudah ditutup. Tiket terbuka tetap dinilai per
-  giliran seperti sekarang. Alasannya: kotak "Ditangani" memang baru ada setelah tiket ditutup,
-  dan daftar "lewat SLA" untuk tiket terbuka tidak perlu ikut berubah.
+- **[User, 28 Des: "tiket di tutup gabisa deh, hanya di sebelum close tiket aj"]** Hanya bisa diisi,
+  diubah, dan dihapus selama tiket masih terbuka. Setelah tiket ditutup, jam pengerjaan terkunci
+  untuk semua orang, termasuk superadmin.
+- **[Claude]** Selama tiket masih terbuka, jam yang diisi hanya tersimpan: SLA tetap berjalan per
+  giliran, dan daftar "lewat SLA" serta pengingat tidak berubah. Jam itu baru dipakai untuk
+  penilaian begitu tiket ditutup.
 - Isi: lama (jam dan menit, wajib, paling sedikit 1 menit, **[Claude]** paling banyak 999 jam 59 menit),
   tanggal dikerjakan (tidak wajib, tidak boleh setelah hari ini), catatan (tidak wajib, paling banyak 500 huruf).
 - **[Claude]** Jam yang diisi dihitung apa adanya. Tidak dipotong jam kerja, walau dikerjakan Sabtu atau Minggu.
 - **[Claude]** Tanggal dikerjakan hanya keterangan. Tidak dipakai untuk menghitung apa pun.
-- **[Claude]** Bisa dihapus (untuk salah isi). Setelah dihapus, tiket kembali dinilai per giliran.
+- **[Claude]** Bisa dihapus selama tiket masih terbuka (untuk salah isi).
 
 ### 4.2 Data
 
@@ -83,8 +86,8 @@ middleware `master_role:viriyastaff,superadmin`).
 - `PUT /api/tickets/{ticket}/work-hours`, isi `{ minutes, work_date?, note? }`.
 - `DELETE /api/tickets/{ticket}/work-hours`.
 
-Jawaban gagal: 403 bila bukan PIC/Team Lead/superadmin; 422 bila tiket belum ditutup, tiket
-internal, atau isi tidak sah. Pesan berbahasa Indonesia. Simpan kolom dan catat riwayat dalam satu transaksi.
+Jawaban gagal: 403 bila bukan PIC/Team Lead/superadmin; 422 bila tiket sudah ditutup ("Jam
+pengerjaan hanya bisa diisi sebelum tiket ditutup."), tiket internal, atau isi tidak sah. Pesan berbahasa Indonesia. Simpan kolom dan catat riwayat dalam satu transaksi.
 Menyimpan nilai yang sama persis (menit, tanggal, catatan) tidak membuat baris riwayat baru.
 
 Detail tiket (`GET /api/portal/tickets/{ticket}`) untuk staf mendapat:
@@ -125,14 +128,16 @@ Dipakai dashboard Admin per organisasi (`TicketController::adminIndex`) dan Exce
 
 ### 4.6 Layar (mengikuti mockup v2)
 
-Detail tiket staf, tiket sudah ditutup:
+Detail tiket staf:
 
-- Kartu Ringkasan, kotak "Ditangani" (`TicketFacts.tsx`, `lib/ticket-facts.ts`):
-  - Belum diisi dan boleh mengisi: nilai seperti sekarang, di bawahnya "Dikerjakan di luar tiket?"
-    dan tombol teks "Isi jam pengerjaan".
-  - Sudah diisi: "3 jam 30 menit · diisi manual", di bawahnya "Tercatat di tiket: 7 menit." dan,
-    bila boleh, tombol teks "Ubah".
-  - Tidak boleh mengisi: tanpa tombol. Customer: kotak persis seperti sekarang.
+- Tiket masih terbuka, kotak pertama kartu Ringkasan ("Terbuka"): nilai seperti sekarang. Belum
+  diisi dan boleh mengisi: di bawahnya "Dikerjakan di luar tiket?" dan tombol teks "Isi jam
+  pengerjaan". Sudah diisi: di bawahnya "Jam pengerjaan: 3 jam 30 menit, dipakai setelah tiket
+  ditutup." dan, bila boleh, tombol teks "Ubah". Kartu "SLA tiket ini" tidak berubah selama tiket terbuka.
+- Tiket sudah ditutup, kotak "Ditangani" (`TicketFacts.tsx`, `lib/ticket-facts.ts`), tanpa tombol apa pun:
+  - Jam pengerjaan terisi: "3 jam 30 menit · diisi manual", di bawahnya "Tercatat di tiket: 7 menit."
+  - Tidak terisi: persis seperti sekarang.
+- Customer: kotak pertama persis seperti sekarang, terbuka maupun tertutup.
 - Dialog "Jam pengerjaan": keterangan "Berapa lama engineer mengerjakan masalah ini. Hanya terlihat
   oleh staf Viriya."; tombol cepat 30 menit, 1 jam, 2 jam, 3 jam, 4 jam; isian jam dan menit;
   tanggal dikerjakan; catatan; garis pembanding terhadap target Viriya dengan tulisan "Tepat waktu"
@@ -162,7 +167,7 @@ diberi keterangan kecil "diisi manual".
 - Jawaban mendapat `years`: daftar tahun, menurun, dari tahun tiket tertua yang boleh dilihat
   pemakai itu sampai tahun berjalan (WIB). Tahun berjalan selalu ada walau belum punya tiket.
   **[Claude]** Jadi 2027 muncul sendiri mulai 1 Jan 2027; sebelum itu belum ada pilihannya.
-  Daftar ini tidak terpengaruh filter lain.
+  Daftar ini mengikuti organisasi yang dipilih staf (`org_id`), tetapi tidak terpengaruh filter lain.
 
 Parameter ini berlaku untuk siapa pun yang memanggil endpoint itu, tetapi layar customer tidak memakainya.
 
@@ -177,10 +182,10 @@ Parameter ini berlaku untuk siapa pun yang memanggil endpoint itu, tetapi layar 
 
 API (PHPUnit, ditulis sebelum kodenya):
 
-- Isi jam: PIC, Team Lead, superadmin berhasil; staf lain, CEO, customer ditolak; tiket terbuka dan tiket internal 422; batas nilai; tanggal masa depan ditolak.
+- Isi jam: PIC, Team Lead, superadmin berhasil pada tiket terbuka; staf lain, CEO, customer ditolak; tiket tertutup dan tiket internal 422 (isi, ubah, maupun hapus); batas nilai; tanggal masa depan ditolak.
 - Riwayat: isi, ubah (memuat nilai lama), hapus; nilai sama tidak membuat baris baru; customer tidak melihat baris itu.
 - Customer: `work_*`, `work`, `can_set_work_hours` tidak ada di daftar, detail, dan beranda.
-- SLA dua arah: tiket ber-jam manual menjadi satu giliran Viriya; tepat di target = tepat waktu, satu menit di atas = lewat; giliran customer tidak dihitung; angka `manual`; jam akhir pekan tidak dipotong jam kerja; setelah dihapus kembali per giliran.
+- SLA dua arah: tiket ber-jam manual menjadi satu giliran Viriya; tepat di target = tepat waktu, satu menit di atas = lewat; giliran customer tidak dihitung; angka `manual`; jam akhir pekan tidak dipotong jam kerja; tiket terbuka belum memakai jam itu sampai ditutup.
 - SLA lama: `forTicket` dan `summary` memakai jam manual; `duration_manual`; kolom Excel.
 - Tahun: batas 31 Des 23.59 WIB dan 1 Jan 00.00 WIB; `years`; `stage_counts` ikut tahun; nilai tidak sah 422; cakupan organisasi staf tetap berlaku.
 
@@ -209,6 +214,10 @@ lulus), bentuk komponen dialog, dan cara memuat ulang kartu setelah simpan.
    dari pengaturan Admin (di data lokal 8 jam kerja), sedangkan dashboard Admin dan Excel memakai
    `SLA_TARGET_HOURS` (bawaan 4 jam, `config/sla.php:11`). Jam pengerjaan 5 jam akan "Tepat waktu"
    di Penilaian SLA tetapi "Lewat SLA" di dashboard Admin dan Excel. Tidak diperbaiki di sini.
+5. **Salah isi tidak bisa dibetulkan setelah tiket ditutup.** Tombol "Tutup tiket" bekerja sekali
+   klik dan tiket tertutup tidak bisa dibuka lagi (temuan E1, dibiarkan). Jadi kalau jam lupa diisi
+   atau salah ketik lalu tiket ditutup, angka SLA tiket itu tidak bisa diperbaiki lewat layar.
+   Usul Claude, belum diputuskan: superadmin tetap boleh membetulkan setelah ditutup.
 4. **Jam pengerjaan dibandingkan dengan target balasan.** Target Viriya di SLA dua arah aslinya
    target lama menunggu balasan, bukan target lama mengerjakan. Sesuai permintaan, jam pengerjaan
    dinilai terhadap target yang sama.

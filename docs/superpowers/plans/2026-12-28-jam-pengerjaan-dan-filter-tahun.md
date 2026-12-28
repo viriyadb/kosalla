@@ -17,7 +17,7 @@
 - Semua teks layar dan pesan API berbahasa Indonesia, kalimat biasa.
 - Customer tidak boleh menerima `work_minutes`, `work_date`, `work_note`, `work_by`, `work_at`, `work`, `can_set_work_hours` di jawaban API mana pun.
 - Batas: 1 ≤ `minutes` ≤ 59.999 (999 jam 59 menit); `note` ≤ 500 huruf; `work_date` ≤ hari ini (WIB).
-- Jam pengerjaan hanya untuk tiket yang sudah ditutup (`TicketAssignmentService::isClosed`) dan bukan internal (`is_internal` false).
+- Jam pengerjaan hanya bisa diisi, diubah, dan dihapus selama tiket TERBUKA dan bukan internal (`is_internal` false). Setelah ditutup (`TicketAssignmentService::isClosed`) terkunci untuk semua orang, dan baru saat itulah jam memengaruhi SLA.
 - Tidak mengubah: PDF, `TicketStatsService`, kotak "Avg. Response", cara menutup tiket, layar customer.
 - Tes API: `env DB_HOST=127.0.0.1 DB_PORT=54330 DB_USERNAME=postgres DB_PASSWORD=$PW DB_DATABASE=kosalla_test_gab_ai php artisan test <berkas>` dari `kosalla-api` (`PW=$(docker exec kosalla-pgvector printenv POSTGRES_PASSWORD)`). Tes web: `NODE_OPTIONS=--no-experimental-webstorage pnpm exec vitest run <berkas>` dari `apps/client`.
 - `Carbon::setTestNow` di tes harus UTC. Fixture: trait `Tests\Feature\Penugasan\PenugasanFixtures` (`orgWithContract`, `division`, `member`, `customer`).
@@ -26,7 +26,7 @@
 
 1. Customer memanggil `GET /api/portal/tickets` dan detail tiket ber-jam manual → tidak ada kunci `work*` (Task 2).
 2. Jam diisi tepat sama dengan target (mis. 240 menit, target 4 jam) → "Tepat waktu"; 241 → "Lewat target" (Task 3).
-3. Jam pengerjaan dihapus → tiket kembali dinilai per giliran, giliran customer dihitung lagi (Task 3).
+3. Tiket terbuka yang sudah berjam pengerjaan → SLA berjalan, daftar lewat target, dan pengingat tidak berubah sampai tiket ditutup (Task 3).
 4. Tiket dibuat 31 Des 2026 23.30 WIB (= 16.30 UTC) masuk tahun 2026; 1 Jan 2027 00.10 WIB (= 31 Des 17.10 UTC) masuk 2027 (Task 5).
 5. Menyimpan nilai yang sama dua kali → tidak ada baris riwayat kedua (Task 1).
 
@@ -47,8 +47,8 @@
 **Interfaces:**
 - Produces:
   - `TicketWorkHoursService::MAX_MINUTES = 59999`
-  - `canSet(User $user, Ticket $ticket): bool` — `closeRole` tidak null, tiket ditutup, bukan internal.
-  - `blockedReason(User $user, Ticket $ticket): ?array{status:int,message:string}` — 403 "Hanya PIC, Team Lead divisi, atau admin yang bisa mengisi jam pengerjaan."; 422 "Jam pengerjaan hanya bisa diisi setelah tiket ditutup."; 422 "Tiket internal tidak memakai jam pengerjaan."
+  - `canSet(User $user, Ticket $ticket): bool` — `closeRole` tidak null, tiket masih terbuka, bukan internal.
+  - `blockedReason(User $user, Ticket $ticket): ?array{status:int,message:string}` — 403 "Hanya PIC, Team Lead divisi, atau admin yang bisa mengisi jam pengerjaan."; 422 "Jam pengerjaan hanya bisa diisi sebelum tiket ditutup."; 422 "Tiket internal tidak memakai jam pengerjaan." Dipakai `PUT` dan `DELETE`.
   - `set(Ticket $ticket, User $actor, int $minutes, ?string $workDate, ?string $note): Ticket`
   - `clear(Ticket $ticket, User $actor): Ticket`
   - `payload(Ticket $ticket): ?array{minutes:int,date:?string,note:?string,by_name:?string,at:?string}`
@@ -56,7 +56,7 @@
   - `PUT /api/tickets/{ticket}/work-hours` body `{minutes, work_date?, note?}` → `{ok:true, message:"Jam pengerjaan disimpan.", data:{work:{…}}}`
   - `DELETE /api/tickets/{ticket}/work-hours` → `{ok:true, message:"Jam pengerjaan dihapus.", data:{work:null}}`
 
-- [ ] **Step 1: Tulis tes yang gagal** di `WorkHoursTest` (extends `ApiTestCase`, `use PenugasanFixtures`). Penyiapan: org + divisi + PIC `andi` + anggota lain `dina` + Team Lead (`member($team, 'team-lead')`, sesuaikan nama peran dengan `CloseTicketTest`) + superadmin + customer; tiket ditutup (`status closed`, `closed_at` 7 menit setelah `created_at`, `assigned_to` andi, `team_group_id` divisi).
+- [ ] **Step 1: Tulis tes yang gagal** di `WorkHoursTest` (extends `ApiTestCase`, `use PenugasanFixtures`). Penyiapan: org + divisi + PIC `andi` + anggota lain `dina` + Team Lead (`member($team, 'team-lead')`, sesuaikan nama peran dengan `CloseTicketTest`) + superadmin + customer; tiket TERBUKA (`status open`, `assigned_to` andi, `team_group_id` divisi).
 
 ```php
 public function test_pic_mengisi_jam_pengerjaan_dan_tercatat_di_riwayat(): void
@@ -69,7 +69,10 @@ public function test_pic_mengisi_jam_pengerjaan_dan_tercatat_di_riwayat(): void
 public function test_team_lead_dan_superadmin_boleh_staf_lain_ceo_dan_customer_tidak(): void
 // lead 200, superadmin 200; dina 403; CEO (is_ceo true, bukan PIC) 403; customer 403
 
-public function test_tiket_terbuka_dan_tiket_internal_ditolak_422(): void
+public function test_tiket_tertutup_terkunci_dan_tiket_internal_ditolak_422(): void
+// tiket closed: PUT → 422 "Jam pengerjaan hanya bisa diisi sebelum tiket ditutup." untuk PIC, Team Lead, DAN superadmin
+// tiket open berjam 210 lalu ditutup: PUT 240 → 422, DELETE → 422, work_minutes tetap 210, tanpa event baru
+// tiket is_internal (open) → 422
 
 public function test_batas_isian(): void
 // minutes 0 → 422; 59999 → 200; 60000 → 422; note 501 huruf → 422; work_date besok → 422; work_date hari ini → 200
@@ -107,8 +110,8 @@ public function test_riwayat_customer_tidak_memuat_jam_pengerjaan(): void
 
 ```php
 public function test_staf_melihat_work_dan_can_set_work_hours(): void
-// PIC: data.work.minutes 210, data.can_set_work_hours true; staf lain yang boleh melihat: work terisi, can_set false
-// tiket terbuka: work null, can_set_work_hours false
+// tiket terbuka: PIC can_set_work_hours true dan work.minutes 210 setelah diisi; staf lain yang boleh melihat: work terisi, can_set false
+// tiket yang sama setelah ditutup: work.minutes 210, can_set_work_hours false untuk PIC dan superadmin
 
 public function test_customer_tidak_menerima_apa_pun_tentang_jam_pengerjaan(): void
 // customer: GET /api/portal/tickets, GET /api/portal/tickets/{id}, GET beranda customer (rute PortalHomeController)
@@ -160,11 +163,13 @@ public function test_penilaian_per_organisasi_memakai_giliran_manual_saja(): voi
 public function test_tiket_manual_di_luar_rentang_tidak_dihitung(): void
 // closed_at 40 hari lalu, days=30 → viriya.turns 0
 
-public function test_setelah_dihapus_kembali_per_giliran(): void
-// clear() → turns tanpa manual/replaced; assessment menghitung giliran asli lagi (customer.turns ≥ 1 bila giliran customer berakhir sebelum tutup)
+public function test_tiket_tertutup_tanpa_jam_pengerjaan_tetap_per_giliran(): void
+// work_minutes null → turns tanpa manual/replaced; assessment menghitung giliran aslinya
 
-public function test_tiket_terbuka_dan_internal_mengabaikan_work_minutes(): void
-// paksa work_minutes 210 lewat forceFill pada tiket terbuka → turns biasa, tanpa manual
+public function test_tiket_terbuka_belum_memakai_jam_pengerjaan_sampai_ditutup(): void
+// tiket open dengan work_minutes 210 → turns biasa (ada yang running), tanpa manual; runningTurns() dan overdue() tidak berubah
+// setelah ditutup (PATCH close) → turns[0].manual true, minutes 210
+public function test_tiket_internal_mengabaikan_work_minutes(): void
 ```
 
 - [ ] **Step 2: Gagal dulu.**
@@ -259,11 +264,13 @@ public function test_staf_hanya_melihat_tahun_dari_organisasi_yang_dipegangnya()
 - [ ] **Step 1: Tes gagal — `ticket-facts.test.ts`** (kotak pertama, tiket ditutup 7 menit setelah dibuat)
 
 ```ts
-// staf boleh mengisi, belum diisi → { label:"Ditangani", value:"7 menit", note:"Dikerjakan di luar tiket?", action:"isi" }
-// sudah diisi 210 → { value:"3 jam 30 menit", detail:"· diisi manual", note:"Tercatat di tiket: 7 menit.", action:"ubah" }
-// sudah diisi, tidak boleh mengisi → sama tanpa action
+// tiket tertutup, work 210 → { label:"Ditangani", value:"3 jam 30 menit", detail:"· diisi manual", note:"Tercatat di tiket: 7 menit." } TANPA action, walau canSetWorkHours true
+// tiket tertutup, work kosong → { label:"Ditangani", value:"7 menit" } tanpa note/action
 // customer (viewerIsStaff false) walau work terisi → { value:"7 menit" } tanpa note/action/detail
-// tiket terbuka → "Terbuka", tanpa action
+// tiket terbuka, boleh mengisi, belum diisi → label "Terbuka", note "Dikerjakan di luar tiket?", action "isi"
+// tiket terbuka, sudah diisi 210, boleh mengisi → label "Terbuka", note "Jam pengerjaan: 3 jam 30 menit, dipakai setelah tiket ditutup.", action "ubah"
+// tiket terbuka, sudah diisi 210, tidak boleh mengisi → note sama, tanpa action
+// tiket terbuka, customer → tanpa note/action
 ```
 
 - [ ] **Step 2: Tes gagal — `TicketFacts.test.tsx`**: `action:"isi"` → tombol bernama "Isi jam pengerjaan" memanggil `onWorkHours`; `action:"ubah"` → tombol "Ubah"; tanpa `onWorkHours` tombol tidak dirender; `note` tampil.
@@ -281,7 +288,7 @@ public function test_staf_hanya_melihat_tahun_dari_organisasi_yang_dipegangnya()
 ```
 
 - [ ] **Step 4: Tes gagal — `TicketSlaCard.test.tsx`**: giliran `manual` → judul baris "Jam pengerjaan", lama "3 jam 30 menit", status "Tepat waktu"; giliran `replaced` → "Tidak dinilai, digantikan jam pengerjaan".
-- [ ] **Step 5: Tes gagal — `page.test.tsx`**: detail staf dengan `can_set_work_hours: true` → klik "Isi jam pengerjaan" membuka dialog; setelah `onSaved` halaman memuat ulang tiket dan menaikkan kunci muat-ulang kartu SLA dan riwayat; detail customer tidak punya tombol itu.
+- [ ] **Step 5: Tes gagal — `page.test.tsx`**: detail staf tiket terbuka dengan `can_set_work_hours: true` → klik "Isi jam pengerjaan" membuka dialog; tiket tertutup tidak punya tombol itu; setelah `onSaved` halaman memuat ulang tiket dan menaikkan kunci muat-ulang kartu SLA dan riwayat; detail customer tidak punya tombol itu.
 - [ ] **Step 6: Jalankan kelima berkas, pastikan gagal.**
 - [ ] **Step 7: Implementasi.** Tampilan mengikuti mockup v2 dan komponen dialog yang sudah dipakai halaman ini (pola `ui/dialog` yang sama dengan dialog Ganti PIC). Lama ditulis dengan `durationLabel` (`lib/sla.ts`). Baris manual di kartu SLA: baris kedua berisi tanggal dikerjakan (bila ada), lama, dan "diisi {by_name}" — `TicketSlaCard` menerima prop baru `work?: TicketWork | null` dari halaman. Target dialog dari `target_minutes.viriya` (halaman mengambilnya lewat `getTicketSla` yang sama; gagal → null).
 - [ ] **Step 8: Lulus**, lalu `pnpm exec tsc --noEmit -p .`.
@@ -318,6 +325,7 @@ public function test_staf_hanya_melihat_tahun_dari_organisasi_yang_dipegangnya()
 // awal: tidak ada panggilan /portal/tickets yang memuat "year="
 // pilih 2026 → panggilan daftar DAN panggilan angka (per_page=500) memuat "year=2026"; halaman kembali ke 1
 // pilih "Semua tahun" lagi → parameter year hilang
+// tahun terpilih 2025 lalu jawaban berikutnya (ganti organisasi) years [2027, 2026] → pilihan kembali ke "Semua tahun"
 // jawaban tanpa years (server lama) → select hanya berisi "Semua tahun"
 ```
 
@@ -331,7 +339,8 @@ public function test_staf_hanya_melihat_tahun_dari_organisasi_yang_dipegangnya()
 - [ ] **Step 1:** Seluruh tes API (empat bagian paralel, `s0..s3`) → semua lulus; catat jumlahnya.
 - [ ] **Step 2:** Seluruh tes web (`vitest run`), `tsc --noEmit`, `pnpm -C apps/client build` → exit 0.
 - [ ] **Step 3:** Coba di browser lokal (Claude in Chrome), data uji dipulihkan sesudahnya:
-  - PIC: isi 3 jam 30 menit pada tiket tertutup → kotak "Ditangani", kartu SLA, riwayat berubah; ubah ke 5 jam → "Lewat target"; hapus → kembali semula.
+  - PIC pada tiket TERBUKA: isi 3 jam 30 menit → kotak "Terbuka" menulis jamnya, riwayat bertambah, kartu SLA tetap per giliran; ubah ke 5 jam; hapus; isi lagi 3 jam 30 menit.
+  - Tutup tiket itu → kotak "Ditangani" menulis "3 jam 30 menit · diisi manual" tanpa tombol, kartu SLA berganti ke baris "Jam pengerjaan · Tepat waktu"; PUT langsung ke API → 422.
   - Staf lain di divisi yang sama: melihat nilainya, tanpa tombol.
   - Customer: kotak dan riwayat tidak memuat jam pengerjaan; periksa juga isi jawaban jaringan.
   - Superadmin/CEO: Penilaian SLA menampilkan "N dari jam pengerjaan".
