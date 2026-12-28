@@ -156,14 +156,16 @@ describe("/portal/tickets/[id] kotak balasan", () => {
 });
 
 describe("/portal/tickets/[id] status tertutup dan keterbacaan", () => {
-  it("tiket tertutup: lencana Ditutup, bukan tombol", async () => {
+  it("tiket tertutup: satu lencana Ditutup berwarna netral, bukan tombol", async () => {
     api.status = "closed";
     render(<TicketDetailPage />);
 
-    const actions = await screen.findByTestId("ticket-actions");
-    const badge = await within(actions).findByText("Ditutup");
-    expect(badge.tagName).toBe("SPAN");
-    expect(badge.className).toBe("inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700");
+    const header = await screen.findByTestId("ticket-header");
+    const badges = await within(header).findAllByText("Ditutup");
+    expect(badges).toHaveLength(1);
+    expect(badges[0].tagName).toBe("SPAN");
+    expect(badges[0].className).toContain("bg-slate-100");
+    expect(badges[0].className).not.toMatch(/red/);
     expect(screen.queryByRole("button", { name: /Ditutup|Tutup tiket/ })).toBeNull();
   });
 

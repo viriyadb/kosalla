@@ -346,7 +346,7 @@ function StatusBadge({ status }: { status: string }) {
   const s = status?.toLowerCase();
   const cls =
     s === "closed"
-      ? "bg-red-100 text-red-600"
+      ? "bg-slate-100 text-slate-700"
       : s === "open"
       ? "bg-green-100 text-green-700"
       : "bg-blue-100 text-blue-600";
@@ -818,9 +818,6 @@ export default function TicketDetailPage() {
             </button>}
 
             {/* Tutup hanya PIC / Team Lead divisi / superadmin (can_close dari server). */}
-            {!meLoading && internal && closed && (
-              <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">Ditutup</span>
-            )}
             {!meLoading && internal && !closed && ticket?.can_close && (
               <button
                 type="button"
