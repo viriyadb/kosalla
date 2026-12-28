@@ -34,6 +34,8 @@ type Paginated<T> = {
   organizations?: Array<{ id: number; name: string }>;
   /** tahun yang punya tiket di cakupan organisasi terpilih, menurun */
   years?: number[];
+  /** hitungan seluruh tiket yang cocok (organisasi + tahun), tidak terpotong per_page */
+  stage_counts?: { berjalan: number; selesai: number; semua: number };
 };
 
 type MeUser = { master_role_id?: number | null; master_role?: string | null };
@@ -135,6 +137,8 @@ function StaffTicketList() {
     closed: number;
     avgResponseMs: number | null;
   }>({ open: 0, closed: 0, avgResponseMs: null });
+  // Angka gagal dimuat: tampilkan strip, jangan angka dari pilihan sebelumnya.
+  const [statsFailed, setStatsFailed] = useState(false);
 
   // Export PDF report (fitur 6)
   const [canExport, setCanExport] = useState(false);
@@ -163,8 +167,11 @@ function StaffTicketList() {
       if (seq !== statsSeqRef.current) return;
       const all: Ticket[] = json?.data ?? [];
 
-      const open = all.filter((t) => t.status?.toLowerCase() !== "closed").length;
-      const closed = all.filter((t) => t.status?.toLowerCase() === "closed").length;
+      // API memotong per_page ke 100, jadi Open/Closed diambil dari hitungan API;
+      // menghitung baris hanya cadangan bila hitungan itu tidak dikirim.
+      const counts = json?.stage_counts;
+      const open = counts ? counts.berjalan : all.filter((t) => t.status?.toLowerCase() !== "closed").length;
+      const closed = counts ? counts.selesai : all.filter((t) => t.status?.toLowerCase() === "closed").length;
 
       let totalMs = 0;
       let count = 0;
@@ -184,7 +191,10 @@ function StaffTicketList() {
         closed,
         avgResponseMs: count > 0 ? totalMs / count : null,
       });
-    } catch {}
+      setStatsFailed(false);
+    } catch {
+      if (seq === statsSeqRef.current) setStatsFailed(true);
+    }
     if (seq === statsSeqRef.current) setStatsLoading(false);
   }
 
@@ -325,21 +335,21 @@ function StaffTicketList() {
           icon={<TicketIcon className="size-5" />}
           iconBg="bg-teal-50"
           iconColor="text-teal-600"
-          value={statsLoading ? "…" : String(statsData.open)}
+          value={statsLoading ? "…" : statsFailed ? "–" : String(statsData.open)}
           label="Open Tickets"
         />
         <StatCard
           icon={<CheckCircle2 className="size-5" />}
           iconBg="bg-rose-50"
           iconColor="text-rose-500"
-          value={statsLoading ? "…" : String(statsData.closed)}
+          value={statsLoading ? "…" : statsFailed ? "–" : String(statsData.closed)}
           label="Closed"
         />
         <StatCard
           icon={<Timer className="size-5" />}
           iconBg="bg-sky-50"
           iconColor="text-sky-600"
-          value={statsLoading ? "…" : formatDurationShort(statsData.avgResponseMs)}
+          value={statsLoading ? "…" : statsFailed ? "–" : formatDurationShort(statsData.avgResponseMs)}
           label="Avg. Response"
         />
       </div>
@@ -449,7 +459,7 @@ function StaffTicketList() {
                 )}
               >
                 <span className="capitalize">{tab === "all" ? "All" : tab === "open" ? "Open" : "Closed"}</span>
-                {!statsLoading && (
+                {!statsLoading && !statsFailed && (
                   <span
                     className={cn(
                       "rounded-full px-1.5 py-0.5 text-xs font-semibold",

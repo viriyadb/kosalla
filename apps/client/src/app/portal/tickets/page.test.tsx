@@ -131,4 +131,41 @@ describe("/portal/tickets staf: pilihan tahun", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(openCard()).toBe("1");
   });
+
+  // "Closed" juga nama tab; angka kartu adalah saudara tepat sebelum labelnya.
+  const card = (label: string) =>
+    screen.getAllByText(label).map((el) => el.previousElementSibling?.textContent).find((text) => text != null);
+  const tabCount = (name: RegExp) => screen.getByRole("button", { name }).textContent;
+
+  it("angka Open, Closed, dan tab memakai hitungan API, bukan jumlah baris yang terpotong 100", async () => {
+    mockApi((qs) =>
+      qs.get("per_page") === "500"
+        ? { years: [2026], stage_counts: { berjalan: 180, selesai: 70, semua: 250 } }
+        : { years: [2026] },
+    );
+    render(<TicketHistoryPage />);
+    await waitFor(() => expect(card("Open Tickets")).toBe("180"));
+    expect(card("Closed")).toBe("70");
+    expect(tabCount(/^All/)).toBe("All250");
+    expect(tabCount(/^Open/)).toBe("Open180");
+    expect(tabCount(/^Closed/)).toBe("Closed70");
+  });
+
+  it("angka gagal dimuat: kartu bertanda strip dan hitungan tab disembunyikan, bukan angka tahun sebelumnya", async () => {
+    mockApi((qs) => {
+      if (qs.get("per_page") === "500" && qs.has("year")) return Promise.reject(new Error("putus"));
+      return { years: [2026] };
+    });
+    render(<TicketHistoryPage />);
+    await waitFor(() => expect(card("Open Tickets")).toBe("1"));
+    fireEvent.change(yearSelect(), { target: { value: "2026" } });
+    await waitFor(() => expect(card("Open Tickets")).toBe("–"));
+    expect(card("Closed")).toBe("–");
+    expect(card("Avg. Response")).toBe("–");
+    expect(tabCount(/^All/)).toBe("All");
+
+    fireEvent.change(yearSelect(), { target: { value: "" } });
+    await waitFor(() => expect(card("Open Tickets")).toBe("1"));
+    expect(tabCount(/^All/)).toBe("All1");
+  });
 });
