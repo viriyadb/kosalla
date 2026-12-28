@@ -50,8 +50,8 @@ describe("/admin/announcements/[id]/edit", () => {
     await buka();
     expect(screen.getByRole("heading", { level: 1, name: "Ubah pengumuman" })).toBeTruthy();
     expect(isian("Untuk siapa").value).toBe("60");
-    expect(isian("Mulai tampil").value).toBe("2026-12-30T00:00");
-    expect(isian("Berakhir").value).toBe("2027-01-02T23:59");
+    expect(isian("Mulai tampil").value).toBe("2026-12-30");
+    expect(isian("Berakhir").value).toBe("2027-01-02");
     expect(screen.getByText("Tampil mulai pukul 07.00 WIB pada tanggal mulai sampai pukul 06.59 WIB sehari setelah tanggal berakhir. Bila hanya tanggal mulai yang diisi, pengumuman berakhir 7 hari setelahnya. Bila keduanya kosong, pengumuman tampil terus.")).toBeTruthy();
     expect(screen.getByText(/hanya muncul untuk customer yang kontraknya aktif/)).toBeTruthy();
     expect(screen.getByText("Pratinjau")).toBeTruthy();
@@ -66,9 +66,22 @@ describe("/admin/announcements/[id]/edit", () => {
     expect(terkirim()).toEqual([
       [
         "/admin/announcements/4",
-        { title: "Pemeliharaan", body_html: "<p>Malam</p>", scope: "product", product_id: 60, starts_at: "2026-12-30T00:00", ends_at: "2027-01-02T23:59" },
+        { title: "Pemeliharaan", body_html: "<p>Malam</p>", scope: "product", product_id: 60, starts_at: "2026-12-30", ends_at: "2027-01-02" },
       ],
     ]);
+  });
+
+  it("tanggal tanpa jam: diambil apa adanya dari server, yang diubah terkirim sebagai YYYY-MM-DD", async () => {
+    ambil = async () => ({ ...DATA, starts_at: null, ends_at: "2026-12-31T23:59:59.000000Z" });
+    await buka();
+    expect([isian("Mulai tampil").type, isian("Berakhir").type]).toEqual(["date", "date"]);
+    expect(isian("Mulai tampil").value).toBe("");
+    // Zona waktu tidak dipakai: di WIB jam ini sudah 1 Januari, tanggal di layar tetap 31 Desember.
+    expect(isian("Berakhir").value).toBe("2026-12-31");
+    fireEvent.change(isian("Mulai tampil"), { target: { value: "2026-12-29" } });
+    simpan();
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(terkirim()[0][1]).toMatchObject({ starts_at: "2026-12-29", ends_at: "2026-12-31" });
   });
 
   it("untuk semua customer tanpa tanggal: scope global dan tanggal null", async () => {

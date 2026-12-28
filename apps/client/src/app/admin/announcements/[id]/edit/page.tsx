@@ -21,11 +21,9 @@ type Announcement = {
   published_at: string | null;
 };
 
-function toDatetimeLocal(v: string | null) {
-  if (!v) return "";
-  const d = new Date(v);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+/** Bagian tanggal dari teks server ("2026-12-31 23:59:59" → "2026-12-31"), tanpa konversi zona waktu: server hanya memakai tanggalnya. */
+function toDateInput(v: string | null) {
+  return v ? v.slice(0, 10) : "";
 }
 
 export default function AdminEditAnnouncementPage() {
@@ -42,8 +40,8 @@ export default function AdminEditAnnouncementPage() {
   const [productId, setProductId] = useState<number | "">("");
   const [title, setTitle] = useState("");
   const [bodyHtml, setBodyHtml] = useState("<p></p>");
-  const [startsAt, setStartsAt] = useState("");
-  const [endsAt, setEndsAt] = useState("");
+  const [startsAt, setStartsAt] = useState(""); // YYYY-MM-DD
+  const [endsAt, setEndsAt] = useState(""); // YYYY-MM-DD
 
   async function loadAll() {
     setLoading(true);
@@ -60,8 +58,8 @@ export default function AdminEditAnnouncementPage() {
       setTitle(annJson.title || "");
       setBodyHtml(annJson.body_html || "<p></p>");
       setProductId(annJson.scope === "global" ? "" : (annJson.product_id ?? ""));
-      setStartsAt(toDatetimeLocal(annJson.starts_at));
-      setEndsAt(toDatetimeLocal(annJson.ends_at));
+      setStartsAt(toDateInput(annJson.starts_at));
+      setEndsAt(toDateInput(annJson.ends_at));
     } catch (e: any) {
       setErr(e?.message || "Gagal memuat pengumuman.");
       setLoadFailed(true);
@@ -181,7 +179,7 @@ export default function AdminEditAnnouncementPage() {
               <Field label="Mulai tampil" htmlFor="announcement-starts-at">
                 <input
                   id="announcement-starts-at"
-                  type="datetime-local"
+                  type="date"
                   className={adminInput}
                   value={startsAt}
                   onChange={(e) => setStartsAt(e.target.value)}
@@ -190,7 +188,7 @@ export default function AdminEditAnnouncementPage() {
               <Field label="Berakhir" htmlFor="announcement-ends-at">
                 <input
                   id="announcement-ends-at"
-                  type="datetime-local"
+                  type="date"
                   className={adminInput}
                   value={endsAt}
                   onChange={(e) => setEndsAt(e.target.value)}
