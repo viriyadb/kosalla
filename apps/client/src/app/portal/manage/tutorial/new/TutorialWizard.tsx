@@ -210,8 +210,8 @@ export default function TutorialWizard() {
   if (!perms.canCreate) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-lg font-semibold text-slate-900">Unauthorized</h1>
-        <p className="mt-2 text-sm text-slate-600">Kamu tidak punya akses create.</p>
+        <h1 className="text-lg font-semibold text-slate-900">Anda tidak punya akses ke halaman ini</h1>
+        <p className="mt-2 text-sm text-slate-600">Anda belum diberi izin menulis artikel. Hubungi admin Kosalla kalau perlu.</p>
       </div>
     );
   }
@@ -359,7 +359,7 @@ export default function TutorialWizard() {
                   products.length === 0 &&
                   !loadingMeta && (
                     <p className="mt-2 text-xs text-red-600">
-                      Product list kosong. Pastikan endpoint <b>/api/portal/master-products</b> bisa diakses.
+                      Daftar produk kosong. Hubungi admin Kosalla.
                     </p>
                   )
                 )}

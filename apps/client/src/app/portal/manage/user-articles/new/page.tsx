@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { useClientSession } from "@/hooks/useClientSession";
@@ -17,8 +18,14 @@ export default function NewManageUserArticlePage() {
     return (
       <main className="p-6">
         <div className="mx-auto max-w-3xl rounded-xl border bg-white p-6">
-          <h1 className="text-lg font-semibold">Unauthorized</h1>
-          <p className="mt-2 text-sm text-slate-600">can_create=false</p>
+          <h1 className="text-lg font-semibold">Anda tidak punya akses ke halaman ini</h1>
+          <p className="mt-2 text-sm text-slate-600">Anda belum diberi izin menulis artikel. Hubungi admin Kosalla kalau perlu.</p>
+          <Link
+            href="/portal/manage/user-articles"
+            className="mt-4 inline-flex rounded-lg border bg-white px-3 py-2 text-sm hover:bg-slate-50"
+          >
+            Kembali
+          </Link>
         </div>
       </main>
     );

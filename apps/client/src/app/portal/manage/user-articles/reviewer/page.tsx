@@ -54,7 +54,7 @@ export default function ReviewerQueuePage() {
       const json = await apiFetchFirst<Paginated<Row>>(ENDPOINTS.queue, { method: "GET" });
       setRows(json?.data ?? []);
     } catch (e: any) {
-      setError(e?.message ?? "Gagal load reviewer queue (cek ENDPOINTS.queue)");
+      setError(e?.message ?? "Gagal memuat antrean tinjauan.");
     } finally {
       setLoading(false);
     }
@@ -90,13 +90,13 @@ export default function ReviewerQueuePage() {
     return (
       <main className="p-6">
         <div className="mx-auto max-w-3xl rounded-xl border bg-white p-6">
-          <h1 className="text-lg font-semibold">Unauthorized</h1>
-          <p className="mt-2 text-sm text-slate-600">Reviewer Queue hanya untuk can_review=true.</p>
+          <h1 className="text-lg font-semibold">Anda tidak punya akses ke halaman ini</h1>
+          <p className="mt-2 text-sm text-slate-600">Halaman ini hanya untuk peninjau artikel.</p>
           <Link
             href="/portal/manage/user-articles"
             className="mt-4 inline-flex rounded-lg border bg-white px-3 py-2 text-sm hover:bg-slate-50"
           >
-            Back
+            Kembali
           </Link>
         </div>
       </main>

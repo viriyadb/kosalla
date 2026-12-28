@@ -6,7 +6,7 @@ export default function ManageHomePage() {
       <div className="mx-auto max-w-6xl space-y-4">
         <div>
           <h1 className="text-2xl font-semibold">Manage</h1>
-          <p className="text-sm text-slate-600">Portal Manage (Viriyastaff)</p>
+          <p className="text-sm text-slate-600">Kelola</p>
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
@@ -24,7 +24,7 @@ export default function ManageHomePage() {
           >
             <div className="text-lg font-semibold">User Articles</div>
             <div className="mt-1 text-sm text-slate-600">
-              Create/Review/Publish sesuai permission flags
+              Tulis, tinjau, dan terbitkan artikel sesuai izin Anda.
             </div>
           </Link>
         </div>

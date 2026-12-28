@@ -36,7 +36,7 @@ function fmtDate(iso?: string | null) {
 
 export default function ManageUserArticlesPage() {
   const router = useRouter();
-  const { loading: sessLoading, perms, user } = useClientSession();
+  const { loading: sessLoading, perms } = useClientSession();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -108,7 +108,7 @@ export default function ManageUserArticlesPage() {
           <div>
             <h1 className="text-2xl font-semibold">User Articles</h1>
             <p className="text-sm text-slate-600">
-              Portal Manage (Viriyastaff). Tombol muncul sesuai can_create/can_review/can_publish.
+              Kelola
             </p>
           </div>
 
@@ -237,10 +237,6 @@ export default function ManageUserArticlesPage() {
               </table>
             </div>
           )}
-        </div>
-
-        <div className="text-xs text-slate-500">
-          {user?.email ?? "-"} | can_create={String(perms.canCreate)} can_review={String(perms.canReview)} can_publish={String(perms.canPublish)}
         </div>
       </div>
     </main>
