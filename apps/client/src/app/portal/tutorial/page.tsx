@@ -93,7 +93,7 @@ export default function TutorialListPage() {
       setItems(json?.data ?? []);
       setProducts(json?.products ?? []);
     } catch (e: any) {
-      setError(e?.message ?? "Gagal load tutorial");
+      setError(e?.message ?? "Gagal memuat daftar panduan.");
     } finally {
       setLoading(false);
     }
@@ -120,13 +120,18 @@ export default function TutorialListPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
+      <div>
+        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Pengetahuan</h1>
+        <p className="mt-2 text-[var(--k-muted)]">Panduan dan jawaban untuk produk yang Anda pakai.</p>
+      </div>
+
       {/* Search + filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <input
             className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 shadow-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-            placeholder="Search tutorial & FAQ…"
+            placeholder="Cari panduan"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -137,7 +142,7 @@ export default function TutorialListPage() {
           value={productId === "" ? "" : String(productId)}
           onChange={(e) => setProductId(e.target.value ? Number(e.target.value) : "")}
         >
-          <option value="">All Products</option>
+          <option value="">Semua produk</option>
           {products.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}

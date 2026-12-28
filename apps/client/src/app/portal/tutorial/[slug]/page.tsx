@@ -79,7 +79,7 @@ export default function TutorialDetailPage() {
       const url = `${API_BASE}/portal/kb/articles/${articleSlug}/export-pdf${qs}`;
       await downloadWithAuth(url, `knowledge-base-${articleSlug}.pdf`);
     } catch (e: any) {
-      setError(e?.message ?? "Gagal export PDF");
+      setError(e?.message ?? "Gagal mengunduh PDF.");
     } finally {
       setExporting(false);
     }
@@ -95,7 +95,7 @@ export default function TutorialDetailPage() {
       const obj = (json?.data ?? json?.article ?? json) as KBDetail;
       setData(obj ?? null);
     } catch (e: any) {
-      setError(e?.message ?? "Gagal load artikel");
+      setError(e?.message ?? "Gagal memuat artikel.");
     } finally {
       setLoading(false);
     }
@@ -113,7 +113,7 @@ export default function TutorialDetailPage() {
     data?.body_html ??
     data?.html ??
     data?.content ??
-    "<p>(empty)</p>";
+    "<p>Artikel ini belum ada isinya.</p>";
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -125,7 +125,7 @@ export default function TutorialDetailPage() {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-teal-600"
         >
           <ArrowLeft className="size-4" />
-          Kembali ke Knowledge Base
+          Kembali ke Pengetahuan
         </button>
 
         {data && !loading && (
@@ -138,12 +138,12 @@ export default function TutorialDetailPage() {
             {exporting ? (
               <>
                 <Loader2 className="size-3.5 animate-spin" />
-                Exporting…
+                Menyiapkan…
               </>
             ) : (
               <>
                 <Download className="size-3.5" />
-                Export PDF
+                Unduh PDF
               </>
             )}
           </button>

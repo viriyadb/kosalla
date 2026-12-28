@@ -49,7 +49,7 @@ type Paginated<T> = {
 function fmt(dt?: string | null) {
   if (!dt) return "-";
   try {
-    return new Date(dt).toLocaleString();
+    return new Date(dt).toLocaleString("id-ID");
   } catch {
     return dt;
   }
@@ -68,6 +68,17 @@ function workflowLabel(a: ArticleRow) {
 
   return s || "unknown";
 }
+
+/** Label status di layar; nilai yang dikirim ke API tetap aslinya. */
+const STATUS_LABEL: Record<string, string> = {
+  all: "Semua",
+  draft: "Draf",
+  review: "Menunggu tinjauan",
+  approved: "Disetujui",
+  published: "Terbit",
+  rejected: "Ditolak",
+  unknown: "Tidak diketahui",
+};
 
 function badgeClass(label: string) {
   const s = label.toLowerCase();
@@ -214,7 +225,7 @@ export default function ManageUserArticlesPage() {
     } catch (e: any) {
       if (myReq !== reqIdRef.current) return;
 
-      setError(e?.message ?? "Gagal load artikel");
+      setError(e?.message ?? "Gagal memuat artikel.");
       setItems([]);
       setTotalPages(1);
       setTotalRows(0);
@@ -271,45 +282,50 @@ export default function ManageUserArticlesPage() {
 
   const dateColLabel =
     view === "review_queue"
-      ? "Submitted"
+      ? "Diajukan"
       : view === "ready_publish"
-      ? "Reviewed"
+      ? "Ditinjau"
       : view === "my_reviews"
-      ? "Reviewed/Rejected"
-      : "Updated";
+      ? "Ditinjau/ditolak"
+      : "Diperbarui";
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
+      <div>
+        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Pengetahuan</h1>
+        <p className="mt-2 text-[var(--k-muted)]">Artikel yang dibaca customer dan dipakai Sala saat menjawab.</p>
+      </div>
+
       {/* View switch */}
       <div className="flex flex-wrap items-center gap-2">
         {showMine && (
           <Pill active={view === "mine"} onClick={() => { setView("mine"); setPage(1); }}>
-            My Articles
+            Artikel saya
           </Pill>
         )}
         {showOrgDrafts && (
           <Pill active={view === "org_drafts"} onClick={() => { setView("org_drafts"); setPage(1); }}>
-            Viriya Drafts
+            Draf Viriya
           </Pill>
         )}
         {showOrgAll && (
           <Pill active={view === "org_all"} onClick={() => { setView("org_all"); setPage(1); }}>
-            Org Articles
+            Artikel organisasi
           </Pill>
         )}
         {showReviewQueue && (
           <Pill active={view === "review_queue"} onClick={() => { setView("review_queue"); setPage(1); }}>
-            Review Queue
+            Antrean tinjauan
           </Pill>
         )}
         {showMyReviews && (
           <Pill active={view === "my_reviews"} onClick={() => { setView("my_reviews"); setPage(1); }}>
-            My Reviews
+            Tinjauan saya
           </Pill>
         )}
         {showReadyPublish && (
           <Pill active={view === "ready_publish"} onClick={() => { setView("ready_publish"); setPage(1); }}>
-            Ready to Publish
+            Siap terbit
           </Pill>
         )}
       </div>
@@ -320,7 +336,7 @@ export default function ManageUserArticlesPage() {
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <input
             className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 shadow-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-            placeholder="Search title…"
+            placeholder="Cari judul artikel"
             value={qInput}
             onChange={(e) => setQInput(e.target.value)}
           />
@@ -334,7 +350,7 @@ export default function ManageUserArticlesPage() {
             setPage(1);
           }}
         >
-          <option value="">All Products</option>
+          <option value="">Semua produk</option>
           {products.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
@@ -349,7 +365,7 @@ export default function ManageUserArticlesPage() {
           className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
         >
           <RotateCcw className={cn("size-4", loading && "animate-spin")} />
-          Refresh
+          Muat ulang
         </button>
 
         {perms.canCreate && (
@@ -359,7 +375,7 @@ export default function ManageUserArticlesPage() {
             className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
           >
             <Plus className="size-4" />
-            Create Article
+            Tulis artikel
           </button>
         )}
       </div>
@@ -369,7 +385,7 @@ export default function ManageUserArticlesPage() {
         <div className="flex flex-wrap gap-2">
           {(["all", "draft", "review", "published", "rejected"] as const).map((t) => (
             <Pill key={t} active={tab === t} onClick={() => { setTab(t); setPage(1); }}>
-              {t === "all" ? "All" : t[0].toUpperCase() + t.slice(1)}
+              {STATUS_LABEL[t]}
             </Pill>
           ))}
         </div>
@@ -379,7 +395,7 @@ export default function ManageUserArticlesPage() {
         <div className="flex flex-wrap gap-2">
           {(["all", "draft", "rejected"] as const).map((t) => (
             <Pill key={t} active={tab === t} onClick={() => { setTab(t as any); setPage(1); }}>
-              {t === "all" ? "All" : t[0].toUpperCase() + t.slice(1)}
+              {STATUS_LABEL[t]}
             </Pill>
           ))}
         </div>
@@ -388,9 +404,9 @@ export default function ManageUserArticlesPage() {
       {/* Articles card */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <h3 className="text-sm font-bold text-slate-900">Articles ({totalRows})</h3>
+          <h3 className="text-sm font-bold text-slate-900">{totalRows} artikel</h3>
           <div className="flex items-center gap-2">
-            <span className="text-sm text-slate-500">Show</span>
+            <span className="text-sm text-slate-500">Tampilkan</span>
             <select
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
               value={perPage}
@@ -415,23 +431,25 @@ export default function ManageUserArticlesPage() {
 
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-400">
-            <Loader2 className="size-4 animate-spin" /> Loading…
+            <Loader2 className="size-4 animate-spin" /> Memuat…
           </div>
         ) : filteredClient.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <BookOpen className="mb-3 size-8 text-slate-300" />
-            <p className="text-sm font-medium text-slate-600">Belum ada artikel.</p>
+            <p className="text-sm font-medium text-slate-600">
+              {perms.canCreate ? "Belum ada artikel. Tulis artikel pertama lewat tombol di atas." : "Belum ada artikel."}
+            </p>
           </div>
         ) : (
           <div className="w-full overflow-auto">
             <table className="min-w-full w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  <th className="px-5 py-3">Title</th>
-                  <th className="px-5 py-3">Product</th>
+                  <th className="px-5 py-3">Judul</th>
+                  <th className="px-5 py-3">Produk</th>
                   <th className="px-5 py-3">Status</th>
                   <th className="px-5 py-3">{dateColLabel}</th>
-                  <th className="px-5 py-3 text-right">Action</th>
+                  <th className="px-5 py-3 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -461,14 +479,14 @@ export default function ManageUserArticlesPage() {
                             <div className="text-xs text-slate-400">#{a.id}</div>
 
                             {(view === "org_all" || view === "org_drafts") && a.created_by_email && (
-                              <div className="mt-1 text-xs text-slate-500">By: {a.created_by_email}</div>
+                              <div className="mt-1 text-xs text-slate-500">Penulis: {a.created_by_email}</div>
                             )}
 
                             {view === "org_all" &&
                               String(a.status).toLowerCase() === "published" &&
                               a.published_by_email && (
                                 <div className="mt-1 text-xs text-slate-500">
-                                  Published by: {a.published_by_email}
+                                  Diterbitkan oleh: {a.published_by_email}
                                 </div>
                               )}
 
@@ -477,7 +495,7 @@ export default function ManageUserArticlesPage() {
                               view === "ready_publish") &&
                               a.organization_name && (
                                 <div className="mt-1 text-xs text-slate-500">
-                                  Org: {a.organization_name}
+                                  Organisasi: {a.organization_name}
                                 </div>
                               )}
                           </div>
@@ -489,11 +507,11 @@ export default function ManageUserArticlesPage() {
                       <td className="px-5 py-3">
                         <span
                           className={cn(
-                            "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize",
+                            "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold",
                             badgeClass(label)
                           )}
                         >
-                          {label}
+                          {STATUS_LABEL[label] ?? label}
                         </span>
                       </td>
 
@@ -509,7 +527,7 @@ export default function ManageUserArticlesPage() {
                           }
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
                         >
-                          Open
+                          Buka
                           <ChevronRight className="size-3.5" />
                         </button>
                       </td>
@@ -544,9 +562,8 @@ export default function ManageUserArticlesPage() {
 
       {perms.canReview && (
         <p className="text-xs text-slate-400">
-          Tips: Setelah Approve/Reject, artikel akan hilang dari <b>Review Queue</b> (karena sudah
-          reviewed). Cek hasilnya di <b>My Reviews</b> atau untuk publisher cek{" "}
-          <b>Ready to Publish</b>.
+          Setelah disetujui atau ditolak, artikel hilang dari <b>Antrean tinjauan</b>. Hasilnya ada di{" "}
+          <b>Tinjauan saya</b>, dan artikel yang disetujui ada di <b>Siap terbit</b>.
         </p>
       )}
     </div>
