@@ -32,6 +32,8 @@ type Paginated<T> = {
   total: number;
   organization?: { id: number; name: string };
   organizations?: Array<{ id: number; name: string }>;
+  /** tahun yang punya tiket di cakupan organisasi terpilih, menurun */
+  years?: number[];
 };
 
 type MeUser = { master_role_id?: number | null; master_role?: string | null };
@@ -124,6 +126,8 @@ function StaffTicketList() {
   const [orgId, setOrgId] = useState<number | "">("");
   const [orgName, setOrgName] = useState("-");
   const [orgOptions, setOrgOptions] = useState<Array<{ id: number; name: string }>>([]);
+  const [year, setYear] = useState<number | "">(""); // "" = semua tahun
+  const [yearOptions, setYearOptions] = useState<number[]>([]);
 
   // Stats (from full ticket list)
   const [statsData, setStatsData] = useState<{
@@ -137,19 +141,26 @@ function StaffTicketList() {
   const [pdfOpen, setPdfOpen] = useState(false);
 
   const didInitRef = useRef(false);
+  // Nomor permintaan terakhir: jawaban lama yang datang terlambat diabaikan.
+  const statsSeqRef = useRef(0);
+  const listSeqRef = useRef(0);
 
   // Load stats from full ticket list untuk org yang sedang dipilih.
   // PENTING: kirim org_id supaya kartu & tab counts sinkron dengan tabel,
   // bukan nyangkut di organisasi pribadi user (relevan untuk viriyastaff).
-  async function loadStats(org?: number | "") {
+  async function loadStats(org?: number | "", yr?: number | "") {
     const _orgId = org !== undefined ? org : orgId;
+    const _year = yr !== undefined ? yr : year;
+    const seq = ++statsSeqRef.current;
     setStatsLoading(true);
     try {
       const qs = new URLSearchParams();
       qs.set("per_page", "500");
       if (_orgId !== "") qs.set("org_id", String(_orgId));
+      if (_year !== "") qs.set("year", String(_year));
 
       const json = await apiFetch<Paginated<Ticket>>(`/portal/tickets?${qs.toString()}`);
+      if (seq !== statsSeqRef.current) return;
       const all: Ticket[] = json?.data ?? [];
 
       const open = all.filter((t) => t.status?.toLowerCase() !== "closed").length;
@@ -174,7 +185,7 @@ function StaffTicketList() {
         avgResponseMs: count > 0 ? totalMs / count : null,
       });
     } catch {}
-    setStatsLoading(false);
+    if (seq === statsSeqRef.current) setStatsLoading(false);
   }
 
   // Load paginated ticket table — accepts explicit params to avoid stale closure issues
@@ -184,12 +195,15 @@ function StaffTicketList() {
     rows?: number;
     search?: string;
     org?: number | "";
+    year?: number | "";
   } = {}) {
     const _tab = opts.tab ?? activeTab;
     const _page = opts.page ?? currentPage;
     const _perPage = opts.rows ?? perPage;
     const _q = opts.search ?? q;
     const _orgId = opts.org !== undefined ? opts.org : orgId;
+    const _year = opts.year !== undefined ? opts.year : year;
+    const seq = ++listSeqRef.current;
 
     setLoading(true);
     setError("");
@@ -200,8 +214,19 @@ function StaffTicketList() {
       if (_tab !== "all") qs.set("status", _tab);
       if (_q.trim()) qs.set("q", _q.trim());
       if (_orgId !== "") qs.set("org_id", String(_orgId));
+      if (_year !== "") qs.set("year", String(_year));
 
       const json = await apiFetch<Paginated<Ticket>>(`/portal/tickets?${qs.toString()}`);
+      if (seq !== listSeqRef.current) return;
+
+      const years = json?.years ?? [];
+      setYearOptions(years);
+      if (_year !== "" && !years.includes(_year)) {
+        // Tahun terpilih tidak ada di organisasi ini: kembali ke "Semua tahun" dan muat ulang.
+        handleYearChange("", _orgId);
+        return;
+      }
+
       setTickets(json?.data ?? []);
       setTotalPages(json?.last_page ?? 1);
 
@@ -218,10 +243,18 @@ function StaffTicketList() {
         setOrgName("-");
       }
     } catch (e: any) {
-      setError(e?.message ?? "Gagal memuat tiket");
+      if (seq === listSeqRef.current) setError(e?.message ?? "Gagal memuat tiket");
     } finally {
-      setLoading(false);
+      if (seq === listSeqRef.current) setLoading(false);
     }
+  }
+
+  // Ganti tahun: daftar kembali ke halaman 1, angka dan hitungan tab ikut tahun yang sama.
+  function handleYearChange(next: number | "", org: number | "" = orgId) {
+    setYear(next);
+    setCurrentPage(1);
+    loadTickets({ year: next, page: 1, org });
+    loadStats(org, next);
   }
 
   // Tab change: reset page to 1 and reload immediately with new tab
@@ -345,6 +378,20 @@ function StaffTicketList() {
                 </div>
               )
             )}
+
+            <select
+              aria-label="Tahun"
+              className="w-full md:w-[200px] rounded-lg border border-slate-300 px-4 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition-all"
+              value={year === "" ? "" : String(year)}
+              onChange={(e) => handleYearChange(e.target.value ? Number(e.target.value) : "")}
+            >
+              <option value="">Semua tahun</option>
+              {yearOptions.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="flex items-center gap-2">

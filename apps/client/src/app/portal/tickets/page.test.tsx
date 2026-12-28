@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 
 const session = vi.hoisted(() => ({ value: { loading: false, user: { master_role_id: 3 } as { master_role_id: number } | null } }));
 vi.mock("@/hooks/useClientSession", () => ({ useClientSession: () => session.value }));
@@ -9,6 +9,7 @@ vi.mock("@/components/portal/ReportPdfDialog", () => ({ ReportPdfDialog: () => n
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn().mockResolvedValue({ data: [], last_page: 1, user: { master_role_id: 2 } }) }));
 
 import TicketHistoryPage from "./page";
+import { apiFetch } from "@/lib/api";
 
 beforeEach(() => {
   session.value = { loading: false, user: { master_role_id: 3 } };
@@ -26,5 +27,108 @@ describe("/portal/tickets", () => {
     render(<TicketHistoryPage />);
     expect(screen.queryByText("daftar customer")).toBeNull();
     expect(await screen.findByPlaceholderText("Search by Ticket #, Subject...")).toBeTruthy();
+  });
+});
+
+describe("/portal/tickets staf: pilihan tahun", () => {
+  const ticket = { id: 1, ticket_number: "TCK-1", subject: "Gateway", status: "open", created_at: "2026-02-01T03:00:00Z" };
+  const organizations = [{ id: 1, name: "PT Satu" }, { id: 2, name: "PT Dua" }];
+  type Reply = Record<string, unknown> | Promise<Record<string, unknown>>;
+
+  /** Jawaban API tiruan; `reply` menerima query tiap panggilan daftar/angka. */
+  function mockApi(reply: (qs: URLSearchParams) => Reply) {
+    vi.mocked(apiFetch).mockReset();
+    vi.mocked(apiFetch).mockImplementation((async (path: string) => {
+      if (!path.startsWith("/portal/tickets?")) return { user: { master_role_id: 2 } };
+      return { data: [ticket], last_page: 3, organizations, ...(await reply(new URLSearchParams(path.split("?")[1]))) };
+    }) as typeof apiFetch);
+  }
+  const queries = () =>
+    vi.mocked(apiFetch).mock.calls
+      .map(([path]) => String(path))
+      .filter((path) => path.startsWith("/portal/tickets?"))
+      .map((path) => new URLSearchParams(path.split("?")[1]));
+  const lastList = () => queries().filter((qs) => qs.get("per_page") !== "500").at(-1)!;
+  const lastStats = () => queries().filter((qs) => qs.get("per_page") === "500").at(-1)!;
+  const yearSelect = () => screen.getByLabelText("Tahun") as HTMLSelectElement;
+  const labels = () => Array.from(yearSelect().options).map((o) => o.text);
+
+  beforeEach(() => {
+    session.value = { loading: false, user: { master_role_id: 2 } };
+  });
+
+  it("berisi tahun dari API, bawaan Semua tahun, dan awalnya tidak mengirim year", async () => {
+    mockApi(() => ({ years: [2027, 2026] }));
+    render(<TicketHistoryPage />);
+
+    await waitFor(() => expect(labels()).toEqual(["Semua tahun", "2027", "2026"]));
+    expect(yearSelect().selectedOptions[0].text).toBe("Semua tahun");
+    expect(queries().length).toBeGreaterThanOrEqual(2);
+    expect(queries().some((qs) => qs.has("year"))).toBe(false);
+    // tepat setelah pilihan organisasi, gaya sama
+    const org = screen.getByDisplayValue("All Organizations");
+    expect(org.nextElementSibling).toBe(yearSelect());
+    expect(yearSelect().className).toBe(org.className);
+  });
+
+  it("mengirim year ke daftar dan angka lalu kembali ke halaman 1; Semua tahun menghapusnya", async () => {
+    mockApi(() => ({ years: [2027, 2026] }));
+    render(<TicketHistoryPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "3" }));
+    await waitFor(() => expect(lastList().get("page")).toBe("3"));
+    await screen.findByRole("button", { name: "3" });
+
+    fireEvent.change(yearSelect(), { target: { value: "2026" } });
+    await waitFor(() => expect(lastStats().get("year")).toBe("2026"));
+    expect(lastList().get("year")).toBe("2026");
+    expect(lastList().get("page")).toBe("1");
+    expect((await screen.findByRole("button", { name: "1" })).className).toContain("bg-teal-600");
+
+    fireEvent.change(yearSelect(), { target: { value: "" } });
+    await waitFor(() => expect(lastStats().has("year")).toBe(false));
+    expect(lastList().has("year")).toBe(false);
+  });
+
+  it("tahun yang tidak ada lagi setelah ganti organisasi kembali ke Semua tahun dan memuat ulang", async () => {
+    mockApi((qs) => ({ years: qs.get("org_id") === "2" ? [2027, 2026] : [2026, 2025] }));
+    render(<TicketHistoryPage />);
+    await waitFor(() => expect(labels()).toContain("2025"));
+    fireEvent.change(yearSelect(), { target: { value: "2025" } });
+    await waitFor(() => expect(lastList().get("year")).toBe("2025"));
+    await screen.findByText("Gateway");
+
+    fireEvent.change(screen.getByDisplayValue("All Organizations"), { target: { value: "2" } });
+
+    await waitFor(() => expect(labels()).toEqual(["Semua tahun", "2027", "2026"]));
+    expect(yearSelect().value).toBe("");
+    await waitFor(() => expect(lastList().has("year")).toBe(false));
+    expect(lastList().get("org_id")).toBe("2");
+    expect(lastStats().has("year")).toBe(false);
+    expect(lastStats().get("org_id")).toBe("2");
+  });
+
+  it("jawaban tanpa years hanya memberi Semua tahun", async () => {
+    mockApi(() => ({}));
+    render(<TicketHistoryPage />);
+    await screen.findByText("Gateway");
+    expect(labels()).toEqual(["Semua tahun"]);
+  });
+
+  it("angka semua tahun yang datang terlambat tidak menimpa angka tahun terpilih", async () => {
+    let releaseOld: (v: Record<string, unknown>) => void = () => {};
+    const old = new Promise<Record<string, unknown>>((resolve) => (releaseOld = resolve));
+    mockApi((qs) => {
+      if (qs.get("per_page") === "500" && !qs.has("year")) return old;
+      return { years: [2026] };
+    });
+    render(<TicketHistoryPage />);
+    await waitFor(() => expect(labels()).toContain("2026"));
+    fireEvent.change(yearSelect(), { target: { value: "2026" } });
+    const openCard = () => screen.getByText("Open Tickets").previousElementSibling?.textContent;
+    await waitFor(() => expect(openCard()).toBe("1"));
+
+    releaseOld({ data: [ticket, { ...ticket, id: 2 }, { ...ticket, id: 3 }] });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(openCard()).toBe("1");
   });
 });
