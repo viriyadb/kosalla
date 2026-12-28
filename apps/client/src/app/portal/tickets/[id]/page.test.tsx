@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent, waitFor } from "@testing-library/react";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, useParams: () => ({ id: "5" }) }));
@@ -15,6 +15,10 @@ const api = vi.hoisted(() => ({
   me: { id: 2, master_role_id: 2, name: "Andi Engineer" } as Record<string, unknown>,
   status: "open",
   aiDraft: false,
+  /** Kunci tambahan di jawaban detail tiket (jam pengerjaan). */
+  extra: {} as Record<string, unknown>,
+  calls: [] as string[],
+  slaFails: false,
 }));
 const ticket = {
   id: 5,
@@ -35,10 +39,17 @@ const ticket = {
   project_info: { id: 4, name: "Gudang Tahap 2" },
 };
 vi.mock("@/lib/api", () => ({
-  apiFetch: (path: string) => {
+  apiFetch: (path: string, options?: { method?: string }) => {
+    api.calls.push(`${options?.method ?? "GET"} ${path}`);
     if (path === "/auth/me") return Promise.resolve({ user: api.me });
-    if (path === "/portal/tickets/5") return Promise.resolve({ data: { ...ticket, status: api.status } });
+    if (path === "/portal/tickets/5") return Promise.resolve({ data: { ...ticket, status: api.status, ...api.extra } });
     if (path === "/tickets/5/comments") return Promise.resolve({ comments: [] });
+    if (path === "/tickets/5/work-hours") return Promise.resolve({ ok: true, data: { work: api.extra.work } });
+    if (path === "/portal/tickets/5/sla") {
+      return api.slaFails
+        ? Promise.reject(new Error("gagal"))
+        : Promise.resolve({ data: { turns: [], targets: { viriya: "4 jam kerja", customer: "3 hari kerja" }, target_minutes: { viriya: 240, customer: 1620 } } });
+    }
     return Promise.resolve({});
   },
   apiUpload: vi.fn(),
@@ -55,8 +66,20 @@ vi.mock("@/components/portal/RichTextEditor", () => ({ default: () => <textarea 
 vi.mock("@/components/portal/AttachmentPicker", () => ({ default: () => null }));
 vi.mock("@/components/portal/TicketPdfButton", () => ({ TicketPdfButton: () => <button type="button">Unduh PDF</button> }));
 vi.mock("@/components/portal/TicketAssignmentCard", () => ({ default: () => <h3>Penugasan</h3> }));
-vi.mock("@/components/portal/TicketSlaCard", () => ({ default: () => <p>giliran</p> }));
-vi.mock("@/components/portal/TicketHistory", () => ({ default: () => <h3>Riwayat</h3> }));
+vi.mock("@/components/portal/TicketSlaCard", () => ({
+  default: ({ refreshKey, work }: { refreshKey: number; work?: { minutes: number } | null }) => (
+    <p data-testid="sla" data-key={refreshKey} data-work={work?.minutes ?? ""}>
+      giliran
+    </p>
+  ),
+}));
+vi.mock("@/components/portal/TicketHistory", () => ({
+  default: ({ refreshKey }: { refreshKey: number }) => (
+    <h3 data-testid="riwayat" data-key={refreshKey}>
+      Riwayat
+    </h3>
+  ),
+}));
 vi.mock("@/components/ticket-ai/TicketAiSummaryCard", () => ({ default: () => <h3>Ringkasan AI</h3> }));
 vi.mock("@/components/ticket-ai/TicketAiDraft", () => ({ default: () => <div data-testid="draf-ai" /> }));
 vi.mock("@/components/assistant/PreTicketConversation", () => ({ default: () => null }));
@@ -70,6 +93,9 @@ beforeEach(() => {
   api.me = { id: 2, master_role_id: 2, name: "Andi Engineer" };
   api.status = "open";
   api.aiDraft = false;
+  api.extra = {};
+  api.calls = [];
+  api.slaFails = false;
 });
 afterEach(() => cleanup());
 
@@ -152,5 +178,68 @@ describe("/portal/tickets/[id] customer", () => {
     expect(screen.queryByTestId("staff-aside")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Penugasan" })).toBeNull();
     expect(document.body.textContent).not.toMatch(/SLA/);
+  });
+});
+
+describe("/portal/tickets/[id] jam pengerjaan", () => {
+  const work = { minutes: 210, date: "2026-12-26", note: null, by_name: "Andi Engineer", at: "2026-12-28T03:00:00Z" };
+  const key = (id: string) => Number(screen.getByTestId(id).dataset.key);
+
+  it("tiket terbuka: isi lewat dialog, lalu tiket, kartu SLA, dan riwayat dimuat ulang", async () => {
+    api.extra = { work: null, can_set_work_hours: true };
+    render(<TicketDetailPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Isi jam pengerjaan" }));
+    const dialog = await screen.findByRole("dialog", { name: "Jam pengerjaan" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "3 jam" }));
+    expect(await within(dialog).findByText("3 jam dari target 4 jam")).toBeTruthy();
+
+    const sla = key("sla");
+    const history = key("riwayat");
+    api.calls = [];
+    api.extra = { work, can_set_work_hours: true };
+    fireEvent.click(within(dialog).getByRole("button", { name: "Simpan jam pengerjaan" }));
+
+    expect(await screen.findByText(/Jam pengerjaan: 3 jam 30 menit, dipakai setelah tiket ditutup\./)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Ubah" })).toBeTruthy();
+    expect(api.calls).toContain("PUT /tickets/5/work-hours");
+    expect(api.calls).toContain("GET /portal/tickets/5");
+    expect(key("sla")).toBeGreaterThan(sla);
+    expect(key("riwayat")).toBeGreaterThan(history);
+    expect(screen.getByTestId("sla").dataset.work).toBe("210");
+  });
+
+  it("target gagal dimuat: dialog tetap bisa dipakai tanpa pembanding", async () => {
+    api.extra = { work: null, can_set_work_hours: true };
+    api.slaFails = true;
+    render(<TicketDetailPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Isi jam pengerjaan" }));
+    const dialog = await screen.findByRole("dialog", { name: "Jam pengerjaan" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "3 jam" }));
+    await waitFor(() => expect(api.calls).toContain("GET /portal/tickets/5/sla"));
+    expect(within(dialog).queryByText(/dari target/)).toBeNull();
+    expect((within(dialog).getByRole("button", { name: "Simpan jam pengerjaan" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("tiket tertutup: hanya menampilkan, tanpa tombol", async () => {
+    api.status = "closed";
+    api.extra = { closed_at: "2026-12-18T01:07:00Z", work, can_set_work_hours: false };
+    render(<TicketDetailPage />);
+
+    expect(await screen.findByText("· diisi manual")).toBeTruthy();
+    expect(screen.getByText("Tercatat di tiket: 7 menit.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /jam pengerjaan|^Ubah$/i })).toBeNull();
+  });
+
+  it("customer tidak melihat apa pun", async () => {
+    api.me = { id: 9, master_role_id: 3, name: "Budi" };
+    api.extra = { work, can_set_work_hours: true };
+    render(<TicketDetailPage />);
+
+    await screen.findByRole("heading", { name: "Tentang tiket ini" });
+    expect(screen.queryByRole("button", { name: /jam pengerjaan|^Ubah$/i })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/jam pengerjaan|3 jam 30 menit/i);
   });
 });

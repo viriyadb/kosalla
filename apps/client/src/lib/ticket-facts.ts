@@ -3,6 +3,8 @@
  * data tiket dan balasan. Hanya fakta, tanpa warna atau peringatan umur.
  */
 
+import { durationLabel } from "@/lib/sla";
+
 type SizedFile = { size?: number | null };
 
 export type TicketFactInput = {
@@ -14,6 +16,8 @@ export type TicketFactInput = {
   attachments?: SizedFile[] | null;
   /** Tiket internal: dua pihak = pelapor (pembuat tiket) ↔ tim tujuan (RND). */
   internal?: { reporterId: number; teamName: string | null } | null;
+  /** Jam pengerjaan yang diisi staf; tidak pernah ada untuk customer. */
+  work?: { minutes: number } | null;
 };
 
 export type CommentFactInput = {
@@ -29,8 +33,9 @@ export type CommentFactInput = {
 /**
  * Satu sel kartu: `value` ditulis tebal, `detail` (opsional) tipis di belakangnya.
  * `empty`: belum ada isinya ("belum ada", "tidak ada"), ditampilkan abu-abu.
+ * `note`: keterangan kecil di bawah nilai; `action`: tombol jam pengerjaan di belakangnya.
  */
-export type TicketFact = { label: string; value: string; detail?: string; empty?: boolean };
+export type TicketFact = { label: string; value: string; detail?: string; empty?: boolean; note?: string; action?: "isi" | "ubah" };
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -107,6 +112,7 @@ export function ticketFacts(
   viewerIsStaff: boolean,
   now: Date,
   fmt: (iso: string) => string,
+  canSetWorkHours = false,
 ): TicketFact[] {
   // Customer tidak boleh mendapat apa pun dari catatan internal. Server sudah
   // menyaringnya; di sini dibuang lagi supaya aman kalau datanya bocor.
@@ -128,14 +134,25 @@ export function ticketFacts(
   const created = time(ticket.created_at);
 
   // Status sendiri ada di lencana di samping judul; sel pertama cukup lamanya.
+  // Jam pengerjaan hanya untuk staf: bisa diisi selama terbuka, hanya ditampilkan setelah ditutup.
+  const work = viewerIsStaff ? (ticket.work ?? null) : null;
   let lengthCell: TicketFact;
   if (closed) {
     // Tiket lama yang closed tanpa closed_at: lama penanganan tidak diketahui.
     lengthCell = ticket.closed_at
       ? cell("Ditangani", formatDuration(time(ticket.closed_at) - created))
       : emptyCell("Ditangani", "tidak tercatat");
+    if (work) {
+      const recorded = lengthCell;
+      lengthCell = cell("Ditangani", durationLabel(work.minutes), "· diisi manual");
+      if (!recorded.empty) lengthCell.note = `Tercatat di tiket: ${recorded.value}.`;
+    }
   } else {
     lengthCell = cell("Terbuka", formatDuration(now.getTime() - created));
+    const canSet = viewerIsStaff && canSetWorkHours;
+    if (work) lengthCell.note = `Jam pengerjaan: ${durationLabel(work.minutes)}, dipakai setelah tiket ditutup.`;
+    else if (canSet) lengthCell.note = "Dikerjakan di luar tiket?";
+    if (canSet) lengthCell.action = work ? "ubah" : "isi";
   }
 
   let waiting: TicketFact;

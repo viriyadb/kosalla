@@ -6,7 +6,7 @@ import type { TicketFact } from "@/lib/ticket-facts";
  * detail tiket (kartu putih berjudul, tiap fakta dalam kotak bergaris).
  * 8 fakta, 2 kolom di HP dan 4 kolom mulai md. Tanpa warna status; isian kosong abu-abu.
  */
-export function TicketFacts({ facts }: { facts: TicketFact[] }) {
+export function TicketFacts({ facts, onWorkHours }: { facts: TicketFact[]; onWorkHours?: () => void }) {
   if (facts.length === 0) return null;
 
   return (
@@ -30,6 +30,19 @@ export function TicketFacts({ facts }: { facts: TicketFact[] }) {
                 </>
               )}
             </dd>
+            {f.note && (
+              <dd className="text-xs break-words text-slate-500">
+                {f.note}
+                {f.action && onWorkHours && (
+                  <>
+                    {" "}
+                    <button type="button" onClick={onWorkHours} className="font-semibold text-teal-700 hover:underline">
+                      {f.action === "isi" ? "Isi jam pengerjaan" : "Ubah"}
+                    </button>
+                  </>
+                )}
+              </dd>
+            )}
           </div>
         ))}
       </dl>

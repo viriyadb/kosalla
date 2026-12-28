@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from "vitest";
-import { render, cleanup, screen } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, cleanup, screen, fireEvent } from "@testing-library/react";
 import { TicketFacts } from "./TicketFacts";
 import type { TicketFact } from "@/lib/ticket-facts";
 
@@ -69,5 +69,30 @@ describe("TicketFacts", () => {
   it("renders nothing when there are no facts", () => {
     const { container } = render(<TicketFacts facts={[]} />);
     expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("TicketFacts jam pengerjaan", () => {
+  const box = (action?: "isi" | "ubah"): TicketFact[] => [{ label: "Terbuka", value: "2 jam", note: "Dikerjakan di luar tiket?", action }];
+
+  it.each([
+    ["isi", "Isi jam pengerjaan"],
+    ["ubah", "Ubah"],
+  ] as const)("action %s: tombol %s memanggil onWorkHours", (action, name) => {
+    const onWorkHours = vi.fn();
+    render(<TicketFacts facts={box(action)} onWorkHours={onWorkHours} />);
+
+    expect(screen.getByText(/Dikerjakan di luar tiket\?/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(onWorkHours).toHaveBeenCalledTimes(1);
+  });
+
+  it("tanpa onWorkHours atau tanpa action: keterangan tampil, tombol tidak", () => {
+    const { rerender } = render(<TicketFacts facts={box("isi")} />);
+    expect(screen.getByText(/Dikerjakan di luar tiket\?/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+
+    rerender(<TicketFacts facts={box()} onWorkHours={vi.fn()} />);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

@@ -26,7 +26,14 @@ export type SlaSettings = SlaSettingsInput & {
   history?: { at: string | null; by: string | null; changes: string[] }[];
 };
 
-export type SlaSideSummary = { turns: number; on_time: number; pct: number | null; avg_minutes: number | null };
+export type SlaSideSummary = {
+  turns: number;
+  on_time: number;
+  pct: number | null;
+  avg_minutes: number | null;
+  /** Berapa giliran yang dinilai dari jam pengerjaan. */
+  manual?: number;
+};
 export type SlaOrgRow = { organization_id: number; organization: string; viriya: SlaSideSummary; customer: SlaSideSummary };
 
 export type SlaSide = "viriya" | "customer" | "work";
@@ -49,8 +56,16 @@ export type SlaTurn = {
   minutes: number;
   target_minutes: number | null;
   status: "on_time" | "late" | "pending" | "not_scored";
+  /** Jam pengerjaan yang diisi staf (tiket tertutup), bukan giliran sungguhan. */
+  manual?: boolean;
+  /** Giliran asli yang tidak dinilai karena digantikan jam pengerjaan. */
+  replaced?: boolean;
 };
-export type TicketSla = { turns: SlaTurn[]; targets: { viriya: string; customer: string } };
+export type TicketSla = {
+  turns: SlaTurn[];
+  targets: { viriya: string; customer: string };
+  target_minutes?: { viriya: number; customer: number };
+};
 
 export async function getSlaSettings(): Promise<SlaSettings> {
   const res = await apiFetch<{ data: SlaSettings }>("/portal/sla/settings");

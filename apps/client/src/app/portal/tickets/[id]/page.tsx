@@ -25,6 +25,9 @@ import RichTextEditor from "@/components/portal/RichTextEditor";
 import TicketAssignmentCard from "@/components/portal/TicketAssignmentCard";
 import TicketHistory from "@/components/portal/TicketHistory";
 import TicketSlaCard from "@/components/portal/TicketSlaCard";
+import WorkHoursDialog from "@/components/portal/WorkHoursDialog";
+import { getTicketSla } from "@/lib/sla";
+import type { TicketWork } from "@/lib/work-hours";
 import InternalTicketNotice from "@/components/portal/InternalTicketNotice";
 import { internalCommentBadge } from "@/lib/internal-tickets";
 import PreTicketConversation from "@/components/assistant/PreTicketConversation";
@@ -118,6 +121,10 @@ type Ticket = {
   can_close?: boolean;
   /** Revisi B4: balasan user ini otomatis "Masih kami kerjakan" (bukan PIC/TL). */
   reply_counts_as_hold?: boolean;
+  /** Jam pengerjaan (staf saja; kedua kunci tidak ada untuk customer). */
+  work?: TicketWork | null;
+  /** false untuk tiket tertutup, tiket internal, dan yang tidak berhak. */
+  can_set_work_hours?: boolean;
 };
 
 type TransferTarget = {
@@ -402,6 +409,10 @@ export default function TicketDetailPage() {
   const [transferring, setTransferring] = useState(false);
   const [transferError, setTransferError] = useState("");
 
+  // Jam pengerjaan: hanya selama tiket terbuka (can_set_work_hours dari server).
+  const [workOpen, setWorkOpen] = useState(false);
+  const [workTarget, setWorkTarget] = useState<number | null>(null);
+
   const closed = useMemo(() => {
     const s = String(ticket?.status ?? "").trim().toLowerCase();
     return s === "closed" || s === "close";
@@ -439,11 +450,13 @@ export default function TicketDetailPage() {
           ticket.is_internal && ticket.creator?.id
             ? { reporterId: ticket.creator.id, teamName: ticket.team_group?.name ?? null }
             : null,
+        work: ticket.work,
       },
       comments,
       internal,
       now,
       (iso) => shortDateTime(iso, now),
+      !!ticket.can_set_work_hours,
     );
   }, [ticket, comments, internal]);
   const canSend = !closed || internal;
@@ -695,6 +708,23 @@ export default function TicketDetailPage() {
     }
   }
 
+  function openWorkHours() {
+    if (!ticketId) return;
+    setWorkTarget(null);
+    setWorkOpen(true);
+    // Target hanya untuk baris pembanding; gagal dimuat → dialog tetap bisa dipakai.
+    getTicketSla(ticketId)
+      .then((s) => setWorkTarget(s.target_minutes?.viriya ?? null))
+      .catch(() => {});
+  }
+
+  function workHoursSaved() {
+    setWorkOpen(false);
+    setSlaKey((k) => k + 1);
+    setHistoryKey((k) => k + 1);
+    loadTicket();
+  }
+
   /* ─── Render ─────────────────────────────────────────────────────────── */
 
   return (
@@ -805,7 +835,7 @@ export default function TicketDetailPage() {
         {!loading && ticket && customerView && (
           <TicketTrack stage={customerView.stage} size="lg" captions={customerView.captions} className="max-w-2xl py-2" />
         )}
-        {!loading && ticket && !customer && <TicketFacts facts={facts} />}
+        {!loading && ticket && !customer && <TicketFacts facts={facts} onWorkHours={internal ? openWorkHours : undefined} />}
 
         {/* Alerts */}
         {(error || closeError) && (
@@ -1196,7 +1226,7 @@ export default function TicketDetailPage() {
                 {/* ── SLA DUA ARAH (staf Viriya, fitur 18); tiket internal tanpa SLA customer ── */}
                 {internal && !ticket.is_internal && (
                   <SectionCard icon={<Timer className="size-4" />} iconBg="bg-indigo-100" iconColor="text-indigo-600" title="SLA tiket ini">
-                    <TicketSlaCard ticketId={ticket.id} refreshKey={slaKey + historyKey} />
+                    <TicketSlaCard ticketId={ticket.id} refreshKey={slaKey + historyKey} work={ticket.work} />
                   </SectionCard>
                 )}
 
@@ -1311,6 +1341,17 @@ export default function TicketDetailPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {internal && ticket && (
+        <WorkHoursDialog
+          open={workOpen}
+          ticketId={ticket.id}
+          initial={ticket.work ?? null}
+          targetMinutes={workTarget}
+          onClose={() => setWorkOpen(false)}
+          onSaved={workHoursSaved}
+        />
+      )}
     </>
   );
 }
