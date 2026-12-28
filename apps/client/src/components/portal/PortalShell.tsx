@@ -122,6 +122,9 @@ export function getPageInfo(pathname: string): { breadcrumb: string; title: stri
   if (pathname === "/portal/sla") return { breadcrumb: "Portal", title: "Penilaian SLA" };
   if (pathname === "/portal/internal-tickets") return { breadcrumb: "Portal", title: "Tiket Internal" };
   if (pathname.startsWith("/portal/internal-tickets/new")) return { breadcrumb: "Portal / Tiket Internal", title: "Buat tiket internal" };
+  if (pathname === "/portal/ai-documents") return { breadcrumb: "Portal", title: "Dokumen AI" };
+  if (pathname === "/portal/assistant-conversations") return { breadcrumb: "Portal", title: "Percakapan Asisten" };
+  if (pathname === "/portal/ai-topics") return { breadcrumb: "Portal", title: "Topik masalah" };
   if (pathname === "/portal/profile") return { breadcrumb: "Portal", title: "Profil" };
   if (pathname.startsWith("/portal/manage/tutorial")) return { breadcrumb: "Portal", title: "Pengetahuan" };
   if (pathname.startsWith("/portal/tutorial")) return { breadcrumb: "Portal", title: "Pengetahuan" };
@@ -278,9 +281,13 @@ export function PortalShell({
                   if (item.slaOnly && !(isStaff && Boolean(user?.can_see_sla))) return null;
                   const href =
                     item.staffHref && isStaff ? item.staffHref : item.href;
+                  // Customer punya menu "Buat tiket" sendiri, jadi "Tiket saya" tidak ikut menyala di sana.
+                  const ownedByCreateMenu =
+                    !isStaff && item.href === "/portal/tickets" && isActive("/portal/tickets/new");
                   const active =
-                    isActive(item.href, item.exact) ||
-                    (item.staffHref ? isActive(item.staffHref) : false);
+                    !ownedByCreateMenu &&
+                    (isActive(item.href, item.exact) ||
+                      (item.staffHref ? isActive(item.staffHref) : false));
                   const Icon = item.icon;
 
                   return (
@@ -289,6 +296,7 @@ export function PortalShell({
                       href={href}
                       onClick={() => setMobileOpen(false)}
                       title={collapsed ? item.label : undefined}
+                      aria-current={active ? "page" : undefined}
                       className={cn(
                         "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                         collapsed && "lg:justify-center lg:px-0",

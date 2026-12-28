@@ -3,8 +3,9 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { PortalShell, getPageInfo } from "./PortalShell";
 
 const session = vi.hoisted(() => ({ user: {} as Record<string, unknown> }));
+const route = vi.hoisted(() => ({ path: "/portal" }));
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/portal", useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => route.path, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -22,7 +23,10 @@ vi.mock("@/hooks/useClientSession", () => ({
   useClientSession: () => ({ perms: { canCreate: false, canReview: false, canPublish: false }, user: session.user }),
 }));
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  route.path = "/portal";
+});
 
 it("shows the notification bell in the topbar", () => {
   session.user = {};
@@ -104,6 +108,32 @@ describe("PortalShell judul halaman", () => {
   it("names the Tiket Internal pages", () => {
     expect(getPageInfo("/portal/internal-tickets")).toEqual({ breadcrumb: "Portal", title: "Tiket Internal" });
     expect(getPageInfo("/portal/internal-tickets/new")).toEqual({ breadcrumb: "Portal / Tiket Internal", title: "Buat tiket internal" });
+  });
+
+  it("menamai halaman AI sama dengan menunya", () => {
+    expect(getPageInfo("/portal/ai-documents")).toEqual({ breadcrumb: "Portal", title: "Dokumen AI" });
+    expect(getPageInfo("/portal/assistant-conversations")).toEqual({ breadcrumb: "Portal", title: "Percakapan Asisten" });
+    expect(getPageInfo("/portal/ai-topics")).toEqual({ breadcrumb: "Portal", title: "Topik masalah" });
+  });
+});
+
+describe("PortalShell menu aktif", () => {
+  it.each([
+    [false, "/portal/tickets/new", ["Buat tiket"]],
+    [false, "/portal/tickets", ["Tiket saya"]],
+    [false, "/portal/tickets/12", ["Tiket saya"]],
+    [true, "/portal/tickets/new", ["Tiket"]], // staf tidak punya menu Buat tiket
+  ])("isStaff=%s di %s: %j", (isStaff, path, expected) => {
+    route.path = path;
+    session.user = { master_role_id: isStaff ? 2 : 3 };
+    render(
+      <PortalShell userName="U" userEmail="u@x" isStaff={isStaff}>
+        <div />
+      </PortalShell>
+    );
+    const active = screen.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
+    expect(active.map((a) => a.textContent)).toEqual(expected);
+    expect(screen.getAllByRole("link").filter((a) => a.className.includes("bg-teal-50"))).toEqual(active);
   });
 });
 
