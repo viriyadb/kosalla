@@ -64,6 +64,8 @@ class AssistantService
 
         $question = Redactor::redact($text);
         $ctx = $this->context->build($question, $c->organization_id);
+        // Pertanyaan yang menghasilkan Konteks: pesan ini, atau pertanyaan sebelumnya untuk lanjutan.
+        $basis = $text;
         $smallTalk = AiKbSearch::isSmallTalk($text);
         if ($smallTalk) {
             $ctx = ['text' => '', 'sources' => []];
@@ -87,6 +89,7 @@ class AssistantService
             foreach (array_slice(self::previousQuestions($history), 0, self::FOLLOW_UP_LOOKBACK) as $previous) {
                 $ctx = $this->context->build($previous, $c->organization_id);
                 if ($ctx['sources'] !== []) {
+                    $basis = $previous;
                     break;
                 }
             }
@@ -98,12 +101,19 @@ class AssistantService
             . "<percakapan>\n" . AssistantPrompts::history($history) . "\n</percakapan>\n\n"
             . 'Pertanyaan terakhir customer: ' . AssistantContext::inert($question);
 
-        $raw = $this->slots->run(fn () => $this->chat->complete([
+        $ask = fn (string $user) => $this->slots->run(fn () => $this->chat->complete([
             ['role' => 'system', 'content' => AssistantPrompts::ANSWER],
-            ['role' => 'user', 'content' => $prompt],
+            ['role' => 'user', 'content' => $user],
         ]), $this->slotWait());
 
-        [$content, $unanswered] = self::stripMarker($raw);
+        [$content, $unanswered] = self::stripMarker($ask($prompt));
+        if ($unanswered && ($titles = self::matchingTitles($basis, $ctx['sources'])) !== []) {
+            // AI kadang menulis "belum tersedia" padahal artikel tentang hal yang ditanya ada di
+            // Konteks (terukur lewat KLH: "U110" saja, pertanyaan berbahasa Inggris, "Backup
+            // Oracle saya gagal"). Tanya sekali lagi dengan menunjuk artikelnya; bila tetap
+            // belum terjawab, jawaban itu diterima.
+            [$content, $unanswered] = self::stripMarker($ask($prompt . "\n\n" . AssistantPrompts::retryNote($titles)));
+        }
         if ($noSource && !$unanswered) {
             // Tanpa sumber, apa pun tulisan AI tidak berdasar (mis. menebak dari riwayat
             // percakapan, atau menolak padahal lolos penyaring): pakai kalimat baku.
@@ -209,6 +219,35 @@ class AssistantService
 
             return true;
         });
+    }
+
+    /**
+     * Judul sumber yang jelas membahas pertanyaan: memuat kode yang ditanya (mis. "U170"), atau,
+     * untuk pertanyaan tanpa kode, memuat semua kata pentingnya (minimal dua kata).
+     *
+     * @param  list<array{title:string}>  $sources
+     * @return list<string>
+     */
+    private static function matchingTitles(string $question, array $sources): array
+    {
+        $codes = AiKbSearch::codes($question);
+        $words = AiKbSearch::contentWords($question);
+        $needles = $codes !== [] ? $codes : (count($words) >= 2 ? $words : []);
+        if ($needles === []) {
+            return [];
+        }
+
+        $titles = [];
+        foreach ($sources as $source) {
+            $title = mb_strtolower((string) $source['title']);
+            $found = array_filter($needles, fn (string $w) => (bool) preg_match('/(?<![\p{L}\p{N}])' . preg_quote($w, '/') . '(?![\p{L}\p{N}])/u', $title));
+            // Kode: cukup satu kode cocok. Tanpa kode: semua kata penting harus ada di judul.
+            if ($codes !== [] ? $found !== [] : count($found) === count($needles)) {
+                $titles[] = (string) $source['title'];
+            }
+        }
+
+        return array_values(array_unique($titles));
     }
 
     /** Pertanyaan customer sebelum pesan terakhir, terbaru dulu (riwayat sudah disensor). */

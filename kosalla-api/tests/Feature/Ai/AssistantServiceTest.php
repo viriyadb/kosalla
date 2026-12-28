@@ -561,6 +561,112 @@ class AssistantServiceTest extends ApiTestCase
         $this->assertNull($c->fresh()->outcome);
     }
 
+    public function test_prompt_jawaban_tidak_memakai_penanda_bila_kode_yang_ditanya_ada_di_konteks(): void
+    {
+        // Terukur 28 Des 2026 lewat KLH: "U110" saja dijawab "belum tersedia" 7 dari 8 kali, dan
+        // "What should I do when I get U111?" 6 dari 6 kali, padahal artikelnya ada di Konteks.
+        foreach ([
+            'Bila kode atau istilah yang ditanyakan tertulis di Konteks',
+            'untuk pertanyaan dalam bahasa lain',
+        ] as $rule) {
+            $this->assertStringContainsString($rule, AssistantPrompts::ANSWER);
+        }
+        // Kode sungguhan sebagai contoh membuat model menolak kode itu; contohnya harus fiktif.
+        $this->assertStringNotContainsString('"U110"', AssistantPrompts::ANSWER);
+        // Terukur: tiap kalimat tambahan di bawah ini menaikkan penolakan "Backup Oracle saya gagal"
+        // (2 dari 10 menjadi 5, 7, lalu 9 dari 10). Yang menutup sisanya adalah tanya ulang di kode.
+        foreach (['Customer adalah pengguna produknya', '"what should I do"', 'jangan memakainya bila kode'] as $harmful) {
+            $this->assertStringNotContainsString($harmful, AssistantPrompts::ANSWER);
+        }
+    }
+
+    public function test_kode_di_judul_sumber_ditanya_ulang_sekali_bila_ai_menulis_belum_terjawab(): void
+    {
+        $this->kbArticle('Reason code U170 - Online Route Not Found', '<p>Kode U170: endpoint tujuan tidak ditemukan. Tindakan: periksa routing.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', "[[BELUM_TERJAWAB]]\nMohon maaf, informasi tersebut belum tersedia.", '**U170** berarti endpoint tujuan tidak ditemukan. Periksa routing.');
+
+        $m = $this->svc->reply($c, 'How do I fix U170?');
+
+        $this->assertSame('**U170** berarti endpoint tujuan tidak ditemukan. Periksa routing.', $m->content);
+        $this->assertFalse($m->unanswered);
+        $this->assertSame('Reason code U170 - Online Route Not Found', $m->sources[0]['title']);
+        $this->assertNull($c->fresh()->outcome);
+        $this->assertCount(3, $this->chat->calls);
+        $retry = $this->chat->calls[2]['messages'][1]['content'];
+        $this->assertStringContainsString('Catatan sistem: Konteks memuat artikel "Reason code U170 - Online Route Not Found" yang membahas hal yang ditanyakan.', $retry);
+        $this->assertStringContainsString('Pertanyaan terakhir customer: How do I fix U170?', $retry);
+    }
+
+    public function test_semua_kata_penting_di_judul_sumber_ditanya_ulang_walau_tanpa_kode(): void
+    {
+        // Terukur 28 Des 2026: "Backup Oracle saya gagal" dijawab "belum tersedia" 2 sampai 9 dari 10 kali.
+        $this->kbArticle('Backup Oracle gagal karena disk penuh', '<p>Bersihkan archive log lama lalu backup ulang.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', "[[BELUM_TERJAWAB]]\nMaaf, belum tersedia.", 'Bersihkan archive log lama, lalu jalankan backup ulang.');
+
+        $m = $this->svc->reply($c, 'Backup Oracle saya gagal');
+
+        $this->assertSame('Bersihkan archive log lama, lalu jalankan backup ulang.', $m->content);
+        $this->assertFalse($m->unanswered);
+        $this->assertCount(3, $this->chat->calls);
+        $this->assertStringContainsString('Konteks memuat artikel "Backup Oracle gagal karena disk penuh"', $this->chat->calls[2]['messages'][1]['content']);
+    }
+
+    public function test_pertanyaan_lanjutan_ditanya_ulang_berdasarkan_pertanyaan_yang_memberi_konteks(): void
+    {
+        $this->kbArticle('Reason code U170 - Online Route Not Found', '<p>Kode U170: endpoint tujuan tidak ditemukan. Tindakan: periksa routing.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', '**U170** berarti endpoint tujuan tidak ditemukan.');
+        $this->svc->reply($c, 'Apa arti U170?');
+        $this->aiReplies('lanjut', "[[BELUM_TERJAWAB]]\nMaaf, belum tersedia.", 'Periksa routing.');
+
+        $m = $this->svc->reply($c, 'terus saya harus ngapain?');
+
+        $this->assertSame('Periksa routing.', $m->content);
+        $this->assertFalse($m->unanswered);
+        $this->assertStringContainsString('Konteks memuat artikel "Reason code U170 - Online Route Not Found"', end($this->chat->calls)['messages'][1]['content']);
+    }
+
+    public function test_tanya_ulang_yang_tetap_belum_terjawab_diterima_tanpa_panggilan_ketiga(): void
+    {
+        $this->kbArticle('Reason code U170 - Online Route Not Found', '<p>Kode U170: endpoint tujuan tidak ditemukan.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', "[[BELUM_TERJAWAB]]\nMaaf, belum tersedia.", "[[BELUM_TERJAWAB]]\nMaaf, belum tersedia.", 'tidak boleh terpakai');
+
+        $m = $this->svc->reply($c, 'U170 itu biayanya berapa rupiah?');
+
+        $this->assertTrue($m->unanswered);
+        $this->assertSame('Maaf, belum tersedia.', $m->content);
+        $this->assertSame([], $m->sources);
+        $this->assertSame('belum_terjawab', $c->fresh()->outcome);
+        $this->assertCount(3, $this->chat->calls);
+    }
+
+    public function test_belum_terjawab_tanpa_kode_di_judul_sumber_tidak_ditanya_ulang(): void
+    {
+        $this->kbArticle('Backup Oracle gagal karena disk penuh', '<p>Bersihkan archive log lama lalu backup ulang.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', "[[BELUM_TERJAWAB]]\nMaaf, belum tersedia.", 'tidak boleh terpakai');
+
+        $m = $this->svc->reply($c, 'Backup Oracle gagal, lisensinya berapa harganya?');
+
+        $this->assertTrue($m->unanswered);
+        $this->assertCount(2, $this->chat->calls);
+    }
+
+    public function test_kode_yang_tidak_ada_di_judul_sumber_tidak_ditanya_ulang(): void
+    {
+        $this->kbArticle('Daftar reason code BI-FAST', '<p>U170 Online Route Not Found. U171 Timeout.</p>');
+        $c = $this->conv();
+        $this->aiReplies('lanjut', "[[BELUM_TERJAWAB]]\nMaaf, belum tersedia.", 'tidak boleh terpakai');
+
+        $m = $this->svc->reply($c, 'U170 itu apa?');
+
+        $this->assertTrue($m->unanswered);
+        $this->assertCount(2, $this->chat->calls);
+    }
+
     public function test_penyaring_diberi_nama_produk_sendiri_dan_produk_viriya_lain(): void
     {
         $this->otherProduct();
