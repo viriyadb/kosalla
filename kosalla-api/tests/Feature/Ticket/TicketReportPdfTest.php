@@ -67,11 +67,11 @@ class TicketReportPdfTest extends ApiTestCase
         return '/api/tickets/report-pdf?' . http_build_query($q);
     }
 
-    private function staffInTeamAttachedTo(Organization $org): User
+    private function staffInTeamAttachedTo(Organization $org, array $attrs = []): User
     {
         $team = TeamGroup::factory()->create(['is_active' => true]);
         $org->teamGroups()->attach($team->id);
-        $staff = $this->userWithRole('viriyastaff');
+        $staff = $this->userWithRole('viriyastaff', $attrs);
         $team->users()->attach($staff->id, ['role' => 'engineer-staff', 'is_active' => true]);
 
         return $staff;
@@ -162,15 +162,28 @@ class TicketReportPdfTest extends ApiTestCase
         $this->assertArrayNotHasKey('data', $this->captured);
     }
 
-    public function test_staff_with_team_attached_and_staff_without_team_can_download(): void
+    public function test_staff_with_team_attached_can_download(): void
     {
         $org = $this->org();
         $this->ticket($org, '2026-11-10 03:00:00');
 
         $this->actingAs($this->staffInTeamAttachedTo($org), 'sanctum');
         $this->get($this->url(['organization_id' => $org->id]))->assertOk();
+    }
+
+    /** Sama dengan daftar tiket (ACC 2026-11-25 (b)): staf tanpa tim aktif tidak melihat tiket. */
+    public function test_staf_tanpa_tim_ditolak_dan_ceo_boleh(): void
+    {
+        $org = $this->org();
+        $this->ticket($org, '2026-11-10 03:00:00');
 
         $this->actingAs($this->userWithRole('viriyastaff'), 'sanctum');
+        $this->getJson($this->url(['organization_id' => $org->id]))
+            ->assertStatus(403)
+            ->assertJson(['message' => 'Anda tidak punya akses ke organisasi ini.']);
+        $this->assertArrayNotHasKey('data', $this->captured);
+
+        $this->actingAs($this->userWithRole('viriyastaff', ['is_ceo' => true]), 'sanctum');
         $this->get($this->url(['organization_id' => $org->id]))->assertOk();
     }
 
@@ -214,7 +227,7 @@ class TicketReportPdfTest extends ApiTestCase
     {
         $org = $this->org();
         $this->bulkTickets($org, 501);
-        $this->actingAsRole('viriyastaff');
+        $this->actingAs($this->staffInTeamAttachedTo($org), 'sanctum');
 
         $this->getJson($this->url(['organization_id' => $org->id]))
             ->assertStatus(422)
@@ -331,7 +344,7 @@ class TicketReportPdfTest extends ApiTestCase
             'ticket_number' => 'TCK-12-20261107-0001', 'subject' => 'Ketiga', 'created_by' => $creator->id,
             'status' => 'in_progress',
         ]);
-        $this->actingAsRole('viriyastaff', ['name' => 'Sari Wulandari']);
+        $this->actingAs($this->staffInTeamAttachedTo($org, ['name' => 'Sari Wulandari']), 'sanctum');
 
         $this->get($this->url(['organization_id' => $org->id, 'from' => '2026-11-01']))->assertOk();
         $data = $this->captured['data'];

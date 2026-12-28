@@ -4,20 +4,23 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Organisasi mana yang tiketnya boleh dilihat user.
  *
- * Aturan ini SALINAN aturan PortalTicketController::index/show
- * (organisation_attach_teams), dipakai export PDF:
+ * Dipakai laporan PDF, Percakapan Asisten, dan Topik masalah. Untuk
+ * viriyastaff aturannya DIAMBIL dari TicketAccessService::staffOrgIds,
+ * supaya tidak pernah berbeda dari daftar/detail tiket:
  * - superadmin (1): semua organisasi.
- * - viriyastaff (2): kalau punya tim aktif → hanya organisasi yang meng-attach
- *   tim itu. Tanpa tim aktif → tidak dibatasi (fallback lama).
+ * - viriyastaff (2): CEO → tidak dibatasi; punya tim aktif → hanya organisasi
+ *   yang meng-attach tim itu; tanpa tim aktif → tidak ada organisasi
+ *   (ACC 2026-11-25 (b); dulu di sini: tidak dibatasi).
  * - peran lain: hanya organisasinya sendiri.
  */
 class TicketVisibilityService
 {
+    public function __construct(private TicketAccessService $access) {}
+
     /**
      * @return Collection<int,int>|null  null = tidak dibatasi
      */
@@ -30,20 +33,9 @@ class TicketVisibilityService
         }
 
         if ($roleId === 2) {
-            $teamIds = $user->teamGroups()
-                ->wherePivot('is_active', true)
-                ->pluck('team_groups.id');
+            $ids = $this->access->staffOrgIds($user);
 
-            if ($teamIds->isEmpty()) {
-                return null;
-            }
-
-            return DB::table('organization_team_groups')
-                ->whereIn('team_group_id', $teamIds)
-                ->pluck('organization_id')
-                ->map(fn ($id) => (int) $id)
-                ->unique()
-                ->values();
+            return $ids === null ? null : collect($ids);
         }
 
         return collect($user->organization_id ? [(int) $user->organization_id] : []);

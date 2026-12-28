@@ -117,11 +117,11 @@ class TicketPdfControllerTest extends ApiTestCase
         return $ticket;
     }
 
-    private function staffInTeamAttachedTo(Organization $org): User
+    private function staffInTeamAttachedTo(Organization $org, array $attrs = []): User
     {
         $team = TeamGroup::factory()->create(['is_active' => true]);
         $org->teamGroups()->attach($team->id);
-        $staff = $this->userWithRole('viriyastaff');
+        $staff = $this->userWithRole('viriyastaff', $attrs);
         $team->users()->attach($staff->id, ['role' => 'engineer-staff', 'is_active' => true]);
 
         return $staff;
@@ -170,15 +170,43 @@ class TicketPdfControllerTest extends ApiTestCase
         $this->get("/api/tickets/{$ticket->id}/pdf")->assertOk();
     }
 
-    public function test_staff_without_team_can_download(): void
+    /** Sama dengan detail tiket (ACC 2026-11-25 (b)): staf tanpa tim aktif tidak melihat tiket. */
+    public function test_staf_tanpa_tim_ditolak(): void
     {
         $ticket = $this->makeTicket();
         $this->actingAsRole('viriyastaff');
+
+        $this->getJson("/api/tickets/{$ticket->id}/pdf")
+            ->assertStatus(403)
+            ->assertJson(['message' => 'Anda tidak punya akses ke tiket ini.']);
+        $this->getJson("/api/tickets/{$ticket->id}/pdf?internal=1")->assertStatus(403);
+        $this->assertArrayNotHasKey('data', $this->captured);
+    }
+
+    public function test_ceo_tanpa_tim_bisa_mengunduh(): void
+    {
+        $ticket = $this->makeTicket();
+        $this->actingAsRole('viriyastaff', ['is_ceo' => true]);
 
         $res = $this->get("/api/tickets/{$ticket->id}/pdf");
 
         $res->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $res->headers->get('content-type'));
+    }
+
+    /** PM proyek boleh membuka tiket proyeknya (fitur 12), jadi boleh juga mengunduh PDF-nya. */
+    public function test_pm_proyek_tiket_bisa_mengunduh_walau_timnya_tidak_terhubung(): void
+    {
+        $ticket = $this->makeTicket();
+        $pm = $this->userWithRole('viriyastaff');
+        $project = \App\Models\Project::create([
+            'organization_id' => $ticket->organization_id, 'name' => 'Migrasi Data Gudang',
+            'pm_user_id' => $pm->id, 'is_active' => true,
+        ]);
+        $ticket->forceFill(['project_id' => $project->id])->save();
+        $this->actingAs($pm, 'sanctum');
+
+        $this->get("/api/tickets/{$ticket->id}/pdf")->assertOk();
     }
 
     public function test_missing_ticket_returns_404(): void
@@ -219,7 +247,7 @@ class TicketPdfControllerTest extends ApiTestCase
     public function test_with_internal_flag_notes_are_included_and_marked(): void
     {
         $ticket = $this->makeTicket();
-        $this->actingAsRole('viriyastaff', ['name' => 'Sari Wulandari']);
+        $this->actingAs($this->staffInTeamAttachedTo($ticket->organization, ['name' => 'Sari Wulandari']), 'sanctum');
 
         $res = $this->get("/api/tickets/{$ticket->id}/pdf?internal=1");
 

@@ -147,4 +147,14 @@ class AiTopicApiTest extends ApiTestCase
         $this->staffOf($this->org, ['can_create' => false]);
         $this->assertFalse(collect($this->getJson('/api/ai-topics')->json('topics'))->keyBy('label')['Tanpa produk']['can_create_article']);
     }
+
+    /** Sama dengan daftar tiket (ACC 2026-11-25 (b)): staf tanpa tim aktif tidak melihat topik organisasi mana pun. */
+    public function test_staf_tanpa_tim_tidak_melihat_topik_apa_pun(): void
+    {
+        $this->topic($this->org, 'Tablespace penuh', 3);
+        $this->topic($this->orgB, 'Rahasia org B', 2);
+        Sanctum::actingAs($this->userWithRole('viriyastaff'));
+
+        $this->assertSame([], $this->labels());
+    }
 }

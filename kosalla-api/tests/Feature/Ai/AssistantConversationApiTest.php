@@ -107,4 +107,15 @@ class AssistantConversationApiTest extends ApiTestCase
         $this->getJson("/api/assistant-conversations/{$c->id}")->assertOk()
             ->assertJsonPath('messages.1.other_product', false);
     }
+
+    /** Sama dengan daftar tiket (ACC 2026-11-25 (b)): staf tanpa tim aktif tidak melihat percakapan organisasi mana pun. */
+    public function test_staf_tanpa_tim_tidak_melihat_percakapan_apa_pun(): void
+    {
+        $c = $this->conv($this->org, 'belum_terjawab', 'Lisensi habis?');
+        $this->conv($this->otherOrg, 'terjawab', 'Rahasia org lain');
+        Sanctum::actingAs($this->userWithRole('viriyastaff'));
+
+        $this->assertSame([], $this->getJson('/api/assistant-conversations')->assertOk()->json('data'));
+        $this->getJson("/api/assistant-conversations/{$c->id}")->assertNotFound();
+    }
 }
