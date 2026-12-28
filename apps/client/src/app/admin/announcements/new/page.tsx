@@ -158,8 +158,8 @@ export default function AdminCreateAnnouncementPage() {
             </Field>
           </div>
           <p className="mt-2 text-sm text-[var(--k-muted)]">
-            Tampil mulai pukul 07.00 WIB pada tanggal mulai sampai pukul 06.59 WIB sehari setelah tanggal berakhir. Kosongkan
-            tanggal berakhir untuk tampil 7 hari.
+            Tampil mulai pukul 07.00 WIB pada tanggal mulai sampai pukul 06.59 WIB sehari setelah tanggal berakhir. Bila hanya
+            tanggal mulai yang diisi, pengumuman berakhir 7 hari setelahnya. Bila keduanya kosong, pengumuman tampil terus.
           </p>
         </div>
 

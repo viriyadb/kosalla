@@ -52,7 +52,7 @@ describe("/admin/announcements/[id]/edit", () => {
     expect(isian("Untuk siapa").value).toBe("60");
     expect(isian("Mulai tampil").value).toBe("2026-12-30T00:00");
     expect(isian("Berakhir").value).toBe("2027-01-02T23:59");
-    expect(screen.getByText(/^Tampil mulai pukul 07.00 WIB pada tanggal mulai/)).toBeTruthy();
+    expect(screen.getByText("Tampil mulai pukul 07.00 WIB pada tanggal mulai sampai pukul 06.59 WIB sehari setelah tanggal berakhir. Bila hanya tanggal mulai yang diisi, pengumuman berakhir 7 hari setelahnya. Bila keduanya kosong, pengumuman tampil terus.")).toBeTruthy();
     expect(screen.getByText(/hanya muncul untuk customer yang kontraknya aktif/)).toBeTruthy();
     expect(screen.getByText("Pratinjau")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Announcement|ID:|Back|Target|Global|Title|Starts|Ends|Body|HTML|Delete|Save|Preview/);

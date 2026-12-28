@@ -41,7 +41,7 @@ describe("/admin/announcements/new", () => {
     expect(screen.getByText("Pengumuman hanya muncul untuk customer yang kontraknya aktif. Staf Viriya tidak melihatnya.")).toBeTruthy();
     expect(
       screen.getByText(
-        "Tampil mulai pukul 07.00 WIB pada tanggal mulai sampai pukul 06.59 WIB sehari setelah tanggal berakhir. Kosongkan tanggal berakhir untuk tampil 7 hari."
+        "Tampil mulai pukul 07.00 WIB pada tanggal mulai sampai pukul 06.59 WIB sehari setelah tanggal berakhir. Bila hanya tanggal mulai yang diisi, pengumuman berakhir 7 hari setelahnya. Bila keduanya kosong, pengumuman tampil terus."
       )
     ).toBeTruthy();
     expect(screen.getByRole("group", { name: "Isi" })).toBeTruthy();
