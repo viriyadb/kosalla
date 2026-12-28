@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import PageTitle from "@/components/portal/PageTitle";
 import { Info, Send, Ban, Loader2 } from "lucide-react";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
@@ -452,13 +453,7 @@ export default function CreateTicketPage() {
 
       <div className={cn("mx-auto max-w-6xl pb-24", submitting && "pointer-events-none select-none")}>
         {/* Judul halaman (redesign §6.6) */}
-        <nav aria-label="Remah roti" className="text-sm text-[var(--k-muted)]">
-          <Link href="/portal/tickets" className="font-semibold text-[var(--k-petrol)] hover:underline">
-            Tiket saya
-          </Link>{" "}
-          / Buat tiket
-        </nav>
-        <h1 className="mt-2 text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Buat tiket</h1>
+        <PageTitle title="Buat tiket" breadcrumb={[{ label: "Tiket saya", href: "/portal/tickets" }, { label: "Buat tiket" }]} />
 
         {/* Langkah hanya bila Sala nyala untuk organisasi; tanpa Sala formulir langsung tampil. */}
         {assistantOn && <CreateTicketSteps active={formOpen || solved ? 2 : 1} />}

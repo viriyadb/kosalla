@@ -43,6 +43,7 @@ describe("CustomerTicketList", () => {
 
     expect(await screen.findByText("Koneksi putus")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Tiket saya" })).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.className.includes("sm:text-[40px]"))).toEqual([true]);
     expect(screen.getByRole("link", { name: "Buat tiket" }).getAttribute("href")).toBe("/portal/tickets/new");
     expect(screen.getByRole("button", { name: "Berjalan 3" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "Selesai 2" })).toBeTruthy();

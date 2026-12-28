@@ -66,6 +66,14 @@ afterEach(() => {
 const rowOf = async (name: string) => (await screen.findByText(name)).closest("tr")!;
 
 describe("AiDocumentsPanel", () => {
+  it("satu judul h1 baku", async () => {
+    render(<AiDocumentsPanel />);
+    await screen.findByText("BAST.pdf");
+    const h1 = screen.getAllByRole("heading", { level: 1 });
+    expect(h1.map((h) => h.textContent)).toEqual(["Dokumen AI"]);
+    expect(h1[0].className).toContain("sm:text-[40px]");
+  });
+
   it("shows rows with status labels and audience labels", async () => {
     list.mockResolvedValue({ data: [rows[0], rows[2]], can_manage: true });
     render(<AiDocumentsPanel />);

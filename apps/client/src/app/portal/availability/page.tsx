@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { CircleCheck, CircleSlash, Loader2, Ticket, UsersRound } from "lucide-react";
 import { StatCard } from "@/components/admin/ui";
 import AvailabilityBoard from "@/components/portal/AvailabilityBoard";
+import PageTitle from "@/components/portal/PageTitle";
 import { availabilityStats, getAvailability, type AvailabilityTeam } from "@/lib/availability";
 
 /** Ketersediaan PIC (fitur 10 fase 2): untuk Team Lead dan superadmin. */
@@ -22,11 +23,11 @@ export default function AvailabilityPage() {
 
   useEffect(load, [load]);
 
-  // Judul halaman sudah di topbar (seperti Ticket History); di sini langsung kartu angka.
   const s = teams ? availabilityStats(teams) : null;
 
   return (
     <div className="space-y-6">
+      <PageTitle title="Ketersediaan PIC" subtitle="Beban tiket tiap anggota divisi dan siapa yang sedang tidak tersedia." />
       {/* Kartu angka hanya untuk yang memimpin divisi (revisi T2); akun lain mendapat daftar kosong. */}
       {s && teams && teams.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

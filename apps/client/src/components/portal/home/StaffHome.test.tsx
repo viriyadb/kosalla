@@ -36,6 +36,7 @@ describe("StaffHome", () => {
     render(<StaffHome now={new Date("2026-12-18T06:00:00Z")} />);
 
     expect(await screen.findByRole("heading", { name: "Selamat siang, Andi." })).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.className.includes("sm:text-[40px]"))).toEqual([true]);
     expect(screen.getByText(/6 tiket menunggu balasan tim\. 1 sudah lewat SLA/)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Paling mendesak" })).toBeTruthy();
     expect(screen.getByText("Lewat 35 mnt")).toBeTruthy();

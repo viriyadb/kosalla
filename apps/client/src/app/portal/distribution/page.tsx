@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import DistributionBoard from "@/components/portal/DistributionBoard";
+import PageTitle from "@/components/portal/PageTitle";
 import { distributionStats, getDistribution, type Distribution } from "@/lib/projects";
 
 function Stat({ value, label, petrol }: { value: number | string; label: string; petrol?: boolean }) {
@@ -37,7 +38,7 @@ export default function DistributionPage() {
   return (
     <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_220px]">
       <main className="min-w-0 space-y-6">
-        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Distribusi Tiket</h1>
+        <PageTitle title="Distribusi Tiket" />
         {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
         {data === null && !error ? (
           <Loader2 className="h-5 w-5 animate-spin text-[var(--k-muted)]" />

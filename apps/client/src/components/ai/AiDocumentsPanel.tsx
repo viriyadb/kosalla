@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { FileStack, Upload } from "lucide-react";
-import { Field, PageHead, SectionCard, adminGhostBtn, adminInput, adminPrimaryBtn } from "@/components/admin/ui";
+import { Field, SectionCard, adminGhostBtn, adminInput, adminPrimaryBtn } from "@/components/admin/ui";
+import PageTitle from "@/components/portal/PageTitle";
 import { cn } from "@/lib/utils";
 import {
   ACCEPT,
@@ -186,8 +187,7 @@ export default function AiDocumentsPanel() {
 
   return (
     <div className="space-y-6">
-      <PageHead
-        icon={<FileStack className="size-5" />}
+      <PageTitle
         title="Dokumen AI"
         subtitle="Sumber jawaban AI. Customer tidak melihat atau mengunduh file; jawaban hanya menyebut nama file dan halaman."
       />

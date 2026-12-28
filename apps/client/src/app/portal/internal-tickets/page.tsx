@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import PageTitle from "@/components/portal/PageTitle";
 import TicketTrack from "@/components/portal/TicketTrack";
 import { ticketStage } from "@/lib/ticket-stage";
 import { cn } from "@/lib/utils";
@@ -73,21 +74,19 @@ export default function InternalTicketsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Tiket Internal</h1>
-          <p className="mt-2 text-[var(--k-muted)]">
-            Laporkan bug di produk milik Viriya ke {target ?? "tim tujuan"}. Tiket internal tidak terlihat oleh customer.
-          </p>
-        </div>
-        <Link
-          href="/portal/internal-tickets/new"
-          className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--k-violet,#6d4fc2)] px-4 py-2.5 font-semibold text-white hover:opacity-90"
-        >
-          <Plus className="size-4" />
-          {target ? `Buat tiket ke ${target}` : "Buat tiket internal"}
-        </Link>
-      </div>
+      <PageTitle
+        title="Tiket Internal"
+        subtitle={`Laporkan bug di produk milik Viriya ke ${target ?? "tim tujuan"}. Tiket internal tidak terlihat oleh customer.`}
+        action={
+          <Link
+            href="/portal/internal-tickets/new"
+            className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--k-violet,#6d4fc2)] px-4 py-2.5 font-semibold text-white hover:opacity-90"
+          >
+            <Plus className="size-4" />
+            {target ? `Buat tiket ke ${target}` : "Buat tiket internal"}
+          </Link>
+        }
+      />
 
       <div className="flex flex-wrap gap-2">
         {TABS.filter((t) => !t.targetOnly || opts?.is_target_member).map((t) => {

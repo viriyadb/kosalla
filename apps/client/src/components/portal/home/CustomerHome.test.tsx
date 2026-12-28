@@ -39,6 +39,7 @@ describe("CustomerHome", () => {
     render(<CustomerHome now={NOW} />);
 
     expect(await screen.findByRole("heading", { name: "Halo, Budi." })).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.className.includes("sm:text-[40px]"))).toEqual([true]);
     expect(screen.getByText("Koneksi putus")).toBeTruthy();
     expect(screen.getByText(/Andi Engineer membalas 25 menit lalu/)).toBeTruthy();
     expect(screen.getByText(/Dibuat 12 menit lalu, menunggu engineer/)).toBeTruthy();

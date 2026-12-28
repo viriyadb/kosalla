@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import MyTicketsTable from "@/components/portal/MyTicketsTable";
+import PageTitle from "@/components/portal/PageTitle";
 import DistributionQueueBanner from "@/components/portal/DistributionQueueBanner";
 import { getMyTickets, myTicketStats, type MyTicketLists } from "@/lib/my-tickets";
 import { cn } from "@/lib/utils";
@@ -52,7 +53,7 @@ export default function MyTicketsPage() {
   return (
     <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_250px]">
       <main className="min-w-0 space-y-6">
-        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Tiket Saya</h1>
+        <PageTitle title="Tiket Saya" />
 
         {/* Revisi B6: PM melihat antrean distribusinya paling atas. */}
         <DistributionQueueBanner data={pm} />

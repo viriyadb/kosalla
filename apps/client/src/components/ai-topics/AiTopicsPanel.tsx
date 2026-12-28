@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { TrendingUp } from "lucide-react";
-import { PageHead, SectionCard, adminGhostBtn } from "@/components/admin/ui";
+import { SectionCard, adminGhostBtn } from "@/components/admin/ui";
+import PageTitle from "@/components/portal/PageTitle";
 import { approx, articleUrl, createTopicArticle, listAiTopics, type TopicsPayload } from "@/lib/ai-topics";
 
 const fmtDate = (d: string | null) =>
@@ -42,8 +43,7 @@ export default function AiTopicsPanel({ linkArticles = true }: {
 
   return (
     <div className="space-y-6">
-      <PageHead
-        icon={<TrendingUp className="size-5" />}
+      <PageTitle
         title="Topik masalah"
         subtitle={
           data?.recap_date

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 
 const options = vi.fn();
 const create = vi.fn();
@@ -22,6 +22,18 @@ describe("Tiket Internal: buat", () => {
     options.mockReset();
     create.mockReset().mockResolvedValue({ id: 5, ticket_number: "INT-20261217-0001" });
     push.mockReset();
+  });
+  afterEach(cleanup);
+
+  it("satu judul h1 baku dan remah roti ke daftar tiket internal", async () => {
+    options.mockResolvedValue({ target_team: { id: 9, name: "RND" }, products: [] });
+    render(<NewInternalTicketPage />);
+    await screen.findByText("RND");
+    const h1 = screen.getAllByRole("heading", { level: 1 });
+    expect(h1.map((h) => h.textContent)).toEqual(["Buat tiket internal"]);
+    expect(h1[0].className).toContain("sm:text-[40px]");
+    const nav = screen.getByRole("navigation", { name: "Remah roti" });
+    expect(within(nav).getByRole("link", { name: "Tiket Internal" }).getAttribute("href")).toBe("/portal/internal-tickets");
   });
 
   it("tim tujuan belum diatur: tombol kirim nonaktif + keterangan", async () => {

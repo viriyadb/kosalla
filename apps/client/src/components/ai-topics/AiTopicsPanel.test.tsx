@@ -28,6 +28,14 @@ afterEach(() => cleanup());
 const rowOf = async (label: string) => (await screen.findByText(label)).closest("tr")!;
 
 describe("AiTopicsPanel", () => {
+  it("satu judul h1 baku", async () => {
+    render(<AiTopicsPanel />);
+    await screen.findByText("Login gagal");
+    const h1 = screen.getAllByRole("heading", { level: 1 });
+    expect(h1.map((h) => h.textContent)).toEqual(["Topik masalah"]);
+    expect(h1[0].className).toContain("sm:text-[40px]");
+  });
+
   it("panel shows sekitar N, existing article link and create button", async () => {
     render(<AiTopicsPanel />);
 

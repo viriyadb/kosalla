@@ -51,6 +51,7 @@ describe("/portal/my-tickets", () => {
 
     expect(await screen.findByText("Tiket 1")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Tiket Saya" })).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.className.includes("sm:text-[40px]"))).toEqual([true]);
     expect(screen.getByRole("tab", { name: "Dipegang 3" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("tab", { name: "Disebut di tiket 1" })).toBeTruthy();
     expect(stat("dipegang").textContent).toContain("3");

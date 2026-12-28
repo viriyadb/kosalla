@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import PageTitle from "@/components/portal/PageTitle";
 import TicketTrack from "@/components/portal/TicketTrack";
 import { activityNote } from "@/lib/portal-home";
 import { getCustomerTickets, type CustomerTicketPage, type ListStage } from "@/lib/portal-tickets";
@@ -50,12 +51,14 @@ export default function CustomerTicketList({ now }: { now?: Date }) {
 
   return (
     <div className="min-w-0">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Tiket saya</h1>
-        <Link href="/portal/tickets/new" className="rounded-[10px] bg-[var(--k-petrol)] px-4 py-2.5 font-semibold text-white hover:opacity-90">
-          Buat tiket
-        </Link>
-      </div>
+      <PageTitle
+        title="Tiket saya"
+        action={
+          <Link href="/portal/tickets/new" className="inline-flex rounded-[10px] bg-[var(--k-petrol)] px-4 py-2.5 font-semibold text-white hover:opacity-90">
+            Buat tiket
+          </Link>
+        }
+      />
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">

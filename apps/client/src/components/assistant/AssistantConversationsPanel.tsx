@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { MessagesSquare } from "lucide-react";
-import { PageHead, SectionCard, adminGhostBtn } from "@/components/admin/ui";
+import { SectionCard, adminGhostBtn } from "@/components/admin/ui";
+import PageTitle from "@/components/portal/PageTitle";
 import ConversationTranscript from "@/components/assistant/ConversationTranscript";
 import { cn } from "@/lib/utils";
 import {
@@ -63,8 +64,7 @@ export default function AssistantConversationsPanel() {
 
   return (
     <div className="space-y-6">
-      <PageHead
-        icon={<MessagesSquare className="size-5" />}
+      <PageTitle
         title="Percakapan Asisten"
         subtitle="Pertanyaan customer ke Asisten AI. Percakapan tanpa tiket dihapus otomatis setelah 90 hari."
       />

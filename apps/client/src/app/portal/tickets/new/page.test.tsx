@@ -62,6 +62,7 @@ describe("/portal/tickets/new", () => {
     render(<CreateTicketPage />);
 
     expect(await screen.findByRole("heading", { name: "Buat tiket" })).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.className.includes("sm:text-[40px]"))).toEqual([true]);
     expect(step("Tanya Sala dulu").getAttribute("aria-current")).toBe("step");
     expect(step("Isi formulir").getAttribute("aria-current")).toBeNull();
     expect(screen.getByText("Engineer menangani")).toBeTruthy();

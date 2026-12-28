@@ -20,6 +20,15 @@ const team: AvailabilityTeam = {
 };
 
 describe("Halaman Ketersediaan PIC (revisi T2, T3)", () => {
+  it("satu judul h1 baku, juga saat tidak memimpin divisi", async () => {
+    vi.mocked(getAvailability).mockResolvedValue([]);
+    render(<AvailabilityPage />);
+    await screen.findByText("Anda bukan Team Lead divisi mana pun.");
+    const h1 = screen.getAllByRole("heading", { level: 1 });
+    expect(h1.map((h) => h.textContent)).toEqual(["Ketersediaan PIC"]);
+    expect(h1[0].className).toContain("sm:text-[40px]");
+  });
+
   it("hides the stat cards for staff who lead no team", async () => {
     vi.mocked(getAvailability).mockResolvedValue([]);
     render(<AvailabilityPage />);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import PageTitle from "@/components/portal/PageTitle";
 import TicketTrack from "@/components/portal/TicketTrack";
 import { getAiCapabilities } from "@/lib/assistant";
 import { activityNote, formatMinutes, getCustomerHome, type CustomerHome as Home } from "@/lib/portal-home";
@@ -40,12 +41,7 @@ export default function CustomerHome({ now }: { now?: Date }) {
   return (
     <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_250px]">
       <main className="min-w-0">
-        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">
-          Halo, {data?.first_name ?? "Anda"}.
-        </h1>
-        <p className="mt-2 text-[var(--k-muted)]">
-          {dateStr}. {summary}
-        </p>
+        <PageTitle title={`Halo, ${data?.first_name ?? "Anda"}.`} subtitle={`${dateStr}. ${summary}`} />
 
         {sala ? (
           <div className="mt-6 flex flex-col gap-4 rounded-[18px] border-[1.5px] border-[var(--k-petrol)] bg-white px-5 py-5">

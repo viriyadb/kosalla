@@ -55,6 +55,7 @@ describe("Tiket Internal: daftar", () => {
     await screen.findByText("Ekspor Excel SATI gagal");
 
     expect(screen.getByRole("heading", { name: "Tiket Internal" })).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.className.includes("sm:text-[40px]"))).toEqual([true]);
     const tracks = screen.getAllByRole("img", { name: /^Status:/ });
     expect(tracks.map((t) => t.getAttribute("aria-label"))).toEqual(["Status: Dikerjakan", "Status: Selesai"]);
     expect(tracks.every((t) => t.getAttribute("data-tone") === "violet")).toBe(true);

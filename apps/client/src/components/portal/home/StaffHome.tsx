@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import PageTitle from "@/components/portal/PageTitle";
 import TicketTrack from "@/components/portal/TicketTrack";
 import TopTopicsCard from "@/components/ai-topics/TopTopicsCard";
 import { durationLabel } from "@/lib/sla";
@@ -35,10 +36,7 @@ export default function StaffHome({ now }: { now?: Date }) {
   return (
     <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_260px]">
       <main className="min-w-0">
-        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">
-          {greetingFor(today)}, {data?.first_name ?? "Anda"}.
-        </h1>
-        <p className="mt-2 max-w-[640px] text-base leading-normal text-[var(--k-muted)]">{summary}</p>
+        <PageTitle title={`${greetingFor(today)}, ${data?.first_name ?? "Anda"}.`} subtitle={summary} />
 
         <div className="mt-8 flex items-baseline justify-between border-b-2 border-[var(--k-ink)] pb-2.5">
           <h2 className="text-[22px] font-bold tracking-[-0.02em]">Paling mendesak</h2>

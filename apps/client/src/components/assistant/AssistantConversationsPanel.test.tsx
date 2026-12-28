@@ -33,6 +33,14 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("AssistantConversationsPanel", () => {
+  it("satu judul h1 baku", async () => {
+    render(<AssistantConversationsPanel />);
+    await screen.findByText("Lisensi habis?");
+    const h1 = screen.getAllByRole("heading", { level: 1 });
+    expect(h1.map((h) => h.textContent)).toEqual(["Percakapan Asisten"]);
+    expect(h1[0].className).toContain("sm:text-[40px]");
+  });
+
   it("lists conversations with outcome labels", async () => {
     render(<AssistantConversationsPanel />);
 

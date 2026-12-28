@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
+import PageTitle from "@/components/portal/PageTitle";
 import { useUploadQueue } from "@/hooks/useUploadQueue";
 import {
   TARGET_MISSING_TEXT,
@@ -64,6 +65,12 @@ export default function NewInternalTicketPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
+      <PageTitle
+        title="Buat tiket internal"
+        subtitle="Laporkan bug di produk milik Viriya. Tiket internal tidak terlihat oleh customer."
+        breadcrumb={[{ label: "Tiket Internal", href: "/portal/internal-tickets" }, { label: "Buat tiket internal" }]}
+      />
+
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
       <section className="rounded-xl border border-slate-200 bg-white">

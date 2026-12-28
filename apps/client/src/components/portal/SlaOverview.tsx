@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AlarmClock, Building2, CircleCheck, Loader2, Settings2, Timer, UserRound } from "lucide-react";
-import { PageHead, SectionCard, StatCard, adminInput } from "@/components/admin/ui";
+import { AlarmClock, Building2, CircleCheck, Loader2, Settings2, UserRound } from "lucide-react";
+import { SectionCard, StatCard, adminInput } from "@/components/admin/ui";
+import PageTitle from "@/components/portal/PageTitle";
 import { SlaAssessmentTable, SlaOverdueList, pctCls } from "@/components/portal/SlaBoard";
 import SlaSettingsForm from "@/components/portal/SlaSettingsForm";
 import {
@@ -39,7 +40,12 @@ export default function SlaOverview() {
   const [orgId, setOrgId] = useState<number | "">("");
   const [error, setError] = useState("");
 
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Gagal memuat SLA.");
+  const [denied, setDenied] = useState(false);
+
+  const fail = (e: unknown) => {
+    if ((e as { status?: number } | null)?.status === 403) setDenied(true);
+    else setError(e instanceof Error ? e.message : "Gagal memuat SLA.");
+  };
 
   // Dimuat ulang saat target berubah (target baru menilai ulang giliran lama).
   useEffect(() => {
@@ -58,10 +64,17 @@ export default function SlaOverview() {
   const customer = slaTotals(shownRows, "customer");
   const scope = orgId === "" ? "Semua organisasi" : (rows ?? []).find((r) => r.organization_id === orgId)?.organization ?? "";
 
+  if (denied) {
+    return (
+      <div role="alert" className="rounded-[14px] border border-[var(--k-line)] bg-white p-6">
+        <h1 className="text-lg font-semibold text-[var(--k-ink)]">Anda tidak punya akses ke halaman ini.</h1>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <PageHead
-        icon={<Timer className="size-5" />}
+      <PageTitle
         title="Penilaian SLA"
         subtitle="Waktu tiket dibagi dua: menunggu balasan Viriya dan menunggu balasan customer. Masing-masing punya target sendiri dan dinilai terpisah."
       />
