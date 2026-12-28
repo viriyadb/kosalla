@@ -9,6 +9,8 @@ use App\Models\Ticket;
 use App\Models\TicketComment;
 use App\Models\User;
 use App\Notifications\TicketCreatedNotification;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -21,6 +23,8 @@ use App\Services\TicketActivityService;
 
 class PortalTicketController extends Controller
 {
+    private const TZ = 'Asia/Jakarta';
+
     // GET /api/portal/tickets
     public function index(Request $request)
     {
@@ -28,6 +32,14 @@ class PortalTicketController extends Controller
 
         if (!$user?->organization_id) {
             return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);
+        }
+
+        $year = null;
+        if ($request->filled('year')) {
+            $year = filter_var($request->query('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
+            if ($year === false) {
+                return response()->json(['message' => 'Tahun tidak dikenali.'], 422);
+            }
         }
 
         $perPage = (int) $request->query('per_page', 20);
@@ -67,6 +79,23 @@ class PortalTicketController extends Controller
             ])
             ->orderByDesc('id');
 
+        // STEP 6 — Scoped ticket list (organisation_attach_teams):
+        // viriyastaff (role 2) hanya melihat tiket dari ORGANISASI yang
+        // timnya di-attach. Tanpa tim aktif → TIDAK ada tiket (paket penugasan,
+        // ACC 2026-11-25 (b)). Superadmin (1) & custstaff (3) memakai behaviour
+        // org existing (tidak dibatasi di sini).
+        $staffOrgIds = app(TicketAccessService::class)->staffOrgIds($user);
+        if ($staffOrgIds !== null) {
+            if (empty($staffOrgIds)) {
+                $q->whereRaw('1 = 0');
+            } else {
+                $q->whereIn('organization_id', $staffOrgIds);
+            }
+        }
+
+        // Pilihan tahun: dari cakupan pemakai saja, sebelum filter lain.
+        $years = $this->ticketYears($q);
+
         // optional filter sederhana
         if ($request->filled('status')) {
             $q->where('status', (string) $request->input('status'));
@@ -85,18 +114,11 @@ class PortalTicketController extends Controller
             });
         }
 
-        // STEP 6 — Scoped ticket list (organisation_attach_teams):
-        // viriyastaff (role 2) hanya melihat tiket dari ORGANISASI yang
-        // timnya di-attach. Tanpa tim aktif → TIDAK ada tiket (paket penugasan,
-        // ACC 2026-11-25 (b)). Superadmin (1) & custstaff (3) memakai behaviour
-        // org existing (tidak dibatasi di sini).
-        $staffOrgIds = app(TicketAccessService::class)->staffOrgIds($user);
-        if ($staffOrgIds !== null) {
-            if (empty($staffOrgIds)) {
-                $q->whereRaw('1 = 0');
-            } else {
-                $q->whereIn('organization_id', $staffOrgIds);
-            }
+        if ($year !== null) {
+            // created_at tersimpan UTC; batas tahun menurut waktu Jakarta.
+            $yearStart = CarbonImmutable::create($year, 1, 1, 0, 0, 0, self::TZ);
+            $q->where('created_at', '>=', $yearStart->utc())
+              ->where('created_at', '<', $yearStart->addYear()->utc());
         }
 
         // Chip tahap (redesign §6.4): hitungan sebelum filter tahap, setelah filter lain.
@@ -175,7 +197,18 @@ class PortalTicketController extends Controller
             'organization' => $activeOrg,
             'organizations' => $orgOptions,
             'stage_counts' => $stageCounts,
+            'years' => $years,
         ]);
+    }
+
+    /** Tahun (WIB) dari tiket tertua dalam cakupan sampai tahun berjalan, menurun. */
+    private function ticketYears(Builder $scope): array
+    {
+        $current = CarbonImmutable::now(self::TZ)->year;
+        $oldest = (clone $scope)->toBase()->min('created_at');
+        $first = $oldest ? CarbonImmutable::parse($oldest, 'UTC')->setTimezone(self::TZ)->year : $current;
+
+        return range($current, min($first, $current));
     }
 
     // POST /api/portal/tickets
