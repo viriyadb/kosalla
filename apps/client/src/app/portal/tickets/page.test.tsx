@@ -26,7 +26,7 @@ describe("/portal/tickets", () => {
     session.value = { loading: false, user: { master_role_id: 2 } };
     render(<TicketHistoryPage />);
     expect(screen.queryByText("daftar customer")).toBeNull();
-    expect(await screen.findByPlaceholderText("Search by Ticket #, Subject...")).toBeTruthy();
+    expect(await screen.findByPlaceholderText("Cari nomor atau judul tiket")).toBeTruthy();
   });
 });
 
@@ -66,7 +66,7 @@ describe("/portal/tickets staf: pilihan tahun", () => {
     expect(queries().length).toBeGreaterThanOrEqual(2);
     expect(queries().some((qs) => qs.has("year"))).toBe(false);
     // tepat setelah pilihan organisasi, gaya sama
-    const org = screen.getByDisplayValue("All Organizations");
+    const org = screen.getByDisplayValue("Semua organisasi");
     expect(org.nextElementSibling).toBe(yearSelect());
     expect(yearSelect().className).toBe(org.className);
   });
@@ -97,7 +97,7 @@ describe("/portal/tickets staf: pilihan tahun", () => {
     await waitFor(() => expect(lastList().get("year")).toBe("2025"));
     await screen.findByText("Gateway");
 
-    fireEvent.change(screen.getByDisplayValue("All Organizations"), { target: { value: "2" } });
+    fireEvent.change(screen.getByDisplayValue("Semua organisasi"), { target: { value: "2" } });
 
     await waitFor(() => expect(labels()).toEqual(["Semua tahun", "2027", "2026"]));
     expect(yearSelect().value).toBe("");
@@ -124,7 +124,7 @@ describe("/portal/tickets staf: pilihan tahun", () => {
     render(<TicketHistoryPage />);
     await waitFor(() => expect(labels()).toContain("2026"));
     fireEvent.change(yearSelect(), { target: { value: "2026" } });
-    const openCard = () => screen.getByText("Open Tickets").previousElementSibling?.textContent;
+    const openCard = () => screen.getByText("Tiket terbuka").previousElementSibling?.textContent;
     await waitFor(() => expect(openCard()).toBe("1"));
 
     releaseOld({ data: [ticket, { ...ticket, id: 2 }, { ...ticket, id: 3 }] });
@@ -132,7 +132,6 @@ describe("/portal/tickets staf: pilihan tahun", () => {
     expect(openCard()).toBe("1");
   });
 
-  // "Closed" juga nama tab; angka kartu adalah saudara tepat sebelum labelnya.
   it("25 tiket per halaman; Berikutnya membuka tiket 26-50 dan menulis rentangnya", async () => {
     const rows = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ ...ticket, id: from + i, ticket_number: `TCK-${from + i}` }));
     mockApi((qs) => {
@@ -167,7 +166,7 @@ describe("/portal/tickets staf: pilihan tahun", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Halaman berikutnya" }));
     await waitFor(() => expect(lastList().get("page")).toBe("2"));
 
-    const show = (await screen.findByLabelText("Show")) as HTMLSelectElement;
+    const show = (await screen.findByLabelText("Tampilkan")) as HTMLSelectElement;
     expect(Array.from(show.options).map((o) => o.value)).toEqual(["10", "25", "50", "100"]);
     fireEvent.change(show, { target: { value: "50" } });
     await waitFor(() => expect(lastList().get("per_page")).toBe("50"));
@@ -181,22 +180,23 @@ describe("/portal/tickets staf: pilihan tahun", () => {
     expect(screen.queryByRole("button", { name: "Halaman berikutnya" })).toBeNull();
   });
 
+  // Angka kartu adalah saudara tepat sebelum labelnya.
   const card = (label: string) =>
     screen.getAllByText(label).map((el) => el.previousElementSibling?.textContent).find((text) => text != null);
   const tabCount = (name: RegExp) => screen.getByRole("button", { name }).textContent;
 
-  it("angka Open, Closed, dan tab memakai hitungan API, bukan jumlah baris yang terpotong 100", async () => {
+  it("angka terbuka, ditutup, dan tab memakai hitungan API, bukan jumlah baris yang terpotong 100", async () => {
     mockApi((qs) =>
       qs.get("per_page") === "500"
         ? { years: [2026], stage_counts: { berjalan: 180, selesai: 70, semua: 250 } }
         : { years: [2026] },
     );
     render(<TicketHistoryPage />);
-    await waitFor(() => expect(card("Open Tickets")).toBe("180"));
-    expect(card("Closed")).toBe("70");
-    expect(tabCount(/^All/)).toBe("All250");
-    expect(tabCount(/^Open/)).toBe("Open180");
-    expect(tabCount(/^Closed/)).toBe("Closed70");
+    await waitFor(() => expect(card("Tiket terbuka")).toBe("180"));
+    expect(card("Tiket ditutup")).toBe("70");
+    expect(tabCount(/^Semua/)).toBe("Semua250");
+    expect(tabCount(/^Terbuka/)).toBe("Terbuka180");
+    expect(tabCount(/^Ditutup/)).toBe("Ditutup70");
   });
 
   it("angka gagal dimuat: kartu bertanda strip dan hitungan tab disembunyikan, bukan angka tahun sebelumnya", async () => {
@@ -205,15 +205,45 @@ describe("/portal/tickets staf: pilihan tahun", () => {
       return { years: [2026] };
     });
     render(<TicketHistoryPage />);
-    await waitFor(() => expect(card("Open Tickets")).toBe("1"));
+    await waitFor(() => expect(card("Tiket terbuka")).toBe("1"));
     fireEvent.change(yearSelect(), { target: { value: "2026" } });
-    await waitFor(() => expect(card("Open Tickets")).toBe("–"));
-    expect(card("Closed")).toBe("–");
-    expect(card("Avg. Response")).toBe("–");
-    expect(tabCount(/^All/)).toBe("All");
+    await waitFor(() => expect(card("Tiket terbuka")).toBe("–"));
+    expect(card("Tiket ditutup")).toBe("–");
+    expect(card("Rata-rata balasan pertama")).toBe("–");
+    expect(tabCount(/^Semua/)).toBe("Semua");
 
     fireEvent.change(yearSelect(), { target: { value: "" } });
-    await waitFor(() => expect(card("Open Tickets")).toBe("1"));
-    expect(tabCount(/^All/)).toBe("All1");
+    await waitFor(() => expect(card("Tiket terbuka")).toBe("1"));
+    expect(tabCount(/^Semua/)).toBe("Semua1");
+  });
+
+  it("semua teks berbahasa Indonesia; nilai status ke API tidak berubah", async () => {
+    const statuses = ["open", "closed", "close", "in_progress", "resolved", "pending"];
+    mockApi(() => ({
+      years: [2026],
+      data: statuses.map((status, i) => ({ ...ticket, id: i + 1, ticket_number: `TCK-${i + 1}`, status })),
+    }));
+    render(<TicketHistoryPage />);
+    const badge = (n: number) => screen.getByText(`TCK-${n}`).closest("tr")!.children[2].textContent;
+    await screen.findByText("TCK-1");
+    expect(statuses.map((_, i) => badge(i + 1))).toEqual([
+      "• Terbuka", "• Ditutup", "• Ditutup", "• Sedang dikerjakan", "• Selesai", "• Menunggu",
+    ]);
+    expect(screen.getAllByRole("columnheader").map((th) => th.textContent).filter(Boolean)).toEqual([
+      "Nomor tiket", "Judul", "Status", "Prioritas", "Produk", "Dibuat",
+    ]);
+    expect(screen.getByText("Tiket terbuka")).toBeTruthy();
+    expect(screen.getByText("Tiket ditutup")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Muat ulang" })).toBeTruthy();
+    for (const old of ["Open Tickets", "Avg. Response", "All Organizations", "Closed", "Show"]) {
+      expect(screen.queryByText(old)).toBeNull();
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: /^Terbuka/ }));
+    await waitFor(() => expect(lastList().get("status")).toBe("open"));
+    fireEvent.click(screen.getByRole("button", { name: /^Ditutup/ }));
+    await waitFor(() => expect(lastList().get("status")).toBe("closed"));
+    fireEvent.click(screen.getByRole("button", { name: /^Semua/ }));
+    await waitFor(() => expect(lastList().has("status")).toBe(false));
   });
 });

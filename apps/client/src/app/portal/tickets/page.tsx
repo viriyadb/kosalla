@@ -59,6 +59,16 @@ function fmtDate(iso: string) {
   }
 }
 
+/** Label status yang tampil; nilai yang dikirim ke API tetap aslinya. */
+const STATUS_LABEL: Record<string, string> = {
+  open: "Terbuka",
+  in_progress: "Sedang dikerjakan",
+  pending: "Menunggu",
+  resolved: "Selesai",
+  closed: "Ditutup",
+  close: "Ditutup",
+};
+
 function StatusBadge({ status }: { status: string }) {
   const s = status?.toLowerCase();
   const cls =
@@ -71,7 +81,7 @@ function StatusBadge({ status }: { status: string }) {
       : "bg-blue-100 text-blue-700";
   return (
     <span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", cls)}>
-      • {status}
+      • {STATUS_LABEL[s] ?? status}
     </span>
   );
 }
@@ -344,21 +354,21 @@ function StaffTicketList() {
           iconBg="bg-teal-50"
           iconColor="text-teal-600"
           value={statsLoading ? "…" : statsFailed ? "–" : String(statsData.open)}
-          label="Open Tickets"
+          label="Tiket terbuka"
         />
         <StatCard
           icon={<CheckCircle2 className="size-5" />}
           iconBg="bg-rose-50"
           iconColor="text-rose-500"
           value={statsLoading ? "…" : statsFailed ? "–" : String(statsData.closed)}
-          label="Closed"
+          label="Tiket ditutup"
         />
         <StatCard
           icon={<Timer className="size-5" />}
           iconBg="bg-sky-50"
           iconColor="text-sky-600"
           value={statsLoading ? "…" : statsFailed ? "–" : formatDurationShort(statsData.avgResponseMs)}
-          label="Avg. Response"
+          label="Rata-rata balasan pertama"
         />
       </div>
 
@@ -368,7 +378,7 @@ function StaffTicketList() {
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:flex-wrap">
             <input
               className="w-full md:w-[280px] lg:w-[360px] rounded-lg border border-slate-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all placeholder-slate-400"
-              placeholder="Search by Ticket #, Subject..."
+              placeholder="Cari nomor atau judul tiket"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
@@ -382,7 +392,7 @@ function StaffTicketList() {
                   setOrgId(val ? Number(val) : "");
                 }}
               >
-                <option value="">All Organizations</option>
+                <option value="">Semua organisasi</option>
                 {orgOptions.map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.name}
@@ -429,7 +439,7 @@ function StaffTicketList() {
               onClick={() => loadTickets()}
               disabled={loading}
             >
-              ↻ Refresh
+              Muat ulang
             </button>
           </div>
         </div>
@@ -466,7 +476,7 @@ function StaffTicketList() {
                     : "border-transparent text-slate-500 hover:text-slate-700"
                 )}
               >
-                <span className="capitalize">{tab === "all" ? "All" : tab === "open" ? "Open" : "Closed"}</span>
+                <span className="capitalize">{tab === "all" ? "Semua" : tab === "open" ? "Terbuka" : "Ditutup"}</span>
                 {!statsLoading && !statsFailed && (
                   <span
                     className={cn(
@@ -485,7 +495,7 @@ function StaffTicketList() {
 
           {tickets.length > 0 && (
             <div className="flex items-center gap-2 pb-2">
-              <label htmlFor="tickets-per-page" className="text-xs text-slate-500">Show</label>
+              <label htmlFor="tickets-per-page" className="text-xs text-slate-500">Tampilkan</label>
               <select
                 id="tickets-per-page"
                 className="rounded border border-slate-300 px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-teal-500"
@@ -522,12 +532,12 @@ function StaffTicketList() {
             <table className="min-w-full text-sm">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
-                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Ticket ID</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Subject</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Nomor tiket</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Judul</th>
                   <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Status</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Priority</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Item</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Created</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Prioritas</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Produk</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Dibuat</th>
                   <th className="px-5 py-3" />
                 </tr>
               </thead>
