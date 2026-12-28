@@ -21,6 +21,8 @@ const api = vi.hoisted(() => ({
   slaFails: false,
   comments: [] as Record<string, unknown>[],
   missing: false,
+  /** Bila diisi, GET komentar menunggu janji ini (muat ulang yang lambat). */
+  commentsGate: null as Promise<void> | null,
   upload: vi.fn(),
 }));
 const ticket = {
@@ -47,7 +49,7 @@ vi.mock("@/lib/api", () => ({
     if (path === "/auth/me") return Promise.resolve({ user: api.me });
     if (path === "/portal/tickets/5" && api.missing) return Promise.resolve({ data: null });
     if (path === "/portal/tickets/5") return Promise.resolve({ data: { ...ticket, status: api.status, ...api.extra } });
-    if (path === "/tickets/5/comments") return Promise.resolve({ comments: api.comments });
+    if (path === "/tickets/5/comments") return Promise.resolve(api.commentsGate).then(() => ({ comments: api.comments }));
     if (path === "/tickets/5/work-hours") return Promise.resolve({ ok: true, data: { work: api.extra.work } });
     if (path === "/portal/tickets/5/sla") {
       return api.slaFails
@@ -114,6 +116,7 @@ beforeEach(() => {
   api.slaFails = false;
   api.comments = [];
   api.missing = false;
+  api.commentsGate = null;
   api.upload.mockReset().mockResolvedValue({});
 });
 afterEach(() => cleanup());
@@ -360,7 +363,8 @@ describe("/portal/tickets/[id] susunan percakapan", () => {
     // Tunggu peran pengguna dikenali dulu; isi pesan digambar ulang saat itu.
     if (who === "staf") await screen.findByRole("tablist");
     else await screen.findByRole("heading", { name: "Tentang tiket ini" });
-    const message = await screen.findByText("Kami cek listener dulu");
+    await screen.findByText("Kami cek listener dulu");
+    const message = screen.getByText("Kami cek listener dulu");
     const editor = screen.getByLabelText("Balasan");
     expect(before(screen.getByRole("heading", { name: "Percakapan" }), message)).toBe(true);
     expect(before(message, editor)).toBe(true);
@@ -437,6 +441,112 @@ describe("/portal/tickets/[id] susunan percakapan", () => {
     expect(before(await screen.findByText("Sudah normal"), notice)).toBe(true);
     expect(screen.queryByLabelText("Balasan")).toBeNull();
     expect(screen.queryByRole("button", { name: "Kirim" })).toBeNull();
+  });
+});
+
+describe("/portal/tickets/[id] urutan pesan dan setelah kirim", () => {
+  const staff = { id: 2, name: "Andi Engineer", email: "a@x.id", master_role_id: 2 };
+  const budi = { id: 9, name: "Budi", email: "b@x.id", master_role_id: 3 };
+  // Urutan API: terbaru dulu.
+  const newestFirst = () => [
+    comment(3, "Pesan ketiga", { created_at: "2026-12-18T05:00:00Z", user: staff }),
+    comment(2, "Pesan kedua", { created_at: "2026-12-18T03:00:00Z", user_id: 9, user: budi }),
+    comment(1, "Pesan pertama", { created_at: "2026-12-18T02:00:00Z", user: staff }),
+  ];
+  const shown = () => screen.getAllByText(/^(Pesan|Catatan) (pertama|kedua|ketiga|baru)$/).map((el) => el.textContent);
+  const ready = (who: string) =>
+    who === "staf" ? screen.findByRole("tablist") : screen.findByRole("heading", { name: "Tentang tiket ini" });
+
+  it.each(["staf", "customer"])("%s: API mengirim terbaru dulu, layar menampilkan lama ke baru", async (who) => {
+    if (who === "customer") asCustomer();
+    api.comments = newestFirst();
+    render(<TicketDetailPage />);
+
+    await ready(who);
+    await screen.findByText("Pesan pertama");
+    expect(shown()).toEqual(["Pesan pertama", "Pesan kedua", "Pesan ketiga"]);
+  });
+
+  it("catatan internal juga urut lama ke baru", async () => {
+    api.comments = [
+      comment(2, "Catatan kedua", { is_internal: true, created_at: "2026-12-18T03:00:00Z" }),
+      comment(1, "Catatan pertama", { is_internal: true, created_at: "2026-12-18T02:00:00Z" }),
+    ];
+    render(<TicketDetailPage />);
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Catatan internal (2)" }));
+    expect(shown()).toEqual(["Catatan pertama", "Catatan kedua"]);
+  });
+
+  it("customer: Balasan pertama dihitung dari balasan staf yang paling awal", async () => {
+    asCustomer();
+    api.comments = newestFirst();
+    render(<TicketDetailPage />);
+
+    // Dibuat 01.00, balasan staf 02.00 dan 05.00.
+    expect(await screen.findByText("1j 00m setelah tiket dibuat")).toBeTruthy();
+  });
+
+  it("gerak dikurangi: bergulir tanpa animasi", async () => {
+    const scroll = vi.fn();
+    const proto = Element.prototype as unknown as { scrollIntoView?: unknown };
+    const original = proto.scrollIntoView;
+    proto.scrollIntoView = scroll;
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" }));
+    try {
+      asCustomer();
+      api.comments = newestFirst();
+      render(<TicketDetailPage />);
+      await ready("customer");
+      await screen.findByText("Pesan pertama");
+      fireEvent.change(screen.getByLabelText("Balasan"), { target: { value: "<p>baru</p>" } });
+      fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
+      await waitFor(() => expect(scroll).toHaveBeenCalledWith({ block: "nearest", behavior: "auto" }), { timeout: 3000 });
+    } finally {
+      proto.scrollIntoView = original;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("setelah kirim: pesan lama tetap di layar selama dimuat ulang, lalu bergulir ke pesan terakhir", async () => {
+    const scroll = vi.fn();
+    const proto = Element.prototype as unknown as { scrollIntoView?: unknown };
+    const original = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element, options: unknown) {
+      scroll(this.textContent, options);
+    };
+    try {
+      asCustomer();
+      api.comments = newestFirst();
+      render(<TicketDetailPage />);
+      await ready("customer");
+      await screen.findByText("Pesan pertama");
+      expect(scroll).not.toHaveBeenCalled();
+
+      let open = () => {};
+      api.commentsGate = new Promise<void>((resolve) => (open = resolve));
+      api.calls = [];
+      fireEvent.change(screen.getByLabelText("Balasan"), { target: { value: "<p>baru</p>" } });
+      fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
+      await waitFor(() => expect(api.calls).toContain("GET /tickets/5/comments"));
+      expect(shown()).toEqual(["Pesan pertama", "Pesan kedua", "Pesan ketiga"]);
+      expect(screen.queryByText("Memuat percakapan…")).toBeNull();
+
+      api.comments = [comment(4, "Pesan baru", { created_at: "2026-12-18T06:00:00Z", user_id: 9, user: budi }), ...api.comments];
+      open();
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1), { timeout: 3000 });
+      expect(scroll.mock.calls[0][0]).toContain("Pesan baru");
+      expect(scroll.mock.calls[0][0]).not.toContain("Pesan ketiga");
+      expect(scroll.mock.calls[0][1]).toEqual({ block: "nearest", behavior: "smooth" });
+    } finally {
+      proto.scrollIntoView = original;
+    }
+  });
+
+  it("pemuatan pertama tetap menulis Memuat percakapan…", async () => {
+    api.commentsGate = new Promise<void>(() => {});
+    render(<TicketDetailPage />);
+    expect(await screen.findByText("Memuat percakapan…")).toBeTruthy();
   });
 });
 

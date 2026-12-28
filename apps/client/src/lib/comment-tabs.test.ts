@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { visibleComments, countInternal, conversationSubtitle } from "./comment-tabs";
+import { visibleComments, countInternal, conversationSubtitle, oldestFirst } from "./comment-tabs";
 
 const pub = { id: 1, is_internal: false };
 const note = { id: 2, is_internal: true };
@@ -39,5 +39,15 @@ describe("conversationSubtitle (revisi T8)", () => {
     expect(conversationSubtitle([pub, int], false)).toBe("1 balasan");
     expect(conversationSubtitle([], true)).toBeUndefined();
     expect(conversationSubtitle([pub, pub], true)).toBe("2 balasan");
+  });
+});
+
+describe("oldestFirst", () => {
+  const at = (id: number, created_at: string) => ({ id, created_at });
+
+  it("mengurutkan lama ke baru, seri dipecah dengan id, tanpa mengubah array asal", () => {
+    const api = [at(4, "2026-12-18T05:00:00Z"), at(3, "2026-12-18T02:00:00Z"), at(2, "2026-12-18T02:00:00Z"), at(1, "2026-12-18T03:00:00Z")];
+    expect(oldestFirst(api).map((c) => c.id)).toEqual([2, 3, 1, 4]);
+    expect(api.map((c) => c.id)).toEqual([4, 3, 2, 1]);
   });
 });

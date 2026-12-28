@@ -14,6 +14,11 @@ export function visibleComments<T extends { is_internal: boolean }>(
   return comments.filter((c) => c.is_internal === (tab === "internal"));
 }
 
+/** API mengirim komentar terbaru dulu; di layar dibaca dari yang lama ke yang baru. */
+export function oldestFirst<T extends { id: number; created_at: string }>(comments: T[]): T[] {
+  return [...comments].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || a.id - b.id);
+}
+
 export function countInternal(comments: { is_internal: boolean }[]): number {
   return comments.filter((c) => c.is_internal).length;
 }

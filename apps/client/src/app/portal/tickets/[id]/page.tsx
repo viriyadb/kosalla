@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -46,7 +46,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { conversationSubtitle, countInternal, visibleComments, type CommentTab } from "@/lib/comment-tabs";
+import { conversationSubtitle, countInternal, oldestFirst, visibleComments, type CommentTab } from "@/lib/comment-tabs";
 import { ConversationTabs } from "@/components/portal/ConversationTabs";
 import { shortDateTime, ticketFacts } from "@/lib/ticket-facts";
 import { TicketFacts } from "@/components/portal/TicketFacts";
@@ -392,6 +392,9 @@ export default function TicketDetailPage() {
   const [slaKey, setSlaKey] = useState(0);
   const [chatError, setChatError] = useState("");
   const [sending, setSending] = useState(false);
+  // Setelah pesan terkirim, daftar digulirkan ke pesan terakhir.
+  const lastMessage = useRef<HTMLDivElement>(null);
+  const scrollAfterSend = useRef(false);
 
   const [closing, setClosing] = useState(false);
   // Naikkan untuk memuat ulang riwayat setelah tutup / lempar / ganti PIC.
@@ -496,6 +499,14 @@ export default function TicketDetailPage() {
     return () => { document.body.style.overflow = prev; };
   }, [busy]);
 
+  // Menunggu `sending` selesai: selama mengirim, gulir halaman dikunci oleh efek di atas.
+  useEffect(() => {
+    if (sending || !scrollAfterSend.current) return;
+    scrollAfterSend.current = false;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    lastMessage.current?.scrollIntoView?.({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+  }, [sending]);
+
   async function loadMe() {
     setMeLoading(true);
     try {
@@ -529,7 +540,7 @@ export default function TicketDetailPage() {
     setCommentsLoading(true);
     try {
       const json = await apiFetch<{ comments: Comment[] }>(`/tickets/${ticketId}/comments`);
-      setComments(json?.comments ?? []);
+      setComments(oldestFirst(json?.comments ?? []));
     } catch (e: any) {
       console.error(e);
     } finally {
@@ -629,6 +640,7 @@ export default function TicketDetailPage() {
         setAiAssisted(false);
       }
       setSlaKey((k) => k + 1);
+      scrollAfterSend.current = true;
     } catch (e: any) {
       chatUploads.hold(false);
       // Lampiran kedaluwarsa di server: tandai gagal supaya Coba lagi mengunggah ulang.
@@ -946,7 +958,7 @@ export default function TicketDetailPage() {
                   <ConversationTabs tab={tab} onChange={setTab} internalCount={countInternal(comments)} />
                 )}
                 {/* Comment bubbles */}
-                {commentsLoading ? (
+                {commentsLoading && comments.length === 0 ? (
                   <div className="py-4 text-center text-sm text-slate-600">Memuat percakapan…</div>
                 ) : shownComments.length === 0 ? (
                   <div className="py-4 text-center text-sm text-slate-600">
@@ -954,7 +966,7 @@ export default function TicketDetailPage() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {shownComments.map((c) => {
+                    {shownComments.map((c, i) => {
                       const viriya = isViriyaUser(c.user);
                       // Tiket internal: tanda pelapor ↔ tim tujuan (RND), bukan "VIRIYA" untuk keduanya.
                       const side = ticket.is_internal
@@ -976,7 +988,11 @@ export default function TicketDetailPage() {
                       const bubbleBg = side ? (side.side === "team" ? "bg-violet-50/30" : "bg-sky-50/30") : viriya ? "bg-teal-50/40" : "bg-indigo-50/30";
 
                       return (
-                        <div key={c.id} className="flex gap-3">
+                        <div
+                          key={c.id}
+                          ref={i === shownComments.length - 1 ? lastMessage : undefined}
+                          className="flex scroll-mt-20 gap-3"
+                        >
                           {/* Avatar */}
                           <div
                             className={cn(
