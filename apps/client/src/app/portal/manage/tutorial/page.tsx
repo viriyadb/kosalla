@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import PageTitle from "@/components/portal/PageTitle";
 import { apiFetch } from "@/lib/api";
+import { articleStatusLabel } from "@/lib/article-status";
 import { cn } from "@/lib/utils";
 import { useClientSession } from "@/hooks/useClientSession";
 
@@ -66,17 +67,6 @@ function workflowLabel(a: ArticleRow) {
 
   return s || "unknown";
 }
-
-/** Label status di layar; nilai yang dikirim ke API tetap aslinya. */
-const STATUS_LABEL: Record<string, string> = {
-  all: "Semua",
-  draft: "Draf",
-  review: "Menunggu tinjauan",
-  approved: "Disetujui",
-  published: "Terbit",
-  rejected: "Perlu perbaikan",
-  unknown: "Tidak diketahui",
-};
 
 const BADGE_CLS: Record<string, string> = {
   draft: "bg-[#eceff0] text-[#3c4b4e]",
@@ -407,7 +397,7 @@ export default function ManageUserArticlesPage() {
                     BADGE_CLS[label] ?? BADGE_CLS.draft
                   )}
                 >
-                  {STATUS_LABEL[label] ?? label}
+                  {articleStatusLabel(label)}
                 </span>
               </div>
               <Link href={href} aria-label={`${action} ${a.title}`} className={SECONDARY}>
@@ -466,7 +456,7 @@ export default function ManageUserArticlesPage() {
                   setPage(1);
                 }}
               >
-                {STATUS_LABEL[t]}
+                {t === "all" ? "Semua" : articleStatusLabel(t)}
               </Pill>
             ))}
           </div>

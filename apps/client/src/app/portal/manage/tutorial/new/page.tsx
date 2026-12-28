@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import PageTitle from "@/components/portal/PageTitle";
 import ImplementasiForm from "./ImplementasiForm";
 
 export default function CreateArticlePage() {
@@ -9,21 +10,20 @@ export default function CreateArticlePage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Create Article</h2>
-          <p className="mt-0.5 text-sm text-slate-500">Draft → Review → Publish</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => router.push("/portal/manage/tutorial")}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
-        >
-          <ArrowLeft className="size-4" />
-          Back
-        </button>
-      </div>
+      <PageTitle
+        title="Tulis artikel"
+        subtitle="Draf → Tinjau → Terbit"
+        action={
+          <button
+            type="button"
+            onClick={() => router.push("/portal/manage/tutorial")}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)]"
+          >
+            <ArrowLeft aria-hidden className="size-4" />
+            Kembali
+          </button>
+        }
+      />
 
       <ImplementasiForm />
     </div>

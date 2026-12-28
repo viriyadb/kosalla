@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import ArticleBody from "@/components/portal/ArticleBody";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import { useClientSession } from "@/hooks/useClientSession";
 import { cn } from "@/lib/utils";
@@ -37,13 +38,13 @@ const STEP_META: StepMeta[] = [
     id: "content",
     label: "Konten",
     desc: "Tulis isi artikel dengan editor.",
-    covers: ["Tulis isi artikel", "Sisipkan gambar / tabel / admonition"],
+    covers: ["Tulis isi artikel", "Sisipkan gambar, tabel, atau kotak catatan"],
   },
   {
     id: "review",
-    label: "Review",
-    desc: "Periksa pratinjau sebelum submit.",
-    covers: ["Periksa pratinjau", "Submit untuk review / publish"],
+    label: "Tinjau",
+    desc: "Periksa pratinjau sebelum diajukan.",
+    covers: ["Periksa pratinjau", "Ajukan tinjauan atau terbitkan"],
   },
 ];
 
@@ -70,12 +71,12 @@ const PROSE =
 function SubmittingOverlay({ action }: { action: BusyAction }) {
   const text =
     action === "next"
-      ? "Menyimpan draft…"
+      ? "Menyimpan draf…"
       : action === "submit"
-      ? "Submitting review…"
+      ? "Mengajukan tinjauan…"
       : action === "publish"
-      ? "Publishing…"
-      : "Processing…";
+      ? "Menerbitkan…"
+      : "Memproses…";
 
   return (
     <div
@@ -89,7 +90,7 @@ function SubmittingOverlay({ action }: { action: BusyAction }) {
           <Loader2 className="size-5 animate-spin text-teal-600" />
           <p className="text-sm font-semibold text-slate-900">{text}</p>
         </div>
-        <p className="mt-1 text-xs text-slate-500">Please wait. Do not refresh / click again.</p>
+        <p className="mt-1 text-xs text-slate-500">Tunggu sebentar. Jangan muat ulang halaman atau klik lagi.</p>
       </div>
     </div>
   );
@@ -186,7 +187,7 @@ export default function TutorialWizard() {
       setProducts(json?.data ?? []);
     } catch (e: any) {
       setProducts([]);
-      setError(e?.message ?? "Gagal load master products");
+      setError(e?.message ?? "Gagal memuat daftar produk.");
     } finally {
       setLoadingMeta(false);
     }
@@ -210,7 +211,7 @@ export default function TutorialWizard() {
   if (!perms.canCreate) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-lg font-semibold text-slate-900">Anda tidak punya akses ke halaman ini</h1>
+        <h2 className="text-lg font-semibold text-slate-900">Anda tidak punya akses ke halaman ini</h2>
         <p className="mt-2 text-sm text-slate-600">Anda belum diberi izin menulis artikel. Hubungi admin Kosalla kalau perlu.</p>
       </div>
     );
@@ -221,8 +222,8 @@ export default function TutorialWizard() {
   // Step 0 → 1: hanya validasi produk + judul (belum ada API).
   const handleNextFromBasics = () => {
     setError("");
-    if (productId === "") return setError("Product wajib dipilih.");
-    if (!title.trim()) return setError("Title wajib diisi.");
+    if (productId === "") return setError("Produk wajib dipilih.");
+    if (!title.trim()) return setError("Judul wajib diisi.");
     setStepIndex(1);
   };
 
@@ -231,7 +232,7 @@ export default function TutorialWizard() {
   const handleNextFromContent = async () => {
     if (saving) return;
     setError("");
-    if (!bodyHtml || bodyHtml.trim() === "<p></p>") return setError("Content masih kosong.");
+    if (!bodyHtml || bodyHtml.trim() === "<p></p>") return setError("Isi artikel masih kosong.");
 
     setSaving(true);
     setBusyAction("next");
@@ -246,7 +247,7 @@ export default function TutorialWizard() {
           }),
         });
         const id = created?.id ?? created?.data?.id;
-        if (!id) throw new Error("Create berhasil tapi id tidak ada di response.");
+        if (!id) throw new Error("Artikel tersimpan, tetapi server tidak mengirim nomornya. Cek daftar artikel.");
         setArticleId(Number(id));
       } else {
         // product_id tidak dikirim — tidak bisa diubah via PUT (terkunci, lihat UI).
@@ -257,7 +258,7 @@ export default function TutorialWizard() {
       }
       setStepIndex(2);
     } catch (e: any) {
-      setError(e?.message ?? "Gagal menyimpan draft.");
+      setError(e?.message ?? "Gagal menyimpan draf.");
     } finally {
       setSaving(false);
       setBusyAction(null);
@@ -281,7 +282,7 @@ export default function TutorialWizard() {
       router.push("/portal/manage/tutorial");
       router.refresh();
     } catch (e: any) {
-      setError(e?.message ?? "Gagal submit review.");
+      setError(e?.message ?? "Gagal mengajukan tinjauan.");
       setSaving(false);
       setBusyAction(null);
     }
@@ -297,7 +298,7 @@ export default function TutorialWizard() {
       router.push("/portal/manage/tutorial");
       router.refresh();
     } catch (e: any) {
-      setError(e?.message ?? "Gagal publish.");
+      setError(e?.message ?? "Gagal menerbitkan artikel.");
       setSaving(false);
       setBusyAction(null);
     }
@@ -317,7 +318,7 @@ export default function TutorialWizard() {
 
         {/* STEP DETAIL */}
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Step Detail</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Langkah ini</p>
           <h2 className="mt-1 text-lg font-bold text-slate-900">{meta.label}</h2>
           <p className="mt-0.5 text-sm text-slate-500">{meta.desc}</p>
         </div>
@@ -330,12 +331,12 @@ export default function TutorialWizard() {
         )}
 
         {/* WORK ON THIS STEP */}
-        <Panel title="Work on this step">
+        <Panel title="Kerjakan langkah ini">
           {/* ---- STEP 0: PRODUK & JUDUL ---- */}
           {stepIndex === 0 && (
             <div className="space-y-4">
               <div>
-                <label htmlFor="tw-product" className="text-sm font-medium text-slate-700">Product</label>
+                <label htmlFor="tw-product" className="text-sm font-medium text-slate-700">Produk</label>
                 <select
                   id="tw-product"
                   className={cn(inputCls, "mt-1")}
@@ -343,7 +344,7 @@ export default function TutorialWizard() {
                   onChange={(e) => setProductId(e.target.value ? Number(e.target.value) : "")}
                   disabled={loadingMeta || saving || productLocked}
                 >
-                  <option value="">— Select Product —</option>
+                  <option value="">Pilih produk</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -353,7 +354,7 @@ export default function TutorialWizard() {
                 {productLocked ? (
                   <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-slate-500">
                     <Lock className="size-3.5" />
-                    Produk tidak dapat diubah setelah draft dibuat. Untuk produk lain, buat artikel baru.
+                    Produk tidak bisa diubah setelah draf dibuat. Untuk produk lain, tulis artikel baru.
                   </p>
                 ) : (
                   products.length === 0 &&
@@ -366,7 +367,7 @@ export default function TutorialWizard() {
               </div>
 
               <div>
-                <label htmlFor="tw-title" className="text-sm font-medium text-slate-700">Title</label>
+                <label htmlFor="tw-title" className="text-sm font-medium text-slate-700">Judul</label>
                 <input
                   id="tw-title"
                   className={cn(inputCls, "mt-1")}
@@ -413,7 +414,7 @@ export default function TutorialWizard() {
                   disabled={saving}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:opacity-60"
                 >
-                  {saving && busyAction === "next" ? "Menyimpan…" : "Lanjut ke Review"}
+                  {saving && busyAction === "next" ? "Menyimpan…" : "Lanjut ke Tinjau"}
                   <ArrowRight className="size-4" />
                 </button>
               </div>
@@ -432,13 +433,13 @@ export default function TutorialWizard() {
                   )}
                   {articleId && (
                     <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
-                      Draft #{articleId}
+                      Draf #{articleId}
                     </span>
                   )}
                 </div>
-                <h1 className="text-xl font-bold leading-snug text-slate-900">{title}</h1>
+                <h2 className="text-xl font-bold leading-snug text-slate-900">{title}</h2>
                 <hr className="border-slate-100" />
-                <div className={`kb-content ${PROSE}`} dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+                <ArticleBody html={bodyHtml} className={PROSE} />
               </div>
 
               <hr className="border-slate-100" />
@@ -447,10 +448,10 @@ export default function TutorialWizard() {
                 <p className="text-xs text-slate-500">
                   {isFullAccess ? (
                     <>
-                      Mode <b>Full Access</b>: kamu bisa <b>Publish langsung</b> (auto approve + publish).
+                      Izin Anda lengkap: artikel bisa langsung diterbitkan tanpa menunggu peninjau.
                     </>
                   ) : (
-                    <>Catatan: Publish hanya bisa dilakukan setelah artikel di-approve reviewer.</>
+                    <>Artikel bisa diterbitkan setelah disetujui peninjau.</>
                   )}
                 </p>
 
@@ -472,7 +473,7 @@ export default function TutorialWizard() {
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
                   >
                     <Save className="size-4" />
-                    Simpan sebagai Draft
+                    Simpan sebagai draf
                   </button>
 
                   {canSubmitReview && (
@@ -483,7 +484,7 @@ export default function TutorialWizard() {
                       className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:opacity-60"
                     >
                       <Send className="size-4" />
-                      {saving && busyAction === "submit" ? "Submitting…" : "Submit Review"}
+                      {saving && busyAction === "submit" ? "Mengajukan…" : "Ajukan tinjauan"}
                     </button>
                   )}
 
@@ -495,7 +496,7 @@ export default function TutorialWizard() {
                       className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:opacity-60"
                     >
                       <UploadCloud className="size-4" />
-                      {saving && busyAction === "publish" ? "Publishing…" : "Publish"}
+                      {saving && busyAction === "publish" ? "Menerbitkan…" : "Terbitkan"}
                     </button>
                   )}
                 </div>
@@ -505,7 +506,7 @@ export default function TutorialWizard() {
         </Panel>
 
         {/* WHAT THIS STEP COVERS */}
-        <Panel title="What this step covers">
+        <Panel title="Yang dikerjakan di langkah ini">
           <ul className="space-y-2">
             {meta.covers.map((c) => (
               <li key={c} className="flex items-center gap-2 text-sm text-slate-700">
@@ -518,14 +519,14 @@ export default function TutorialWizard() {
 
         {/* STATUS CARDS */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <InfoCard label="Status" value="Draft" />
+          <InfoCard label="Status" value="Draf" />
           <InfoCard
             label="Tersimpan"
             value={articleId ? `#${articleId} tersimpan` : "Belum"}
           />
           <InfoCard
-            label="Finish"
-            value={articleId ? "Siap submit" : "Locked"}
+            label="Penyelesaian"
+            value={articleId ? "Siap diajukan" : "Belum siap"}
           />
         </div>
       </div>

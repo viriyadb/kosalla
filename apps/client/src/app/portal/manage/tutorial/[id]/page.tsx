@@ -15,8 +15,11 @@ import {
   Ban,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import ArticleBody from "@/components/portal/ArticleBody";
+import PageTitle from "@/components/portal/PageTitle";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import { useClientSession } from "@/hooks/useClientSession";
+import { articleStatusLabel } from "@/lib/article-status";
 import { cn } from "@/lib/utils";
 
 type Article = {
@@ -65,7 +68,7 @@ type BusyAction =
 function fmt(dt?: string | null) {
   if (!dt) return "-";
   try {
-    return new Date(dt).toLocaleString();
+    return new Date(dt).toLocaleString("id-ID");
   } catch {
     return dt;
   }
@@ -111,22 +114,22 @@ const inputCls =
 function SubmittingOverlay({ action }: { action: BusyAction }) {
   const text =
     action === "save"
-      ? "Saving…"
+      ? "Menyimpan…"
       : action === "save_published"
-      ? "Saving published…"
+      ? "Menyimpan artikel terbit…"
       : action === "submit"
-      ? "Submitting review…"
+      ? "Mengajukan tinjauan…"
       : action === "publish"
-      ? "Publishing…"
+      ? "Menerbitkan…"
       : action === "delete_draft"
-      ? "Deleting draft…"
+      ? "Menghapus draf…"
       : action === "delete_published"
-      ? "Deleting article…"
+      ? "Menghapus artikel…"
       : action === "approve"
-      ? "Approving…"
+      ? "Menyetujui…"
       : action === "reject"
-      ? "Rejecting…"
-      : "Processing…";
+      ? "Menolak…"
+      : "Memproses…";
 
   return (
     <div
@@ -140,7 +143,7 @@ function SubmittingOverlay({ action }: { action: BusyAction }) {
           <Loader2 className="size-5 animate-spin text-teal-600" />
           <p className="text-sm font-semibold text-slate-900">{text}</p>
         </div>
-        <p className="mt-1 text-xs text-slate-500">Please wait. Do not refresh / click again.</p>
+        <p className="mt-1 text-xs text-slate-500">Tunggu sebentar. Jangan muat ulang halaman atau klik lagi.</p>
       </div>
     </div>
   );
@@ -179,7 +182,7 @@ export default function UserArticleDetailPage() {
       setTitle(a.title || "");
       setBodyHtml(a.body_html || "<p></p>");
     } catch (e: any) {
-      setError(e?.message ?? "Gagal load artikel");
+      setError(e?.message ?? "Gagal memuat artikel.");
       setArticle(null);
     } finally {
       setLoading(false);
@@ -287,8 +290,8 @@ export default function UserArticleDetailPage() {
   const canDeletePublished = !!article && isPublished && perms.canPublish;
 
   const validateContent = () => {
-    if (!title.trim()) return "Title wajib diisi.";
-    if (!bodyHtml || bodyHtml.trim() === "<p></p>") return "Content masih kosong.";
+    if (!title.trim()) return "Judul wajib diisi.";
+    if (!bodyHtml || bodyHtml.trim() === "<p></p>") return "Isi artikel masih kosong.";
     return "";
   };
 
@@ -303,7 +306,7 @@ export default function UserArticleDetailPage() {
 
     if (String(article.status).toLowerCase() === "review" && !article.reviewed_at) {
       const ok = confirm(
-        "Artikel sedang status REVIEW. Setelah disimpan, artikel akan dianggap update terbaru untuk reviewer. Lanjut?"
+        "Artikel ini sedang menunggu tinjauan. Peninjau akan melihat versi yang baru Anda simpan. Lanjut?"
       );
       if (!ok) return;
     }
@@ -322,7 +325,7 @@ export default function UserArticleDetailPage() {
       setEditMode(false);
       await load();
     } catch (e: any) {
-      setError(e?.message ?? "Gagal save");
+      setError(e?.message ?? "Gagal menyimpan artikel.");
     } finally {
       setSaving(false);
       setBusyAction(null);
@@ -353,7 +356,7 @@ export default function UserArticleDetailPage() {
       setEditMode(false);
       await load();
     } catch (e: any) {
-      setError(e?.message ?? "Gagal update published");
+      setError(e?.message ?? "Gagal menyimpan artikel terbit.");
     } finally {
       setSaving(false);
       setBusyAction(null);
@@ -400,7 +403,7 @@ export default function UserArticleDetailPage() {
       await apiFetch(`/portal/user-articles/${article.id}/submit-review`, { method: "POST" });
       await load();
     } catch (e: any) {
-      setError(e?.message ?? "Gagal submit review");
+      setError(e?.message ?? "Gagal mengajukan tinjauan.");
     } finally {
       setSaving(false);
       setBusyAction(null);
@@ -421,7 +424,7 @@ export default function UserArticleDetailPage() {
       setRejectReason("");
       await load();
     } catch (e: any) {
-      setError(e?.message ?? "Gagal approve");
+      setError(e?.message ?? "Gagal menyetujui artikel.");
     } finally {
       setSaving(false);
       setBusyAction(null);
@@ -433,7 +436,7 @@ export default function UserArticleDetailPage() {
     if (saving) return;
 
     setError("");
-    if (!rejectReason.trim()) return setError("Reject reason wajib diisi.");
+    if (!rejectReason.trim()) return setError("Alasan penolakan wajib diisi.");
 
     setSaving(true);
     setBusyAction("reject");
@@ -447,7 +450,7 @@ export default function UserArticleDetailPage() {
       setRejectReason("");
       await load();
     } catch (e: any) {
-      setError(e?.message ?? "Gagal reject");
+      setError(e?.message ?? "Gagal menolak artikel.");
     } finally {
       setSaving(false);
       setBusyAction(null);
@@ -466,7 +469,7 @@ export default function UserArticleDetailPage() {
       await apiFetch(`/portal/user-articles/${article.id}/publish`, { method: "POST" });
       await load();
     } catch (e: any) {
-      setError(e?.message ?? "Gagal publish");
+      setError(e?.message ?? "Gagal menerbitkan artikel.");
     } finally {
       setSaving(false);
       setBusyAction(null);
@@ -479,7 +482,7 @@ export default function UserArticleDetailPage() {
 
     setError("");
 
-    const ok = confirm("Yakin ingin menghapus artikel published ini? Artikel akan hilang dari Portal user.");
+    const ok = confirm("Hapus artikel terbit ini? Artikel akan hilang dari Pengetahuan customer.");
     if (!ok) return;
 
     setSaving(true);
@@ -491,7 +494,7 @@ export default function UserArticleDetailPage() {
       router.refresh();
       return;
     } catch (e: any) {
-      setError(e?.message ?? "Gagal delete");
+      setError(e?.message ?? "Gagal menghapus artikel.");
       setSaving(false);
       setBusyAction(null);
     }
@@ -502,7 +505,7 @@ export default function UserArticleDetailPage() {
     if (saving) return;
 
     setError("");
-    const ok = confirm("Yakin ingin menghapus draft ini secara permanen?");
+    const ok = confirm("Hapus draf ini? Tindakan ini tidak bisa dibatalkan.");
     if (!ok) return;
 
     setSaving(true);
@@ -514,7 +517,7 @@ export default function UserArticleDetailPage() {
       router.refresh();
       return;
     } catch (e: any) {
-      setError(e?.message ?? "Gagal delete draft");
+      setError(e?.message ?? "Gagal menghapus draf.");
       setSaving(false);
       setBusyAction(null);
     }
@@ -525,22 +528,21 @@ export default function UserArticleDetailPage() {
       {saving && <SubmittingOverlay action={busyAction} />}
 
       <div className={cn("mx-auto max-w-4xl space-y-5", saving && "pointer-events-none select-none")}>
-        {/* Header row */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Article Detail</h2>
-            <p className="mt-0.5 text-sm text-slate-500">Draft → Review → Publish</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => router.push(returnTo)}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
-          >
-            <ArrowLeft className="size-4" />
-            Back
-          </button>
-        </div>
+        <PageTitle
+          title="Detail artikel"
+          subtitle="Draf → Tinjau → Terbit"
+          action={
+            <button
+              type="button"
+              onClick={() => router.push(returnTo)}
+              disabled={saving}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)] disabled:opacity-60"
+            >
+              <ArrowLeft aria-hidden className="size-4" />
+              Kembali
+            </button>
+          }
+        />
 
         {error && (
           <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -551,11 +553,11 @@ export default function UserArticleDetailPage() {
 
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-400">
-            <Loader2 className="size-4 animate-spin" /> Loading…
+            <Loader2 className="size-4 animate-spin" /> Memuat…
           </div>
         ) : !article ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400 shadow-sm">
-            Not found
+            Artikel tidak bisa ditampilkan.
           </div>
         ) : (
           <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -564,7 +566,7 @@ export default function UserArticleDetailPage() {
               <div className="grid grid-cols-2 gap-8">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-                    Organization
+                    Organisasi
                   </p>
                   <p className="mt-1 font-semibold text-slate-900">
                     {article.organization_name ?? `#${article.organization_id}`}
@@ -572,7 +574,7 @@ export default function UserArticleDetailPage() {
                 </div>
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-                    Product
+                    Produk
                   </p>
                   <p className="mt-1 font-semibold text-slate-900">
                     {article.product_name ?? `#${article.product_id}`}
@@ -581,21 +583,22 @@ export default function UserArticleDetailPage() {
               </div>
 
               <span
+                data-status={label}
                 className={cn(
-                  "inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize",
+                  "inline-flex rounded-full px-3 py-1 text-xs font-semibold",
                   badge(label)
                 )}
               >
-                {label}
+                {articleStatusLabel(label)}
               </span>
             </div>
 
             {/* Timeline */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
-                { k: "Submitted", v: fmt(article.submitted_at) },
-                { k: "Reviewed", v: fmt(article.reviewed_at) },
-                { k: "Published", v: fmt(article.published_at) },
+                { k: "Diajukan", v: fmt(article.submitted_at) },
+                { k: "Ditinjau", v: fmt(article.reviewed_at) },
+                { k: "Diterbitkan", v: fmt(article.published_at) },
               ].map((x) => (
                 <div key={x.k} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">{x.k}</p>
@@ -606,7 +609,7 @@ export default function UserArticleDetailPage() {
 
             {/* Title */}
             <div>
-              <label htmlFor="tutorial-title" className="mb-1.5 block text-sm font-semibold text-slate-700">Title</label>
+              <label htmlFor="tutorial-title" className="mb-1.5 block text-sm font-semibold text-slate-700">Judul</label>
               <input
                 id="tutorial-title"
                 className={inputCls}
@@ -618,33 +621,34 @@ export default function UserArticleDetailPage() {
 
             {/* Content */}
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-700">Content (HTML)</label>
+              <span className="mb-1.5 block text-sm font-semibold text-slate-700">Isi</span>
               {editMode ? (
                 <div className="rounded-xl border border-slate-200 bg-white p-2">
                   <RichTextEditor value={bodyHtml} onChange={setBodyHtml} />
                 </div>
               ) : (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <div className={`kb-content ${PROSE}`} dangerouslySetInnerHTML={{ __html: article.body_html }} />
+                  <ArticleBody html={article.body_html} className={PROSE} />
                 </div>
               )}
             </div>
 
             {String(article.status).toLowerCase() === "rejected" && article.rejected_reason && (
               <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                <b>Rejected reason:</b> {article.rejected_reason}
+                <b>Alasan penolakan:</b> {article.rejected_reason}
               </div>
             )}
 
             {showRejectBox && (
               <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                <div className="text-sm font-semibold text-amber-900">Reject reason</div>
+                <label htmlFor="tutorial-reject-reason" className="block text-sm font-semibold text-amber-900">Alasan penolakan</label>
                 <textarea
+                  id="tutorial-reject-reason"
                   className="w-full rounded-lg border border-amber-200 bg-white p-3 text-sm focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-300/40"
                   rows={4}
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
-                  placeholder="Tuliskan alasan reject..."
+                  placeholder="Tulis apa yang perlu diperbaiki penulis"
                   disabled={saving}
                 />
                 <div className="flex justify-end gap-2">
@@ -656,14 +660,14 @@ export default function UserArticleDetailPage() {
                     }}
                     disabled={saving}
                   >
-                    Cancel
+                    Batal
                   </button>
                   <button
                     className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
                     onClick={onReject}
                     disabled={saving}
                   >
-                    <X className="size-4" /> Confirm Reject
+                    <X className="size-4" /> Tolak artikel
                   </button>
                 </div>
               </div>
@@ -677,7 +681,7 @@ export default function UserArticleDetailPage() {
                   onClick={() => setEditMode(true)}
                   disabled={saving}
                 >
-                  <Pencil className="size-4" /> Edit
+                  <Pencil className="size-4" /> Ubah
                 </button>
               )}
 
@@ -687,7 +691,7 @@ export default function UserArticleDetailPage() {
                   onClick={onDeleteDraft}
                   disabled={saving}
                 >
-                  <Trash2 className="size-4" /> Delete Draft
+                  <Trash2 className="size-4" /> Hapus draf
                 </button>
               )}
 
@@ -697,7 +701,7 @@ export default function UserArticleDetailPage() {
                   onClick={() => setEditMode(true)}
                   disabled={saving}
                 >
-                  <Pencil className="size-4" /> Edit Published
+                  <Pencil className="size-4" /> Ubah artikel terbit
                 </button>
               )}
 
@@ -713,7 +717,7 @@ export default function UserArticleDetailPage() {
                     }}
                     disabled={saving}
                   >
-                    Cancel
+                    Batal
                   </button>
 
                   <button
@@ -721,7 +725,7 @@ export default function UserArticleDetailPage() {
                     onClick={isPublished ? onSavePublished : onSave}
                     disabled={saving}
                   >
-                    <Save className="size-4" /> Save
+                    <Save className="size-4" /> Simpan
                   </button>
                 </>
               )}
@@ -733,7 +737,7 @@ export default function UserArticleDetailPage() {
                   disabled={saving}
                 >
                   <Send className="size-4" />
-                  {String(article.status).toLowerCase() === "rejected" ? "Resubmit Review" : "Submit Review"}
+                  {String(article.status).toLowerCase() === "rejected" ? "Ajukan ulang" : "Ajukan tinjauan"}
                 </button>
               )}
 
@@ -744,14 +748,14 @@ export default function UserArticleDetailPage() {
                     onClick={onApprove}
                     disabled={saving}
                   >
-                    <Check className="size-4" /> Approve
+                    <Check className="size-4" /> Setujui
                   </button>
                   <button
                     className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-red-700 disabled:opacity-60"
                     onClick={() => setShowRejectBox(true)}
                     disabled={saving}
                   >
-                    <X className="size-4" /> Reject
+                    <X className="size-4" /> Tolak
                   </button>
                 </>
               )}
@@ -762,7 +766,7 @@ export default function UserArticleDetailPage() {
                   onClick={onPublish}
                   disabled={saving}
                 >
-                  <UploadCloud className="size-4" /> Publish
+                  <UploadCloud className="size-4" /> Terbitkan
                 </button>
               )}
 
@@ -772,13 +776,13 @@ export default function UserArticleDetailPage() {
                   onClick={onDeletePublished}
                   disabled={saving}
                 >
-                  <Trash2 className="size-4" /> Delete
+                  <Trash2 className="size-4" /> Hapus artikel
                 </button>
               )}
             </div>
 
             <p className="text-xs text-slate-400">
-              Publish hanya tersedia jika artikel sudah <b>approved</b> (reviewed_at terisi).
+              Artikel baru bisa diterbitkan setelah disetujui peninjau.
             </p>
           </div>
         )}
