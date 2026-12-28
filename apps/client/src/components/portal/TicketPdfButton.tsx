@@ -41,8 +41,8 @@ export function TicketPdfButton({
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col items-start gap-1 sm:items-end">
+      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
         <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-600">
           <input
             type="checkbox"
@@ -57,7 +57,7 @@ export function TicketPdfButton({
           type="button"
           onClick={handleDownload}
           disabled={busy || disabled}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-4 py-2 text-sm font-medium text-teal-700 shadow-sm transition-colors hover:bg-teal-100 disabled:opacity-60"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-[var(--k-line)] bg-white px-4 py-2 text-sm font-semibold text-[var(--k-ink)] transition-colors hover:bg-[var(--k-paper)] disabled:opacity-60"
         >
           <FileDown className={cn("size-4", busy && "animate-pulse")} />
           {busy ? "Menyiapkan…" : "Unduh PDF"}

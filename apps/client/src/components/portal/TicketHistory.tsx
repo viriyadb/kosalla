@@ -72,7 +72,7 @@ export default function TicketHistory({
         <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
           <History className="size-4" />
         </div>
-        <h3 className="text-xs font-bold uppercase tracking-widest text-slate-600">Riwayat</h3>
+        <h3 className="text-base font-bold text-[var(--k-ink)]">Riwayat</h3>
         {!loading && !error && items.length > 0 && (
           <span className="text-xs text-slate-400">{items.length} kejadian</span>
         )}

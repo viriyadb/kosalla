@@ -14,6 +14,7 @@ import {
   XCircle,
   Share2,
   Loader2,
+  Lock,
   Timer,
 } from "lucide-react";
 import { apiFetch, apiUpload, downloadWithAuth } from "@/lib/api";
@@ -264,6 +265,10 @@ const PROSE =
   "[&_a]:text-teal-600 [&_a]:underline " +
   "[&_img]:max-w-full [&_img]:h-auto [&_img]:rounded [&_img]:my-2";
 
+/** Tombol sekunder di kepala halaman; hanya "Tutup tiket" yang berwarna penuh. */
+const HEADER_BTN =
+  "inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-[var(--k-line)] bg-white px-4 py-2 text-sm font-semibold text-[var(--k-ink)] transition-colors hover:bg-[var(--k-paper)] disabled:opacity-60";
+
 /* ─── Sub-components ─────────────────────────────────────────────────────── */
 
 function BusyOverlay({ title, subtitle }: { title: string; subtitle?: string }) {
@@ -311,11 +316,11 @@ function SectionCard({
         >
           {icon}
         </div>
-        <h3 className="text-xs font-bold uppercase tracking-widest text-slate-600">
+        <h3 className="text-base font-bold text-[var(--k-ink)]">
           {title}
         </h3>
         {subtitle && (
-          <span className="text-xs text-slate-600">{subtitle}</span>
+          <span className="text-[13px] text-[var(--k-muted)]">{subtitle}</span>
         )}
       </div>
       <div className="p-5">{children}</div>
@@ -462,13 +467,17 @@ export default function TicketDetailPage() {
   const canSend = !closed || internal;
   const busy = sending || closing;
 
-  // Customer: tampilan "Lacak tiket" (redesign §6.5) — jalur status besar + panel kanan.
+  // Tampilan "Lacak tiket" (redesign §6.5): jalur status besar untuk staf dan customer,
+  // panel kanan customer memakai hitungan yang sama.
   const customer = !meLoading && !!meUser && !internal;
-  const customerView = useMemo(() => {
-    if (!ticket || !customer) return null;
+  const trackView = useMemo(() => {
+    if (!ticket || (!customer && !internal)) return null;
     const now = new Date();
     const publicReplies = comments.filter((c) => !c.is_internal);
-    const firstReply = publicReplies.find((c) => isViriyaUser(c.user));
+    // Tiket internal: pelapornya juga staf Viriya, jadi balasan pertama = selain pelapor.
+    const firstReply = publicReplies.find((c) =>
+      ticket.is_internal ? c.user_id !== ticket.creator?.id : isViriyaUser(c.user),
+    );
     const stage = ticketStage({
       status: ticket.status,
       closed_at: ticket.closed_at,
@@ -485,7 +494,7 @@ export default function TicketDetailPage() {
       firstReplyAt: firstReply?.created_at ?? null,
       articles: publicReplies.flatMap((c) => c.articles ?? []),
     };
-  }, [ticket, comments, customer]);
+  }, [ticket, comments, customer, internal]);
 
   useEffect(() => {
     if (!busy) return;
@@ -512,11 +521,11 @@ export default function TicketDetailPage() {
     try {
       const json = await apiFetch<{ data: Ticket }>(`/portal/tickets/${ticketId}`);
       setTicket(json?.data ?? null);
-      if (!json?.data) throw new Error("Ticket tidak ditemukan.");
+      if (!json?.data) throw new Error("Tiket tidak ditemukan.");
       // Lonceng tiket ini terbaca begitu tiketnya dibuka (revisi T14); gagal → abaikan.
       markTicketRead(json.data.id).catch(() => {});
     } catch (e: any) {
-      setError(e?.message ?? "Gagal load ticket");
+      setError(e?.message ?? "Gagal memuat tiket.");
     } finally {
       setLoading(false);
     }
@@ -594,7 +603,7 @@ export default function TicketDetailPage() {
     const text = stripHtmlToText(chatBody);
     const hasImg = hasImageTag(chatBody);
     if (!text && !hasImg && chatUploads.uploadIds.length === 0) {
-      setChatError("Pesan wajib diisi (teks / gambar / attachment).");
+      setChatError("Pesan wajib diisi (teks, gambar, atau lampiran).");
       return;
     }
     if (sending) return;
@@ -631,7 +640,7 @@ export default function TicketDetailPage() {
       chatUploads.hold(false);
       // Lampiran kedaluwarsa di server: tandai gagal supaya Coba lagi mengunggah ulang.
       chatUploads.markMissing(missingUploadIds(e?.data));
-      setChatError(e?.message ?? "Gagal kirim message.");
+      setChatError(e?.message ?? "Gagal mengirim pesan.");
     } finally {
       const min = 500;
       const elapsed = Date.now() - t0;
@@ -643,7 +652,7 @@ export default function TicketDetailPage() {
   async function closeTicket() {
     if (!ticketId || busy || closing) return;
     setCloseError("");
-    if (!internal) { setCloseError("Forbidden."); return; }
+    if (!internal) { setCloseError("Anda tidak berhak menutup tiket ini."); return; }
     if (closed) return;
     setClosing(true);
     try {
@@ -652,7 +661,7 @@ export default function TicketDetailPage() {
       await loadComments();
       setHistoryKey((k) => k + 1);
     } catch (e: any) {
-      setCloseError(e?.message ?? "Gagal close ticket.");
+      setCloseError(e?.message ?? "Gagal menutup tiket.");
     } finally {
       setClosing(false);
     }
@@ -702,7 +711,7 @@ export default function TicketDetailPage() {
       await Promise.all([loadTicket(), loadComments()]);
       setHistoryKey((k) => k + 1);
     } catch (e: any) {
-      setTransferError(e?.message ?? "Gagal transfer ticket.");
+      setTransferError(e?.message ?? "Gagal melempar tiket.");
     } finally {
       setTransferring(false);
     }
@@ -740,7 +749,7 @@ export default function TicketDetailPage() {
 
         {/* ── Page header ── (judul + aksi: PDF, lempar, tutup) */}
         <div data-testid="ticket-header" className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-[1_1_420px]">
             {customer && ticket && !loading ? (
               <>
                 <nav aria-label="Remah roti" className="text-sm text-[var(--k-muted)]">
@@ -761,8 +770,8 @@ export default function TicketDetailPage() {
             ) : ticket ? (
               <>
                 {/* Subjek tiket jadi judul (fitur 1, usulan A); status di lencana bawahnya. */}
-                <h2 className="text-2xl font-bold break-words text-slate-900 [text-wrap:balance]">{ticket.subject}</h2>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-sm text-slate-500">
+                <h1 className="break-words text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)] [text-wrap:balance]">{ticket.subject}</h1>
+                <div className="mt-3 flex flex-wrap items-center gap-2.5 text-sm text-[var(--k-muted)]">
                   <span className="font-mono">{ticket.ticket_number}</span>
                   <StatusBadge status={ticket.status} />
                 </div>
@@ -775,7 +784,7 @@ export default function TicketDetailPage() {
             ) : null}
           </div>
 
-          <div data-testid="ticket-actions" className="flex min-w-0 max-w-full flex-wrap items-start justify-end gap-2">
+          <div data-testid="ticket-actions" className="flex min-w-0 max-w-full flex-wrap items-start gap-2 sm:justify-end">
             {/* Export PDF (fitur 6): superadmin & staf Viriya saja */}
             {!meLoading && internal && ticket && (
               <TicketPdfButton
@@ -789,7 +798,7 @@ export default function TicketDetailPage() {
               type="button"
               onClick={loadAll}
               disabled={busy || loading || commentsLoading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
+              className={HEADER_BTN}
             >
               <RotateCcw className="size-4" />
               Muat ulang
@@ -800,7 +809,7 @@ export default function TicketDetailPage() {
                 type="button"
                 onClick={openTransfer}
                 disabled={busy || transferring}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700 shadow-sm transition-colors hover:bg-indigo-100 disabled:opacity-60"
+                className={HEADER_BTN}
               >
                 <Share2 className="size-4" />
                 Lempar ke Divisi Lain
@@ -811,7 +820,7 @@ export default function TicketDetailPage() {
               type="button"
               onClick={() => router.push("/portal/tickets")}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
+              className={HEADER_BTN}
             >
               <ArrowLeft className="size-4" />
               Kembali
@@ -823,7 +832,7 @@ export default function TicketDetailPage() {
                 type="button"
                 onClick={closeTicket}
                 disabled={busy || closing}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-red-700 disabled:opacity-60"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-60"
               >
                 {closing ? "Menutup…" : "Tutup tiket"}
               </button>
@@ -831,9 +840,15 @@ export default function TicketDetailPage() {
           </div>
         </div>
 
-        {/* Customer: jalur status besar; staf: kartu ringkasan tiket (fitur 1) */}
-        {!loading && ticket && customerView && (
-          <TicketTrack stage={customerView.stage} size="lg" captions={customerView.captions} className="max-w-2xl py-2" />
+        {/* Jalur status besar; staf juga mendapat ringkasan tiket (fitur 1) */}
+        {!loading && ticket && trackView && (
+          <TicketTrack
+            stage={trackView.stage}
+            tone={ticket.is_internal ? "violet" : "petrol"}
+            size="lg"
+            captions={trackView.captions}
+            className="max-w-2xl py-2"
+          />
         )}
         {!loading && ticket && !customer && <TicketFacts facts={facts} onWorkHours={internal ? openWorkHours : undefined} />}
 
@@ -847,11 +862,11 @@ export default function TicketDetailPage() {
 
         {loading ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-            Memuat ticket...
+            Memuat tiket…
           </div>
         ) : !ticket ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-            Ticket tidak ditemukan.
+            Tiket tidak ditemukan.
           </div>
         ) : (
           // Customer: isi + "Tentang tiket ini"; staf: isi + kolom kanan Penugasan → SLA → Riwayat (§6.8).
@@ -937,107 +952,12 @@ export default function TicketDetailPage() {
                 {internal && (
                   <ConversationTabs tab={tab} onChange={setTab} internalCount={countInternal(comments)} />
                 )}
-                {internalTab && (
-                  <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                    <p>Hanya terlihat oleh staf Viriya. Customer tidak melihat dan tidak menerima email catatan ini. Rekan yang disebut mendapat email dan tiketnya muncul di Tiket Saya.</p>
-                    {ticketId && <MentionPicker ticketId={ticketId} selected={mentions} onChange={setMentions} />}
-                  </div>
-                )}
-
-                {/* Composer */}
-                <div className="space-y-3">
-                  {closed && !internal && (
-                    <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                      <span className="mt-0.5 text-base">🔒</span>
-                      <span>
-                        Ticket sudah <strong>Closed</strong>. Anda masih bisa melihat conversation tetapi tidak bisa mengirim pesan.
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Draf AI (G4 fitur 24): hanya balasan publik staf; tidak pernah terkirim sendiri.
-                      Tiket yang sudah ditutup tidak diberi draf (API menolaknya dengan 422). */}
-                  {internal && !internalTab && canSend && !closed && ticketAi?.draft && ticketId && (
-                    <TicketAiDraft
-                      ticketId={Number(ticketId)}
-                      onUse={(html) => {
-                        setChatBody(html);
-                        setAiAssisted(true);
-                      }}
-                      onDiscard={() => setAiAssisted(false)}
-                    />
-                  )}
-
-                  <div
-                    className={cn(
-                      "overflow-hidden rounded-xl border border-slate-200 bg-white",
-                      internalTab && "border-amber-300 bg-amber-50/40",
-                      !canSend && "pointer-events-none opacity-60"
-                    )}
-                  >
-                    <RichTextEditor
-                      compact
-                      value={chatBody}
-                      onChange={setChatBody}
-                      // Mention dengan mengetik "@" (fitur 14): hanya di tab Catatan internal.
-                      mention={
-                        internalTab && ticketId
-                          ? {
-                              load: () => getMentionCandidates(ticketId),
-                              exclude: mentions,
-                              onPick: (u) =>
-                                setMentions((list) => (list.some((m) => m.id === u.id) || list.length >= MAX_MENTIONS ? list : [...list, u])),
-                            }
-                          : undefined
-                      }
-                    />
-                  </div>
-
-                  {internal && !internalTab && ticketId && (
-                    <KbInsertPicker ticketId={ticketId} selected={kbArticles} onChange={setKbArticles} />
-                  )}
-
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex-1">
-                      <AttachmentPicker queue={chatUploads} disabled={busy || !canSend} />
-                    </div>
-                    {/* Pengganti centang "Masih kami kerjakan": PIC/TL memilih jawaban atau kabar sementara. */}
-                    <ReplySendButtons
-                      mode={replyMode({
-                        staff: internal,
-                        noteTab: internalTab,
-                        internalTicket: !!ticket?.is_internal,
-                        countsAsHold: !!ticket?.reply_counts_as_hold,
-                      })}
-                      picName={ticket?.assignee?.name}
-                      busyLabel={sending ? "Mengirim…" : chatUploads.pending > 0 ? "Menunggu lampiran…" : null}
-                      disabled={
-                        busy ||
-                        !canSend ||
-                        sending ||
-                        !chatUploads.ready ||
-                        (stripHtmlToText(chatBody).length === 0 &&
-                          !hasImageTag(chatBody) &&
-                          chatUploads.uploadIds.length === 0)
-                      }
-                      onSend={submitChat}
-                    />
-                  </div>
-
-                  {chatError && (
-                    <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                      <XCircle className="mt-0.5 size-4 shrink-0" />
-                      <span>{chatError}</span>
-                    </div>
-                  )}
-                </div>
-
                 {/* Comment bubbles */}
                 {commentsLoading ? (
                   <div className="py-4 text-center text-sm text-slate-600">Memuat percakapan…</div>
                 ) : shownComments.length === 0 ? (
                   <div className="py-4 text-center text-sm text-slate-600">
-                    {internalTab ? "Belum ada catatan internal." : "Belum ada conversation."}
+                    {internalTab ? "Belum ada catatan internal." : "Belum ada percakapan."}
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -1085,7 +1005,7 @@ export default function TicketDetailPage() {
                             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
                                 <span className="text-sm font-bold text-slate-900">
-                                  {c.user?.name ?? "Unknown"}
+                                  {c.user?.name ?? "Pengguna"}
                                 </span>
                                 <span
                                   className={cn(
@@ -1176,6 +1096,100 @@ export default function TicketDetailPage() {
                     })}
                   </div>
                 )}
+
+                {internalTab && (
+                  <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                    <p>Hanya terlihat oleh staf Viriya. Customer tidak melihat dan tidak menerima email catatan ini. Rekan yang disebut mendapat email dan tiketnya muncul di Tiket Saya.</p>
+                    {ticketId && <MentionPicker ticketId={ticketId} selected={mentions} onChange={setMentions} />}
+                  </div>
+                )}
+
+                {/* Tiket tertutup untuk customer: pemberitahuan di tempat kotak tulis. */}
+                {!canSend && (
+                  <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                    <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <span>Tiket ini sudah ditutup. Percakapan masih bisa dibaca, tetapi pesan baru tidak bisa dikirim.</span>
+                  </div>
+                )}
+
+                {/* Composer */}
+                {canSend && <div className="space-y-3">
+                  {/* Draf AI (G4 fitur 24): hanya balasan publik staf; tidak pernah terkirim sendiri.
+                      Tiket yang sudah ditutup tidak diberi draf (API menolaknya dengan 422). */}
+                  {internal && !internalTab && canSend && !closed && ticketAi?.draft && ticketId && (
+                    <TicketAiDraft
+                      ticketId={Number(ticketId)}
+                      onUse={(html) => {
+                        setChatBody(html);
+                        setAiAssisted(true);
+                      }}
+                      onDiscard={() => setAiAssisted(false)}
+                    />
+                  )}
+
+                  <div
+                    className={cn(
+                      "overflow-hidden rounded-xl border border-slate-200 bg-white",
+                      internalTab && "border-amber-300 bg-amber-50/40",
+                      !canSend && "pointer-events-none opacity-60"
+                    )}
+                  >
+                    <RichTextEditor
+                      compact
+                      value={chatBody}
+                      onChange={setChatBody}
+                      // Mention dengan mengetik "@" (fitur 14): hanya di tab Catatan internal.
+                      mention={
+                        internalTab && ticketId
+                          ? {
+                              load: () => getMentionCandidates(ticketId),
+                              exclude: mentions,
+                              onPick: (u) =>
+                                setMentions((list) => (list.some((m) => m.id === u.id) || list.length >= MAX_MENTIONS ? list : [...list, u])),
+                            }
+                          : undefined
+                      }
+                    />
+                  </div>
+
+                  {internal && !internalTab && ticketId && (
+                    <KbInsertPicker ticketId={ticketId} selected={kbArticles} onChange={setKbArticles} />
+                  )}
+
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex-1">
+                      <AttachmentPicker queue={chatUploads} disabled={busy || !canSend} />
+                    </div>
+                    {/* Pengganti centang "Masih kami kerjakan": PIC/TL memilih jawaban atau kabar sementara. */}
+                    <ReplySendButtons
+                      mode={replyMode({
+                        staff: internal,
+                        noteTab: internalTab,
+                        internalTicket: !!ticket?.is_internal,
+                        countsAsHold: !!ticket?.reply_counts_as_hold,
+                      })}
+                      picName={ticket?.assignee?.name}
+                      busyLabel={sending ? "Mengirim…" : chatUploads.pending > 0 ? "Menunggu lampiran…" : null}
+                      disabled={
+                        busy ||
+                        !canSend ||
+                        sending ||
+                        !chatUploads.ready ||
+                        (stripHtmlToText(chatBody).length === 0 &&
+                          !hasImageTag(chatBody) &&
+                          chatUploads.uploadIds.length === 0)
+                      }
+                      onSend={submitChat}
+                    />
+                  </div>
+
+                  {chatError && (
+                    <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                      <XCircle className="mt-0.5 size-4 shrink-0" />
+                      <span>{chatError}</span>
+                    </div>
+                  )}
+                </div>}
               </div>
             </SectionCard>
 
@@ -1234,15 +1248,15 @@ export default function TicketDetailPage() {
                 <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
               </aside>
             )}
-            {customerView && (
+            {customer && trackView && (
               <CustomerTicketAside
                 productName={ticket.inventory_item?.name ?? ticket.inventory_item_name ?? null}
                 projectName={ticket.project_info?.name ?? null}
                 handlerName={ticket.assignee?.name ?? null}
                 priority={ticket.priority ?? null}
                 createdAt={ticket.created_at}
-                firstReplyAt={customerView.firstReplyAt}
-                articles={customerView.articles}
+                firstReplyAt={trackView.firstReplyAt}
+                articles={trackView.articles}
               />
             )}
           </div>

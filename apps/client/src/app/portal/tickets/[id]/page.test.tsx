@@ -19,6 +19,9 @@ const api = vi.hoisted(() => ({
   extra: {} as Record<string, unknown>,
   calls: [] as string[],
   slaFails: false,
+  comments: [] as Record<string, unknown>[],
+  missing: false,
+  upload: vi.fn(),
 }));
 const ticket = {
   id: 5,
@@ -42,8 +45,9 @@ vi.mock("@/lib/api", () => ({
   apiFetch: (path: string, options?: { method?: string }) => {
     api.calls.push(`${options?.method ?? "GET"} ${path}`);
     if (path === "/auth/me") return Promise.resolve({ user: api.me });
+    if (path === "/portal/tickets/5" && api.missing) return Promise.resolve({ data: null });
     if (path === "/portal/tickets/5") return Promise.resolve({ data: { ...ticket, status: api.status, ...api.extra } });
-    if (path === "/tickets/5/comments") return Promise.resolve({ comments: [] });
+    if (path === "/tickets/5/comments") return Promise.resolve({ comments: api.comments });
     if (path === "/tickets/5/work-hours") return Promise.resolve({ ok: true, data: { work: api.extra.work } });
     if (path === "/portal/tickets/5/sla") {
       return api.slaFails
@@ -52,7 +56,7 @@ vi.mock("@/lib/api", () => ({
     }
     return Promise.resolve({});
   },
-  apiUpload: vi.fn(),
+  apiUpload: (path: string, body: FormData) => api.upload(path, body),
   downloadWithAuth: vi.fn(),
 }));
 vi.mock("@/lib/inbox", () => ({ markTicketRead: () => Promise.resolve(0) }));
@@ -63,11 +67,15 @@ vi.mock("@/hooks/useUploadQueue", () => ({
   useUploadQueue: () => ({ ready: true, pending: 0, uploadIds: [], hold: vi.fn(), clear: vi.fn(), markMissing: vi.fn() }),
 }));
 vi.mock("@/components/portal/RichTextEditor", () => ({
-  default: ({ compact }: { compact?: boolean }) => <textarea aria-label="Balasan" data-compact={String(!!compact)} />,
+  default: ({ compact, value, onChange }: { compact?: boolean; value: string; onChange: (v: string) => void }) => (
+    <textarea aria-label="Balasan" data-compact={String(!!compact)} value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
 }));
-vi.mock("@/components/portal/AttachmentPicker", () => ({ default: () => null }));
+vi.mock("@/components/portal/AttachmentPicker", () => ({ default: () => <div data-testid="pilih-lampiran" /> }));
 vi.mock("@/components/portal/TicketPdfButton", () => ({ TicketPdfButton: () => <button type="button">Unduh PDF</button> }));
-vi.mock("@/components/portal/TicketAssignmentCard", () => ({ default: () => <h3>Penugasan</h3> }));
+vi.mock("@/components/portal/TicketAssignmentCard", () => ({
+  default: ({ canChangePic }: { canChangePic: boolean }) => <h3 data-ganti-pic={String(canChangePic)}>Penugasan</h3>,
+}));
 vi.mock("@/components/portal/TicketSlaCard", () => ({
   default: ({ refreshKey, work }: { refreshKey: number; work?: { minutes: number } | null }) => (
     <p data-testid="sla" data-key={refreshKey} data-work={work?.minutes ?? ""}>
@@ -84,10 +92,16 @@ vi.mock("@/components/portal/TicketHistory", () => ({
 }));
 vi.mock("@/components/ticket-ai/TicketAiSummaryCard", () => ({ default: () => <h3>Ringkasan AI</h3> }));
 vi.mock("@/components/ticket-ai/TicketAiDraft", () => ({ default: () => <div data-testid="draf-ai" /> }));
-vi.mock("@/components/assistant/PreTicketConversation", () => ({ default: () => null }));
-vi.mock("@/components/portal/KbInsertPicker", () => ({ default: () => null }));
-vi.mock("@/components/portal/MentionPicker", () => ({ default: () => null }));
-vi.mock("@/components/portal/ReplySendButtons", () => ({ default: () => <button type="button">Kirim</button> }));
+vi.mock("@/components/assistant/PreTicketConversation", () => ({ default: () => <div data-testid="pra-tiket" /> }));
+vi.mock("@/components/portal/KbInsertPicker", () => ({ default: () => <div data-testid="sisip-artikel" /> }));
+vi.mock("@/components/portal/MentionPicker", () => ({ default: () => <div data-testid="sebut-rekan" /> }));
+vi.mock("@/components/portal/ReplySendButtons", () => ({
+  default: ({ disabled, onSend }: { disabled?: boolean; onSend: (hold: boolean) => void }) => (
+    <button type="button" disabled={disabled} onClick={() => onSend(false)}>
+      Kirim
+    </button>
+  ),
+}));
 
 import TicketDetailPage from "./page";
 
@@ -98,10 +112,17 @@ beforeEach(() => {
   api.extra = {};
   api.calls = [];
   api.slaFails = false;
+  api.comments = [];
+  api.missing = false;
+  api.upload.mockReset().mockResolvedValue({});
 });
 afterEach(() => cleanup());
 
-const before = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+const before = (a: HTMLElement, b: HTMLElement) => {
+  // Simpul yang sudah dilepas React memberi urutan acak: pastikan keduanya masih di halaman.
+  expect([a.isConnected, b.isConnected]).toEqual([true, true]);
+  return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+};
 
 describe("/portal/tickets/[id] staf", () => {
   it("kolom kanan Penugasan → SLA → Riwayat; ringkasan AI di atas percakapan; aksi di samping judul", async () => {
@@ -285,5 +306,214 @@ describe("/portal/tickets/[id] jam pengerjaan", () => {
     await screen.findByRole("heading", { name: "Tentang tiket ini" });
     expect(screen.queryByRole("button", { name: /jam pengerjaan|^Ubah$/i })).toBeNull();
     expect(document.body.textContent).not.toMatch(/jam pengerjaan|3 jam 30 menit/i);
+  });
+});
+
+const comment = (id: number, body: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  ticket_id: 5,
+  user_id: 2,
+  is_internal: false,
+  body: `<p>${body}</p>`,
+  created_at: "2026-12-18T02:00:00Z",
+  user: { id: 2, name: "Andi Engineer", email: "a@x.id", master_role_id: 2 },
+  attachments: [],
+  ...extra,
+});
+const asCustomer = () => {
+  api.me = { id: 9, master_role_id: 3, name: "Budi" };
+};
+
+describe("/portal/tickets/[id] susunan percakapan", () => {
+  it.each(["staf", "customer"])("%s: daftar pesan lebih dulu, lalu kotak tulis, lampiran, dan Kirim", async (who) => {
+    if (who === "customer") asCustomer();
+    api.comments = [comment(1, "Kami cek listener dulu")];
+    render(<TicketDetailPage />);
+
+    // Tunggu peran pengguna dikenali dulu; isi pesan digambar ulang saat itu.
+    if (who === "staf") await screen.findByRole("tablist");
+    else await screen.findByRole("heading", { name: "Tentang tiket ini" });
+    const message = await screen.findByText("Kami cek listener dulu");
+    const editor = screen.getByLabelText("Balasan");
+    expect(before(screen.getByRole("heading", { name: "Percakapan" }), message)).toBe(true);
+    expect(before(message, editor)).toBe(true);
+    expect(before(editor, screen.getByTestId("pilih-lampiran"))).toBe(true);
+    expect(before(editor, screen.getByRole("button", { name: "Kirim" }))).toBe(true);
+    if (who === "staf") expect(before(screen.getByRole("tablist"), message)).toBe(true);
+    else expect(screen.queryByRole("tablist")).toBeNull();
+  });
+
+  it("urutan kolom utama: Ringkasan AI, pra-tiket, Uraian masalah, Lampiran, Percakapan", async () => {
+    render(<TicketDetailPage />);
+    const order = [
+      await screen.findByRole("heading", { name: "Ringkasan AI" }),
+      screen.getByTestId("pra-tiket"),
+      ...["Uraian masalah", "Lampiran", "Percakapan"].map((name) => screen.getByRole("heading", { name })),
+    ];
+    order.slice(1).forEach((el, i) => expect(before(order[i], el)).toBe(true));
+  });
+
+  it("catatan internal: tab, sebut rekan di dekat kotak tulis, terkirim sebagai catatan", async () => {
+    api.aiDraft = true;
+    api.comments = [comment(1, "Balasan publik"), comment(2, "Catatan rahasia", { is_internal: true })];
+    render(<TicketDetailPage />);
+
+    await screen.findByTestId("draf-ai");
+    expect(screen.queryByText("Catatan rahasia")).toBeNull();
+    expect(screen.getByTestId("sisip-artikel")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Catatan internal/ }));
+
+    const note = screen.getByText("Catatan rahasia");
+    const mention = screen.getByTestId("sebut-rekan");
+    expect(screen.queryByText("Balasan publik")).toBeNull();
+    expect(before(note, mention)).toBe(true);
+    expect(before(mention, screen.getByLabelText("Balasan"))).toBe(true);
+    expect(screen.queryByTestId("draf-ai")).toBeNull();
+    expect(screen.queryByTestId("sisip-artikel")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Balasan"), { target: { value: "<p>cek besok</p>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
+    await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
+    const [path, body] = api.upload.mock.calls[0] as [string, FormData];
+    expect(path).toBe("/tickets/5/comments");
+    expect(body.get("body")).toBe("<p>cek besok</p>");
+    expect(body.get("is_internal")).toBe("1");
+  });
+
+  it("customer: balasan terkirim tanpa tanda internal; catatan internal, SLA, dan Draf AI tidak tampil", async () => {
+    asCustomer();
+    api.aiDraft = true;
+    api.comments = [comment(1, "Balasan publik"), comment(2, "Catatan rahasia", { is_internal: true })];
+    render(<TicketDetailPage />);
+
+    await screen.findByText("Balasan publik");
+    fireEvent.change(await screen.findByLabelText("Balasan"), { target: { value: "<p>terima kasih</p>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
+    await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
+    expect((api.upload.mock.calls[0][1] as FormData).has("is_internal")).toBe(false);
+
+    expect(document.body.textContent).not.toMatch(/SLA|jam pengerjaan|catatan/i);
+    for (const id of ["draf-ai", "sebut-rekan", "sisip-artikel", "pra-tiket", "sla"]) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Ringkasan AI" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Unduh PDF|Tutup tiket|Lempar|Kembali/ })).toBeNull();
+    expect(screen.getByTestId("riwayat")).toBeTruthy();
+  });
+
+  it("customer, tiket tertutup: pemberitahuan menggantikan kotak tulis, di bawah pesan", async () => {
+    asCustomer();
+    api.status = "closed";
+    api.comments = [comment(1, "Sudah normal")];
+    render(<TicketDetailPage />);
+
+    await screen.findByRole("heading", { name: "Tentang tiket ini" });
+    const notice = await screen.findByText("Tiket ini sudah ditutup. Percakapan masih bisa dibaca, tetapi pesan baru tidak bisa dikirim.");
+    expect(before(await screen.findByText("Sudah normal"), notice)).toBe(true);
+    expect(screen.queryByLabelText("Balasan")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Kirim" })).toBeNull();
+  });
+});
+
+describe("/portal/tickets/[id] kepala halaman staf", () => {
+  it("judul h1 40 px, nomor tiket, lencana status, dan pelacak besar", async () => {
+    api.extra = { closed_at: null };
+    render(<TicketDetailPage />);
+
+    const title = await screen.findByRole("heading", { level: 1, name: "Koneksi putus" });
+    expect(title.className).toContain("text-[40px]");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const header = screen.getByTestId("ticket-header");
+    expect(within(header).getByText("TCK-5")).toBeTruthy();
+    expect(within(header).getByText("Terbuka")).toBeTruthy();
+    const track = await screen.findByRole("img", { name: "Status: Dikerjakan" });
+    expect(track.dataset.size).toBe("lg");
+    expect(track.dataset.tone).toBe("petrol");
+    expect(within(track).getByText("oleh Andi Engineer")).toBeTruthy();
+  });
+
+  it("tiket internal: pelacak ungu; pesan pelapor sendiri belum dihitung dikerjakan", async () => {
+    api.extra = { is_internal: true, assignee: null, creator: { id: 2, name: "Andi Engineer" }, team_group: { id: 7, name: "RND" } };
+    api.comments = [comment(1, "Tambahan dari pelapor")];
+    render(<TicketDetailPage />);
+
+    await screen.findByText("Tambahan dari pelapor");
+    const track = await screen.findByRole("img", { name: "Status: Diterima" });
+    expect(track.dataset.tone).toBe("violet");
+    expect(screen.queryByRole("heading", { name: "SLA tiket ini" })).toBeNull();
+  });
+
+  it("hanya Tutup tiket yang berwarna penuh; semua aksi tetap ada dan bekerja", async () => {
+    api.extra = { can_transfer: true, can_change_pic: true };
+    render(<TicketDetailPage />);
+    const actions = await screen.findByTestId("ticket-actions");
+
+    const close = await within(actions).findByRole("button", { name: "Tutup tiket" });
+    expect(close.className).toContain("bg-red-600");
+    for (const name of ["Muat ulang", "Lempar ke Divisi Lain", "Kembali"]) {
+      const cls = within(actions).getByRole("button", { name }).className;
+      expect(cls).toContain("bg-white");
+      expect(cls).toContain("rounded-[10px]");
+    }
+    expect(within(actions).getByRole("button", { name: "Unduh PDF" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Penugasan" }).dataset.gantiPic).toBe("true");
+
+    fireEvent.click(within(actions).getByRole("button", { name: "Kembali" }));
+    expect(router.push).toHaveBeenCalledWith("/portal/tickets");
+
+    api.calls = [];
+    fireEvent.click(within(actions).getByRole("button", { name: "Muat ulang" }));
+    await waitFor(() => expect(api.calls).toContain("GET /tickets/5/comments"));
+    await waitFor(() => expect((within(actions).getByRole("button", { name: "Tutup tiket" }) as HTMLButtonElement).disabled).toBe(false));
+
+    fireEvent.click(within(actions).getByRole("button", { name: "Tutup tiket" }));
+    await waitFor(() => expect(api.calls).toContain("PATCH /tickets/5/close"));
+    await waitFor(() => expect(screen.queryByText("Menutup tiket…")).toBeNull());
+
+    fireEvent.click(await within(actions).findByRole("button", { name: "Lempar ke Divisi Lain" }));
+    expect(await screen.findByRole("dialog", { name: "Lempar Tiket ke Divisi Lain" })).toBeTruthy();
+    expect(api.calls).toContain("GET /portal/transfer-targets/5");
+  });
+
+  it("tanpa izin: Tutup tiket dan Lempar tidak tampil, Ganti PIC tidak diizinkan", async () => {
+    api.extra = { can_close: false, can_transfer: false, can_change_pic: false };
+    render(<TicketDetailPage />);
+
+    expect((await screen.findByRole("heading", { name: "Penugasan" })).dataset.gantiPic).toBe("false");
+    expect(screen.queryByRole("button", { name: /Tutup tiket|Lempar/ })).toBeNull();
+  });
+});
+
+describe("/portal/tickets/[id] teks Indonesia", () => {
+  const english = /conversation|ticket |\bclosed\b|attachment/i;
+
+  it("memuat, lalu percakapan kosong", async () => {
+    render(<TicketDetailPage />);
+    expect(screen.getByText("Memuat tiket…")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(english);
+
+    expect(await screen.findByText("Belum ada percakapan.")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(english);
+  });
+
+  it("tidak ditemukan", async () => {
+    api.missing = true;
+    render(<TicketDetailPage />);
+    expect((await screen.findAllByText("Tiket tidak ditemukan.")).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(english);
+  });
+
+  it("tertutup", async () => {
+    asCustomer();
+    api.status = "closed";
+    render(<TicketDetailPage />);
+    await screen.findByText(/Tiket ini sudah ditutup\./);
+    expect(document.body.textContent).not.toMatch(english);
+  });
+
+  it("judul kartu bukan huruf kapital semua", async () => {
+    render(<TicketDetailPage />);
+    const title = await screen.findByRole("heading", { name: "Percakapan" });
+    expect(title.className).toContain("text-base");
+    expect(title.className).toContain("font-bold");
+    expect(title.className).not.toMatch(/uppercase|tracking-widest/);
   });
 });
