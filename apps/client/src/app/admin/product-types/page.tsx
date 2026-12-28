@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Package, Building2, PackagePlus, List, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Package } from "lucide-react";
 import { getOrganizations } from "@/lib/organizations";
 import {
   getInventoryItemsByOrg,
@@ -10,7 +10,9 @@ import {
   getMasterProducts,
   type InventoryItem,
 } from "@/lib/inventory-items";
-import { PageHead, SectionCard, Field, adminInput, adminPrimaryBtn, RowIcon } from "@/components/admin/ui";
+import { PageHead, StatCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
+import { SlideOver } from "@/components/admin/SlideOver";
+import { cn } from "@/lib/utils";
 
 type Org = { id: number; name: string };
 type MasterProduct = { id: number; name: string; product_type: string; is_active: boolean };
@@ -21,131 +23,274 @@ export default function ProductTypesPage() {
 
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [masters, setMasters] = useState<MasterProduct[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true); // daftar organisasi dan katalog
+  const [listStatus, setListStatus] = useState<"loading" | "ready" | "failed">("loading");
+  // Organisasi yang sedang ditampilkan: jawaban lama yang datang terlambat diabaikan.
+  const shownOrgId = useRef<number | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState(""); // pesan berhasil di halaman
 
+  // panel "Tambah produk ke organisasi": isian disimpan di sini, jadi tetap ada walau panel ditutup
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [selectedMasterId, setSelectedMasterId] = useState<number | "">("");
   const [assignActive, setAssignActive] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
-    setError("");
-
-    Promise.all([getOrganizations(), getMasterProducts()])
-      .then(([orgRes, masterRes]: any) => {
-        const orgRows = Array.isArray(orgRes) ? orgRes : orgRes;
+    (async () => {
+      try {
+        const [orgRows, masterRes] = await Promise.all([getOrganizations(), getMasterProducts()]);
         setOrgs(orgRows);
-        if (orgRows?.length && !orgId) setOrgId(orgRows[0].id);
-
+        if (orgRows.length > 0) setOrgId(orgRows[0].id);
         setMasters(masterRes?.data ?? []);
-      })
-      .catch((e) => setError(e?.message ?? "Gagal load data"))
-      .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Gagal memuat data.");
+        setListStatus("failed");
+      } finally {
+        setLoading(false);
+      }
+    })();
   }, []);
 
   const selectedOrg = useMemo(() => orgs.find((o) => o.id === orgId) ?? null, [orgs, orgId]);
 
-  async function reloadItems() {
-    if (!orgId) return;
-    setError("");
-    const json = await getInventoryItemsByOrg(orgId);
+  async function loadItems(id: number) {
+    const json = await getInventoryItemsByOrg(id);
+    if (shownOrgId.current !== id) return;
     setItems(json.data ?? []);
+    setListStatus("ready");
   }
 
   useEffect(() => {
     if (!orgId) return;
-    reloadItems().catch((e) => setError(e?.message ?? "Gagal load inventory items"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    shownOrgId.current = orgId;
+    setItems([]);
+    setListStatus("loading");
+    setError("");
+    setNotice("");
+    loadItems(orgId).catch((e: unknown) => {
+      if (shownOrgId.current !== orgId) return;
+      setError(e instanceof Error ? e.message : "Gagal memuat produk organisasi.");
+      setListStatus("failed");
+    });
   }, [orgId]);
+
+  async function reloadAfterChange() {
+    if (!orgId) return;
+    try {
+      await loadItems(orgId);
+    } catch (e) {
+      if (shownOrgId.current === orgId) setError(e instanceof Error ? e.message : "Gagal memuat ulang produk organisasi.");
+    }
+  }
+
+  function openPanel() {
+    setFormError("");
+    setNotice("");
+    setPanelOpen(true);
+  }
+
+  // Selama menyimpan panel tetap terbuka, supaya pesan galatnya tidak luput.
+  function closePanel() {
+    if (!submitting) setPanelOpen(false);
+  }
 
   async function onAssign() {
     if (!orgId) return;
-    if (!selectedMasterId) return setError("Pilih master product terlebih dahulu");
+    if (!selectedMasterId) return setFormError("Pilih produk dulu.");
     setSubmitting(true);
-    setError("");
+    setFormError("");
 
     try {
       await createInventoryItem(orgId, {
         master_product_id: Number(selectedMasterId),
         is_active: assignActive,
       });
-      setSelectedMasterId("");
-      setAssignActive(true);
-      await reloadItems();
-    } catch (e: any) {
-      setError(e?.message ?? "Gagal assign product");
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : "Gagal menambahkan produk.");
+      return;
     } finally {
       setSubmitting(false);
     }
-  }
 
-  async function onDelete(id: number) {
-    if (!confirm("Yakin delete item ini?")) return;
+    // Sudah tersimpan: tutup panel dulu, supaya gagal memuat daftar tidak mengundang simpan dua kali.
+    setPanelOpen(false);
     setError("");
-    try {
-      await deleteInventoryItem(id);
-      await reloadItems();
-    } catch (e: any) {
-      setError(e?.message ?? "Gagal delete");
-    }
+    setNotice(`${masters.find((m) => m.id === selectedMasterId)?.name ?? "Produk"} berhasil ditambahkan ke ${selectedOrg?.name}.`);
+    setSelectedMasterId("");
+    setAssignActive(true);
+    await reloadAfterChange();
   }
 
-  if (loading) return <div className="py-10 text-center text-sm text-slate-400">Loading...</div>;
+  async function onDelete(it: InventoryItem) {
+    if (!window.confirm(`Hapus ${it.name} dari ${selectedOrg?.name}? Tindakan ini tidak bisa dibatalkan.`)) return;
+    setError("");
+    setNotice("");
+    try {
+      await deleteInventoryItem(it.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menghapus produk.");
+      return;
+    }
+    await reloadAfterChange();
+  }
+
+  const needsOrg = !loading && !orgId;
 
   return (
-    <div className="space-y-6">
-      <PageHead
-        icon={<Package className="size-5" />}
-        title="Inventory Items"
-        subtitle="Assign master product ke organisasi"
-      />
+    <>
+      <div className="space-y-6">
+        <PageHead
+          title="Produk organisasi"
+          subtitle="Produk yang dipakai tiap organisasi."
+          action={
+            <div className="flex flex-col gap-1.5 sm:items-end">
+              <button
+                type="button"
+                className={adminPrimaryBtn}
+                onClick={openPanel}
+                disabled={!orgId}
+                aria-describedby={needsOrg ? "org-product-add-hint" : undefined}
+              >
+                Tambah produk ke organisasi
+              </button>
+              {needsOrg ? (
+                <p id="org-product-add-hint" className="text-sm text-[var(--k-muted)]">
+                  Pilih organisasi dulu.
+                </p>
+              ) : null}
+            </div>
+          }
+        />
 
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatCard
+            icon={<Package className="size-5" />}
+            tone="teal"
+            value={listStatus === "ready" ? items.length : "–"}
+            label="Produk di organisasi ini"
+          />
         </div>
-      )}
 
-      {/* Select Organization */}
-      <SectionCard icon={<Building2 className="size-4" />} title="Select Organization">
-        {orgs.length === 0 ? (
-          <div className="text-sm text-slate-400">
-            No organizations. Buat organization dulu di menu Organizations.
+        {notice ? (
+          <div role="status" className="rounded-[10px] bg-[var(--k-petrol-2)] px-4 py-3 text-sm font-semibold text-[var(--k-petrol)]">
+            {notice}
           </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-4">
-            <select
-              className={`${adminInput} sm:max-w-xs`}
-              value={orgId ?? ""}
-              onChange={(e) => setOrgId(Number(e.target.value))}
-            >
-              {orgs.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name} (ID: {o.id})
-                </option>
+        ) : null}
+        {error ? (
+          <div role="alert" className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        {/* Saringan */}
+        {orgs.length > 0 ? (
+          <div className="sm:w-72">
+            <Field label="Organisasi" htmlFor="org-products-org">
+              <select
+                id="org-products-org"
+                className={adminInput}
+                value={orgId ?? ""}
+                onChange={(e) => setOrgId(Number(e.target.value))}
+              >
+                {orgs.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        ) : null}
+
+        {/* Daftar */}
+        <div className="border-t-2 border-[var(--k-ink)]">
+          {items.length === 0 ? (
+            <p className="border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
+              {listStatus === "failed"
+                ? "Daftar produk belum bisa ditampilkan."
+                : needsOrg
+                ? "Belum ada organisasi. Tambah dulu di halaman Organisasi."
+                : listStatus === "loading"
+                ? "Memuat…"
+                : "Belum ada produk di organisasi ini. Tambah produk pertama."}
+            </p>
+          ) : (
+            <ul>
+              {items.map((it) => (
+                <li
+                  key={it.id}
+                  className="flex flex-col gap-3 border-b border-[var(--k-line)] py-4 sm:flex-row sm:items-center sm:gap-5"
+                >
+                  <div className="min-w-0 sm:flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="min-w-0 break-words text-[15px] font-bold text-[var(--k-ink)]">{it.name}</span>
+                      <span
+                        className={cn(
+                          "inline-block rounded-full px-3 py-1 text-[13px] font-bold",
+                          it.is_active ? "bg-[var(--k-petrol-2)] text-[var(--k-petrol)]" : "bg-slate-100 text-slate-700"
+                        )}
+                      >
+                        {it.is_active ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-[var(--k-muted)]">{`Jenis: ${it.product_type}`}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={cn(adminGhostBtn, "border-[var(--k-line)] text-[var(--k-signal)] hover:bg-red-50")}
+                      aria-label={`Hapus ${it.name}`}
+                      onClick={() => onDelete(it)}
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                </li>
               ))}
-            </select>
-            {selectedOrg && (
-              <p className="text-sm text-slate-500">
-                Terpilih: <span className="font-semibold text-teal-700">{selectedOrg.name}</span>
-              </p>
-            )}
-          </div>
-        )}
-      </SectionCard>
+            </ul>
+          )}
+        </div>
+      </div>
 
-      {/* Assign master product ke organisasi */}
-      <SectionCard icon={<PackagePlus className="size-4" />} iconTone="amber" title="Assign Produk ke Organisasi">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Master product">
+      <SlideOver
+        open={panelOpen}
+        title="Tambah produk ke organisasi"
+        onClose={closePanel}
+        footer={
+          <>
+            {formError ? (
+              <p role="alert" className="w-full rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {formError}
+              </p>
+            ) : null}
+            <button type="button" className={adminGhostBtn} onClick={closePanel} disabled={submitting}>
+              Batal
+            </button>
+            <button
+              type="button"
+              className={adminPrimaryBtn}
+              onClick={onAssign}
+              disabled={submitting || !orgId || !selectedMasterId}
+            >
+              {submitting ? "Menyimpan…" : "Simpan"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--k-muted)]">
+            Untuk organisasi <b className="text-[var(--k-ink)]">{selectedOrg?.name}</b>
+          </p>
+          <Field label="Produk" htmlFor="org-product-master">
             <select
+              id="org-product-master"
               className={adminInput}
               value={selectedMasterId}
               onChange={(e) => setSelectedMasterId(e.target.value ? Number(e.target.value) : "")}
             >
-              <option value="">— Pilih master product —</option>
+              <option value="">Pilih produk</option>
               {masters
                 .filter((m) => m.is_active)
                 .map((m) => (
@@ -155,75 +300,17 @@ export default function ProductTypesPage() {
                 ))}
             </select>
           </Field>
-          <Field label="Status">
-            <label className="flex h-10 items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                className="size-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500/30"
-                checked={assignActive}
-                onChange={(e) => setAssignActive(e.target.checked)}
-              />{" "}
-              Active
-            </label>
-          </Field>
+          <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--k-ink)]">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--k-petrol)]"
+              checked={assignActive}
+              onChange={(e) => setAssignActive(e.target.checked)}
+            />
+            Aktif
+          </label>
         </div>
-        <button
-          onClick={onAssign}
-          disabled={submitting || !orgId || !selectedMasterId}
-          className={`${adminPrimaryBtn} mt-4`}
-        >
-          <PackagePlus className="size-4" />
-          {submitting ? "Assigning..." : "Assign Product"}
-        </button>
-      </SectionCard>
-
-      {/* List */}
-      <SectionCard
-        icon={<List className="size-4" />}
-        title="List"
-        subtitle={orgId ? `${items.length} item` : undefined}
-      >
-        {items.length === 0 ? (
-          <div className="py-6 text-center text-sm text-slate-400">No items for this organization</div>
-        ) : (
-          <div className="space-y-2">
-            {items.map((it) => (
-              <div
-                key={it.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"
-              >
-                <div className="flex items-center gap-3">
-                  <RowIcon icon={<Package className="size-4" />} tone="amber" />
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-slate-900">{it.name}</span>
-                      <span
-                        className={
-                          it.is_active
-                            ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-600"
-                            : "rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500"
-                        }
-                      >
-                        {it.is_active ? "Active" : "Inactive"}
-                      </span>
-                    </div>
-                    <div className="text-xs text-slate-400">
-                      ID: {it.id} · OrgID: {it.organization_id} · Type: {it.product_type}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => onDelete(it.id)}
-                  className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                  aria-label="Delete"
-                >
-                  <Trash2 className="size-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </SectionCard>
-    </div>
+      </SlideOver>
+    </>
   );
 }
