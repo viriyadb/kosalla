@@ -6,6 +6,7 @@ use App\Models\Scopes\ExcludeInternalTickets;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use App\Services\Assignment\PicPicker;
 use App\Services\Assignment\TicketAssignmentService;
 use Illuminate\Support\Facades\DB;
 
@@ -32,7 +33,7 @@ class TicketWorkHoursService
         if ($this->assignment->closeRole($user, $ticket) === null) {
             return ['status' => 403, 'message' => 'Hanya PIC, Team Lead divisi, atau admin yang bisa mengisi jam pengerjaan.'];
         }
-        if ($this->assignment->isClosed($ticket)) {
+        if ($this->isLocked($ticket)) {
             return ['status' => 422, 'message' => 'Jam pengerjaan hanya bisa diisi sebelum tiket ditutup.'];
         }
         if ($ticket->is_internal) {
@@ -40,6 +41,23 @@ class TicketWorkHoursService
         }
 
         return null;
+    }
+
+    /**
+     * Terkunci sejak tiket ditutup, dan tetap terkunci walau statusnya berubah lagi
+     * lewat jalur lama PATCH /tickets/{id}/status: tiket yang pernah ditutup tidak
+     * boleh dibuka hanya untuk mengganti jam yang menentukan penilaian SLA.
+     */
+    private function isLocked(Ticket $ticket): bool
+    {
+        if ($ticket->closed_at !== null) {
+            return true;
+        }
+        if (in_array(strtolower(trim((string) $ticket->status)), PicPicker::CLOSED_STATUSES, true)) {
+            return true;
+        }
+
+        return TicketEvent::query()->where('ticket_id', $ticket->getKey())->where('type', TicketEvent::CLOSED)->exists();
     }
 
     /**

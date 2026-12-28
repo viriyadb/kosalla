@@ -27,7 +27,12 @@ class TicketWorkHoursController extends Controller
         $today = Carbon::now(self::TZ)->toDateString();
         $max = TicketWorkHoursService::MAX_MINUTES;
         $data = $request->validate([
-            'minutes'   => ['required', 'integer', 'min:1', "max:{$max}"],
+            // "integer" bawaan menerima true dan "1.0"; di sini hanya bilangan bulat sungguhan.
+            'minutes'   => ['bail', 'required', function (string $attribute, mixed $value, \Closure $fail) {
+                if (!is_int($value) && !(is_string($value) && ctype_digit($value))) {
+                    $fail('Lama pengerjaan harus berupa angka menit.');
+                }
+            }, 'integer', 'min:1', "max:{$max}"],
             'work_date' => ['nullable', 'date_format:Y-m-d', "before_or_equal:{$today}"],
             'note'      => ['nullable', 'string', 'max:500'],
         ], [

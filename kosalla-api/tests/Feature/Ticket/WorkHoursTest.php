@@ -263,6 +263,54 @@ class WorkHoursTest extends ApiTestCase
         );
     }
 
+    public function test_tiket_yang_pernah_ditutup_tetap_terkunci_walau_statusnya_berubah_lagi(): void
+    {
+        // Jalur lama PATCH /tickets/{id}/status bisa membuka tiket tertutup: jam tetap terkunci.
+        $this->fill($this->andi, ['minutes' => 300])->assertOk();
+        TicketEvent::record($this->ticket, TicketEvent::CLOSED, ['actor_id' => $this->andi->id]);
+        $this->ticket->forceFill(['status' => 'open', 'closed_at' => null])->save();
+        TicketEvent::record($this->ticket, TicketEvent::REOPENED, ['actor_id' => $this->andi->id]);
+
+        $this->fill($this->andi, ['minutes' => 200])->assertStatus(422)->assertJsonPath('message', self::CLOSED);
+        $this->fill($this->admin, ['minutes' => 200])->assertStatus(422);
+        $this->remove($this->andi)->assertStatus(422);
+        $this->assertSame(300, $this->ticket->fresh()->work_minutes);
+        $this->assertFalse(app(TicketWorkHoursService::class)->canSet($this->andi, $this->ticket->fresh()));
+    }
+
+    public function test_tanggal_tutup_terisi_atau_ejaan_status_lain_juga_terkunci(): void
+    {
+        // closed_at terisi tetapi status bukan "closed" (data balapan lama).
+        $this->ticket->forceFill(['status' => 'in_progress', 'closed_at' => now()])->save();
+        $this->fill($this->andi, ['minutes' => 60])->assertStatus(422)->assertJsonPath('message', self::CLOSED);
+
+        foreach (['CLOSED', 'close', ' closed '] as $status) {
+            $this->ticket->forceFill(['status' => $status, 'closed_at' => null])->save();
+            $this->fill($this->andi, ['minutes' => 60])->assertStatus(422);
+        }
+        $this->assertNull($this->ticket->fresh()->work_minutes);
+    }
+
+    public function test_menit_harus_bilangan_bulat_sungguhan(): void
+    {
+        foreach ([true, 1.5, '1.5', -5, [60], 'abc', null] as $bad) {
+            $this->fill($this->andi, ['minutes' => $bad])->assertStatus(422);
+        }
+        $this->assertNull($this->ticket->fresh()->work_minutes);
+        $this->assertSame(0, $this->workEvents()->count());
+
+        $this->fill($this->andi, ['minutes' => '90'])->assertOk();
+        $this->assertSame(90, $this->ticket->fresh()->work_minutes);
+    }
+
+    public function test_pic_yang_diganti_tidak_bisa_lagi_mengisi(): void
+    {
+        $this->ticket->forceFill(['assigned_to' => $this->dina->id])->save();
+
+        $this->fill($this->andi, ['minutes' => 60])->assertStatus(403)->assertJsonPath('message', self::FORBIDDEN);
+        $this->fill($this->dina, ['minutes' => 60])->assertOk();
+    }
+
     public function test_label_lama_pengerjaan(): void
     {
         $this->assertSame('30 menit', TicketWorkHoursService::label(30));
