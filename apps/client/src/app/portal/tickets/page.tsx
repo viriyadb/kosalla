@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { ReportPdfDialog } from "@/components/portal/ReportPdfDialog";
 import CustomerTicketList from "@/components/portal/tickets/CustomerTicketList";
@@ -21,6 +21,9 @@ type Paginated<T> = {
   /** hitungan seluruh tiket yang cocok (organisasi + tahun), tidak terpotong per_page */
   stage_counts?: { berjalan: number; selesai: number; semua: number };
 };
+
+/** Jeda setelah ketikan terakhir di kotak cari sebelum daftar dimuat ulang. */
+const SEARCH_DELAY_MS = 300;
 
 type MeUser = { master_role_id?: number | null; master_role?: string | null };
 
@@ -88,7 +91,9 @@ function StaffTickets() {
   const [canExport, setCanExport] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
 
-  const didInitRef = useRef(false);
+  // Kata cari terbaru (dibaca saat permintaan dikirim) dan jeda ketikan yang masih berjalan.
+  const searchRef = useRef("");
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Nomor permintaan terakhir: jawaban lama yang datang terlambat diabaikan.
   const statsSeqRef = useRef(0);
   const listSeqRef = useRef(0);
@@ -147,17 +152,24 @@ function StaffTickets() {
     tab?: ListStage;
     page?: number;
     rows?: number;
-    search?: string;
     org?: number | "";
     year?: number | "";
   } = {}) {
     const _tab = opts.tab ?? activeTab;
-    const _page = opts.page ?? currentPage;
+    let _page = opts.page ?? currentPage;
     const _perPage = opts.rows ?? perPage;
-    const _q = opts.search ?? q;
+    const _q = searchRef.current;
     const _orgId = opts.org !== undefined ? opts.org : orgId;
     const _year = opts.year !== undefined ? opts.year : year;
     const seq = ++listSeqRef.current;
+
+    if (searchTimerRef.current) {
+      // Kata cari baru belum sempat dimuat: ikut permintaan ini, mulai dari halaman 1.
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+      _page = 1;
+      setCurrentPage(1);
+    }
 
     setLoading(true);
     setError("");
@@ -177,7 +189,10 @@ function StaffTickets() {
       setYearOptions(years);
       if (_year !== "" && !years.includes(_year)) {
         // Tahun terpilih tidak ada di organisasi ini: kembali ke "Semua tahun" dan muat ulang.
-        handleYearChange("", _orgId);
+        setYear("");
+        setCurrentPage(1);
+        loadTickets({ ...opts, year: "", page: 1 });
+        loadStats(_orgId, "");
         return;
       }
 
@@ -205,11 +220,39 @@ function StaffTickets() {
   }
 
   // Ganti tahun: daftar kembali ke halaman 1, angka dan hitungan tab ikut tahun yang sama.
-  function handleYearChange(next: number | "", org: number | "" = orgId) {
+  function handleYearChange(next: number | "") {
     setYear(next);
     setCurrentPage(1);
-    loadTickets({ year: next, page: 1, org });
-    loadStats(org, next);
+    loadTickets({ year: next, page: 1 });
+    loadStats(orgId, next);
+  }
+
+  // Ganti organisasi: "" = semua organisasi (lintas-org untuk viriyastaff).
+  function handleOrganizationChange(next: number | "") {
+    setOrgId(next);
+    setCurrentPage(1);
+    loadTickets({ org: next, page: 1 });
+    loadStats(next);
+  }
+
+  function handlePageChange(next: number) {
+    setCurrentPage(next);
+    loadTickets({ page: next });
+  }
+
+  // Jumlah baris berubah: mulai lagi dari halaman 1 supaya tidak jatuh di halaman kosong.
+  function handlePerPageChange(rows: number) {
+    setPerPage(rows);
+    setCurrentPage(1);
+    loadTickets({ rows, page: 1 });
+  }
+
+  // Cari di server, dari halaman 1 (lihat loadTickets), setelah ketikan berhenti sejenak.
+  function handleSearchChange(next: string) {
+    setQ(next);
+    searchRef.current = next;
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => loadTickets(), SEARCH_DELAY_MS);
   }
 
   // Tab change: reset page to 1 and reload immediately with new tab
@@ -232,43 +275,19 @@ function StaffTickets() {
 
   // Init: load stats + tickets in parallel
   useEffect(() => {
-    Promise.all([loadStats(), loadTickets()]).finally(() => {
-      didInitRef.current = true;
-    });
+    loadStats();
+    loadTickets();
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    if (!didInitRef.current) return;
-    // orgId === "" = "All Organizations" → tetap fetch (lintas-org untuk viriyastaff)
-    loadTickets({ org: orgId });
-    loadStats(orgId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orgId]);
-
-  useEffect(() => {
-    if (!didInitRef.current) return;
-    loadTickets({ page: currentPage, rows: perPage });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage, perPage]);
-
-  // Client-side search filter
-  const filtered = useMemo(() => {
-    const qq = q.trim().toLowerCase();
-    return tickets.filter((t) => {
-      if (!qq) return true;
-      return (
-        t.subject?.toLowerCase().includes(qq) ||
-        String(t.id).includes(qq) ||
-        t.ticket_number?.toLowerCase().includes(qq)
-      );
-    });
-  }, [tickets, q]);
 
   return (
     <>
       <StaffTicketList
-        rows={filtered}
+        rows={tickets}
         loading={loading}
         error={error}
         onRetry={() => {
@@ -283,23 +302,19 @@ function StaffTickets() {
         organizations={orgOptions}
         organizationId={orgId}
         organizationName={orgName}
-        onOrganizationChange={setOrgId}
+        onOrganizationChange={handleOrganizationChange}
         years={yearOptions}
         year={year}
-        onYearChange={(y) => handleYearChange(y)}
+        onYearChange={handleYearChange}
         search={q}
-        onSearchChange={setQ}
+        onSearchChange={handleSearchChange}
         page={currentPage}
         lastPage={totalPages}
         total={totalRows}
         perPage={perPage}
         pageRows={tickets.length}
-        onPageChange={setCurrentPage}
-        onPerPageChange={(n) => {
-          // Jumlah baris berubah: mulai lagi dari halaman 1 supaya tidak jatuh di halaman kosong.
-          setPerPage(n);
-          setCurrentPage(1);
-        }}
+        onPageChange={handlePageChange}
+        onPerPageChange={handlePerPageChange}
         canExport={canExport}
         onExport={() => setPdfOpen(true)}
         onReload={() => loadTickets()}

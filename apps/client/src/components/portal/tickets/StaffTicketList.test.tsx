@@ -72,17 +72,50 @@ describe("StaffTicketList", () => {
     });
 
     expect(line(1).textContent).toContain("Gateway");
-    expect(line(1).textContent).toContain("PT Satu · TCK-1. PIC: Andi Engineer");
+    expect(line(1).textContent).toContain("PT Satu · TCK-1 · dibuat 20 Des 2026. PIC: Andi Engineer");
     const late = within(line(1)).getByText("Lewat 2j 05m");
     expect(late.className).toContain("--k-signal");
     expect(within(line(1)).getByRole("img", { name: "Status: Dikerjakan" }).getAttribute("data-tone")).toBe("late");
 
-    expect(line(2).textContent).toContain("PT Satu · TCK-2. Belum ada PIC");
+    expect(line(2).textContent).toContain("PT Satu · TCK-2 · dibuat 20 Des 2026. Belum ada PIC");
     expect(within(line(2)).getByText("35 mnt lagi")).toBeTruthy();
     expect(within(line(2)).getByRole("img", { name: "Status: Diterima" }).getAttribute("data-tone")).toBe("petrol");
     expect(within(line(3)).getByText("Giliran customer")).toBeTruthy();
     expect(within(line(4)).getByText("Tanpa SLA")).toBeTruthy();
     expect(container.querySelector("table")).toBeNull();
+  });
+
+  it("baris memuat produk (kolom yang sama dengan tabel lama) dan tanggal dibuat", () => {
+    setup({
+      rows: [
+        row({ id: 1, created_at: "2026-12-17T03:00:00Z", inventory_item: { id: 7, name: "Router X" }, category: "Jaringan" }),
+        row({ id: 2, inventory_item_name: "Switch Y" }),
+        row({ id: 3, category: "Jaringan" }),
+        row({ id: 4, category: "" }),
+      ],
+    });
+    expect(line(1).textContent).toContain("PT Satu · TCK-1 · Router X · dibuat 17 Des 2026. Belum ada PIC");
+    expect(line(2).textContent).toContain("TCK-1 · Switch Y · dibuat");
+    expect(line(3).textContent).toContain("TCK-1 · Jaringan · dibuat");
+    expect(line(4).textContent).toContain("TCK-1 · dibuat");
+  });
+
+  it("selama memuat halaman berikutnya bilah halaman tetap terpasang dan tombolnya nonaktif", () => {
+    const { props, rerender } = setup({ page: 2 });
+    const next = screen.getByRole("button", { name: "Halaman berikutnya" }) as HTMLButtonElement;
+    const prev = screen.getByRole("button", { name: "Halaman sebelumnya" }) as HTMLButtonElement;
+    const show = screen.getByLabelText("Tampilkan");
+    expect([prev.disabled, next.disabled]).toEqual([false, false]);
+    expect(screen.getByText("26–50 dari 250 tiket")).toBeTruthy();
+
+    rerender(<StaffTicketList {...props} page={3} loading />);
+    // elemen yang sama, bukan dipasang ulang
+    expect(screen.getByRole("button", { name: "Halaman berikutnya" })).toBe(next);
+    expect(screen.getByRole("button", { name: "Halaman sebelumnya" })).toBe(prev);
+    expect(screen.getByLabelText("Tampilkan")).toBe(show);
+    expect([prev.disabled, next.disabled]).toEqual([true, true]);
+    // rentang halaman baru belum diketahui
+    expect(screen.queryByText(/dari 250 tiket/)).toBeNull();
   });
 
   it("tiket selesai tidak menampilkan label SLA, juga bila tahap hanya diketahui dari status", () => {

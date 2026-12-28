@@ -22,6 +22,9 @@ export type StaffTicketRow = {
   first_response_at?: string | null;
   priority?: string | null;
   organization?: { id: number; name: string } | null;
+  inventory_item?: { id: number; name: string } | null;
+  inventory_item_name?: string | null;
+  category?: string | null;
   stage?: TicketStage;
   /** Hanya dikirim API untuk staf. */
   sla?: RunningSla | null;
@@ -31,7 +34,7 @@ export type StaffTicketRow = {
 export type StaffTicketStats = { open: number; closed: number; avgResponseMs: number | null };
 
 export type StaffTicketListProps = {
-  /** Baris yang tampil, sudah disaring kotak cari. */
+  /** Baris halaman ini, apa adanya dari API (pencarian dikerjakan server). */
   rows: StaffTicketRow[];
   loading: boolean;
   error: string;
@@ -55,7 +58,7 @@ export type StaffTicketListProps = {
   lastPage: number;
   total: number;
   perPage: number;
-  /** Banyaknya tiket di halaman ini sebelum disaring kotak cari. */
+  /** Banyaknya tiket di halaman ini. */
   pageRows: number;
   onPageChange: (page: number) => void;
   onPerPageChange: (n: number) => void;
@@ -86,12 +89,21 @@ function Figure({ value, label }: { value: string; label: string }) {
   );
 }
 
+/** "17 Des 2026"; kosong bila tanggal tidak terbaca. */
+function createdLabel(value: string): string {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `dibuat ${d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`;
+}
+
 function Row({ t }: { t: StaffTicketRow }) {
   const stage = t.stage ?? ticketStage(t);
   const done = stage === "selesai";
   const sla = slaLabel(t.sla);
   const late = !done && sla.tone === "late";
   const priority = (t.priority ?? "").trim().toLowerCase();
+  const product = t.inventory_item?.name || t.inventory_item_name || t.category;
+  const created = createdLabel(t.created_at);
 
   return (
     <Link
@@ -102,7 +114,9 @@ function Row({ t }: { t: StaffTicketRow }) {
         <span className="break-words text-base font-bold">{t.subject}</span>
         <span className="break-words text-[13.5px] text-[var(--k-muted)]">
           {t.organization?.name ? `${t.organization.name} · ` : ""}
-          <span>{t.ticket_number ?? `#${t.id}`}</span>. {t.pic_name ? `PIC: ${t.pic_name}` : "Belum ada PIC"}
+          <span>{t.ticket_number ?? `#${t.id}`}</span>
+          {product ? ` · ${product}` : ""}
+          {created ? ` · ${created}` : ""}. {t.pic_name ? `PIC: ${t.pic_name}` : "Belum ada PIC"}
         </span>
         {HIGH_PRIORITY.includes(priority) && (
           <span className="mt-0.5 w-fit rounded-full bg-[#fbe9e5] px-2.5 py-0.5 text-[13px] font-bold text-[#8f2a18]">
@@ -255,7 +269,8 @@ export default function StaffTicketList(p: StaffTicketListProps) {
 
       <div className="mt-6 border-t-2 border-[var(--k-ink)]">{body}</div>
 
-      {!p.loading && !p.error && p.pageRows > 0 && (
+      {/* Tetap terpasang selama memuat; tombolnya hanya dinonaktifkan. */}
+      {!p.error && p.pageRows > 0 && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--k-muted)]">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <div className="flex items-center gap-2">
@@ -273,14 +288,16 @@ export default function StaffTicketList(p: StaffTicketListProps) {
                 ))}
               </select>
             </div>
-            <span className="tabular-nums">{`${rangeStart}–${rangeEnd} dari ${Math.max(p.total, rangeEnd)} tiket`}</span>
+            <span className="tabular-nums">
+              {p.loading ? "Memuat…" : `${rangeStart}–${rangeEnd} dari ${Math.max(p.total, rangeEnd)} tiket`}
+            </span>
           </div>
           {p.lastPage > 1 && (
             <div className="flex items-center gap-2 text-[var(--k-ink)]">
               <button
                 type="button"
                 aria-label="Halaman sebelumnya"
-                disabled={p.page <= 1}
+                disabled={p.loading || p.page <= 1}
                 onClick={() => p.onPageChange(p.page - 1)}
                 className={PAGE_BTN}
               >
@@ -291,7 +308,7 @@ export default function StaffTicketList(p: StaffTicketListProps) {
               <button
                 type="button"
                 aria-label="Halaman berikutnya"
-                disabled={p.page >= p.lastPage}
+                disabled={p.loading || p.page >= p.lastPage}
                 onClick={() => p.onPageChange(p.page + 1)}
                 className={PAGE_BTN}
               >

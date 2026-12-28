@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 
 const session = vi.hoisted(() => ({ value: { loading: false, user: { master_role_id: 3 } as { master_role_id: number } | null } }));
 vi.mock("@/hooks/useClientSession", () => ({ useClientSession: () => session.value }));
@@ -271,19 +271,116 @@ describe("/portal/tickets staf: pilihan tahun", () => {
     expect(screen.getByText("Gateway")).toBeTruthy();
   });
 
-  it("baris membuka detail tiket; cari menyaring baris; Muat ulang dan Unduh PDF bekerja", async () => {
-    mockApi(() => ({ years: [2026], data: [ticket, { ...ticket, id: 2, ticket_number: "TCK-2", subject: "Gudang" }] }));
+  const lists = () => queries().filter((qs) => qs.get("per_page") !== "500");
+  const type = (value: string) => fireEvent.change(screen.getByLabelText("Cari tiket"), { target: { value } });
+  const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  describe("satu aksi = satu permintaan daftar", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    async function open(reply: (qs: URLSearchParams) => Reply) {
+      mockApi(reply);
+      render(<TicketHistoryPage />);
+      await tick(0);
+      expect(lists()).toHaveLength(1);
+    }
+    async function toPage2() {
+      fireEvent.click(screen.getByRole("button", { name: "Halaman berikutnya" }));
+      await tick(0);
+      expect(lists()).toHaveLength(2);
+      expect(lastList().get("page")).toBe("2");
+    }
+
+    it("mengetik mencari di server dari halaman 1 setelah jeda; mengosongkan memuat ulang tanpa q", async () => {
+      await open((qs) => ({ years: [2026], data: [qs.get("q") ? { ...ticket, id: 9, subject: "Dari halaman lain" } : ticket] }));
+      await toPage2();
+
+      type("gud");
+      await tick(200);
+      type("gudang");
+      await tick(299);
+      expect(lists()).toHaveLength(2);
+      await tick(1);
+      expect(lists()).toHaveLength(3);
+      expect(lastList().get("q")).toBe("gudang");
+      expect(lastList().get("page")).toBe("1");
+      // baris = jawaban API, tidak disaring lagi di klien
+      expect(screen.getByText("Dari halaman lain")).toBeTruthy();
+      expect(screen.getByText("1 / 3")).toBeTruthy();
+
+      type("");
+      await tick(300);
+      expect(lists()).toHaveLength(4);
+      expect(lastList().has("q")).toBe(false);
+      expect(screen.getByText("Gateway")).toBeTruthy();
+    });
+
+    it("aksi lain sebelum jeda habis membawa kata cari dan tidak disusul permintaan kedua", async () => {
+      await open(() => ({ years: [2026] }));
+      type("gudang");
+      fireEvent.click(screen.getByRole("button", { name: "Halaman berikutnya" }));
+      await tick(1000);
+      expect(lists()).toHaveLength(2);
+      expect(lastList().get("q")).toBe("gudang");
+      // halaman 2 milik daftar lama; kata cari baru mulai dari halaman 1
+      expect(lastList().get("page")).toBe("1");
+      expect(screen.getByText("1 / 3")).toBeTruthy();
+    });
+
+    it("jawaban pencarian lama yang terlambat dibuang", async () => {
+      let releaseOld: (v: Record<string, unknown>) => void = () => {};
+      const old = new Promise<Record<string, unknown>>((resolve) => (releaseOld = resolve));
+      await open((qs) => (qs.get("q") === "lama" ? old : { years: [2026] }));
+      type("lama");
+      await tick(300);
+      type("baru");
+      await tick(300);
+      expect(lastList().get("q")).toBe("baru");
+      releaseOld({ data: [{ ...ticket, subject: "Jawaban lama" }] });
+      await tick(0);
+      expect(screen.queryByText("Jawaban lama")).toBeNull();
+      expect(screen.getByText("Gateway")).toBeTruthy();
+    });
+
+    it("ganti organisasi dari halaman 2 kembali ke halaman 1; organization dari jawaban tidak memicu muat ulang", async () => {
+      await open((qs) => ({ years: [2026], organization: qs.get("org_id") === "2" ? organizations[1] : null }));
+      await toPage2();
+      fireEvent.change(screen.getByLabelText("Organisasi"), { target: { value: "2" } });
+      await tick(1000);
+      expect(lists()).toHaveLength(3);
+      expect(lastList().get("org_id")).toBe("2");
+      expect(lastList().get("page")).toBe("1");
+      expect(lastStats().get("org_id")).toBe("2");
+      expect(queries()).toHaveLength(5);
+    });
+
+    it("superadmin: organisasi bawaan dari jawaban pertama tidak memicu muat ulang", async () => {
+      await open(() => ({ years: [2026], organizations: [], organization: organizations[0] }));
+      await tick(1000);
+      expect(screen.getByText("PT Satu")).toBeTruthy();
+      expect(queries()).toHaveLength(2);
+    });
+
+    it("Berikutnya dan jumlah baris tetap bekerja selagi angka belum selesai dimuat", async () => {
+      await open((qs) => (qs.get("per_page") === "500" ? new Promise(() => {}) : { years: [2026], total: 60 }));
+      await toPage2();
+      fireEvent.change(screen.getByLabelText("Tampilkan"), { target: { value: "50" } });
+      await tick(1000);
+      expect(lists()).toHaveLength(3);
+      expect(lastList().get("per_page")).toBe("50");
+      expect(lastList().get("page")).toBe("1");
+    });
+  });
+
+  it("baris membuka detail tiket; Muat ulang dan Unduh PDF bekerja", async () => {
+    mockApi(() => ({ years: [2026] }));
     render(<TicketHistoryPage />);
     expect((await screen.findByText("Gateway")).closest("a")?.getAttribute("href")).toBe("/portal/tickets/1");
-
-    fireEvent.change(screen.getByLabelText("Cari tiket"), { target: { value: "gudang" } });
-    expect(screen.queryByText("Gateway")).toBeNull();
-    expect(screen.getByText("Gudang")).toBeTruthy();
 
     const before = queries().length;
     fireEvent.click(screen.getByRole("button", { name: "Muat ulang" }));
     await waitFor(() => expect(queries().length).toBe(before + 1));
-    expect(lastList().get("q")).toBe("gudang");
 
     fireEvent.click(await screen.findByRole("button", { name: "Unduh PDF" }));
     expect(screen.getByText("dialog PDF")).toBeTruthy();
