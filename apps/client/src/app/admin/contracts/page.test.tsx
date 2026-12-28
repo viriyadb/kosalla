@@ -85,6 +85,13 @@ async function bukaPanel() {
   return screen.getByRole("dialog", { name: "Tambah kontrak" });
 }
 
+/** Klik Perpanjang di kartu pengingat milik organisasi `nama`, lalu ambil panelnya. */
+function perpanjang(nama: string) {
+  const baris = screen.getByText(nama).closest("li") as HTMLElement;
+  fireEvent.click(within(baris).getByRole("button", { name: "Perpanjang" }));
+  return screen.getByRole("dialog", { name: `Perpanjang kontrak ${nama}` });
+}
+
 const daftar = () => within(screen.getByRole("list", { name: "Daftar kontrak" }));
 const barisKe = (i: number) => daftar().getAllByRole("listitem")[i];
 const kolom = (wadah: HTMLElement, label: string) => within(wadah).getByLabelText(label) as HTMLInputElement;
@@ -188,7 +195,7 @@ describe("/admin/contracts: panel Tambah kontrak", () => {
     ]);
     await waitFor(() => expect(api.getContracts).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(api.getContractAttention).toHaveBeenCalledTimes(2));
-    expect(screen.getByText("Kontrak KTR-2027-001 berhasil ditambahkan.")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("KTR-2027-001 untuk PT Sinar Niaga berhasil ditambahkan.");
 
     fireEvent.click(screen.getByRole("button", { name: "Tambah kontrak" }));
     const baru = screen.getByRole("dialog");
@@ -214,9 +221,7 @@ describe("/admin/contracts: panel Tambah kontrak", () => {
 
   it("Perpanjang membuka panel terisi: organisasi, mulai sehari setelah kontrak lama, hari pengingat lama", async () => {
     await bukaHalaman();
-    const baris = screen.getByText("PT Arta Logistik").closest("li") as HTMLElement;
-    fireEvent.click(within(baris).getByRole("button", { name: "Perpanjang" }));
-    const panel = screen.getByRole("dialog", { name: "Tambah kontrak" });
+    const panel = perpanjang("PT Arta Logistik");
     expect(["Organisasi", "Nomor kontrak", "Tanggal mulai", "Tanggal akhir", "Hari pengingat"].map((l) => kolom(panel, l).value)).toEqual([
       "5",
       "",
@@ -242,6 +247,65 @@ describe("/admin/contracts: panel Tambah kontrak", () => {
         },
       ],
     ]);
+  });
+
+  it("Perpanjang mulai dari formulir bersih: sisa isian yang dibatalkan tidak ikut tersimpan", async () => {
+    const lama = await bukaPanel();
+    isiWajib(lama);
+    isi(lama, "Status", "terminated");
+    isi(lama, "Catatan (opsional)", "catatan organisasi lain");
+    fireEvent.click(within(lama).getByRole("button", { name: "Batal" }));
+
+    const panel = perpanjang("PT Arta Logistik");
+    expect([kolom(panel, "Status").value, kolom(panel, "Catatan (opsional)").value]).toEqual(["active", ""]);
+    isi(panel, "Nomor kontrak", "KTR-2027-002");
+    isi(panel, "Tanggal akhir", "2027-12-31");
+    simpan(panel);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.createContract.mock.calls).toEqual([
+      [
+        {
+          organization_id: 5,
+          contract_number: "KTR-2027-002",
+          start_date: "2027-01-01",
+          end_date: "2027-12-31",
+          status: "active",
+          reminder_days_before_end: 45,
+          notes: null,
+        },
+      ],
+    ]);
+    expect(screen.getByRole("status").textContent).toBe("KTR-2027-002 untuk PT Arta Logistik berhasil ditambahkan.");
+  });
+
+  it("Tambah kontrak selalu bersih, juga setelah Perpanjang yang dibatalkan", async () => {
+    await bukaHalaman();
+    const lama = perpanjang("PT Arta Logistik");
+    isi(lama, "Nomor kontrak", "KTR-X");
+    isi(lama, "Tanggal akhir", "2027-12-31");
+    fireEvent.click(within(lama).getByRole("button", { name: "Batal" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Tambah kontrak" }));
+    const panel = screen.getByRole("dialog", { name: "Tambah kontrak" });
+    const label = ["Organisasi", "Nomor kontrak", "Tanggal mulai", "Tanggal akhir", "Status", "Hari pengingat", "Catatan (opsional)"];
+    expect(label.map((l) => kolom(panel, l).value)).toEqual(["", "", "", "", "active", "90", ""]);
+  });
+
+  it("judul panel Perpanjang mengikuti organisasi yang dipilih", async () => {
+    await bukaHalaman();
+    const panel = perpanjang("PT Arta Logistik");
+    isi(panel, "Organisasi", "4");
+    expect(screen.getByRole("dialog", { name: "Perpanjang kontrak PT Sinar Niaga" })).toBeTruthy();
+  });
+
+  it("fokus awal: Nomor kontrak saat Perpanjang, Organisasi saat Tambah kontrak", async () => {
+    await bukaHalaman();
+    const panel = perpanjang("PT Arta Logistik");
+    expect(document.activeElement).toBe(kolom(panel, "Nomor kontrak"));
+    fireEvent.click(within(panel).getByRole("button", { name: "Batal" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Tambah kontrak" }));
+    expect(document.activeElement).toBe(kolom(screen.getByRole("dialog"), "Organisasi"));
   });
 
   it("isian wajib yang kosong ditandai di kolomnya tanpa memanggil API", async () => {

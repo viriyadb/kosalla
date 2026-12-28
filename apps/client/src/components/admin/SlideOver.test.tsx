@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SlideOver } from "./SlideOver";
@@ -93,6 +93,37 @@ describe("SlideOver", () => {
   it("fokus masuk ke isian pertama dan kembali ke tombol pembuka saat ditutup", () => {
     const { opener } = buka();
     expect(document.activeElement).toBe(screen.getByLabelText("Nama"));
+    fireEvent.click(screen.getByRole("button", { name: "Tutup panel" }));
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("initialFocusRef menentukan isian yang difokus saat panel dibuka, tanpa merebut fokus saat mengetik", () => {
+    function DenganRef() {
+      const [open, setOpen] = useState(false);
+      const [nomor, setNomor] = useState("");
+      const nomorRef = useRef<HTMLInputElement>(null);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Buka
+          </button>
+          <SlideOver open={open} title="Perpanjang" onClose={() => setOpen(false)} initialFocusRef={nomorRef}>
+            <input aria-label="Organisasi" />
+            <input aria-label="Nomor" ref={nomorRef} value={nomor} onChange={(e) => setNomor(e.target.value)} />
+          </SlideOver>
+        </>
+      );
+    }
+    render(<DenganRef />);
+    const opener = screen.getByRole("button", { name: "Buka" });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(document.activeElement).toBe(screen.getByLabelText("Nomor"));
+
+    screen.getByLabelText("Organisasi").focus();
+    fireEvent.change(screen.getByLabelText("Nomor"), { target: { value: "K-1" } });
+    expect(document.activeElement).toBe(screen.getByLabelText("Organisasi"));
+
     fireEvent.click(screen.getByRole("button", { name: "Tutup panel" }));
     expect(document.activeElement).toBe(opener);
   });

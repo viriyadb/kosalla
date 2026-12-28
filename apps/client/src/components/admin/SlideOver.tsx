@@ -13,6 +13,7 @@ function focusables(root: HTMLElement | null): HTMLElement[] {
 /**
  * Panel samping untuk formulir Admin. Dirender di tempat (bukan portal ke <body>) supaya huruf dan
  * warna .portal-theme ikut. Isian disimpan di halaman pemakainya, jadi tidak hilang saat panel ditutup.
+ * Fokus awal di isian pertama, kecuali `initialFocusRef` diberikan (jangan diganti selama panel terbuka).
  * `footer` selalu terlihat: tempat tombol Batal/Simpan dan pesan galat simpan.
  */
 export function SlideOver({
@@ -21,12 +22,14 @@ export function SlideOver({
   onClose,
   children,
   footer,
+  initialFocusRef,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -44,7 +47,7 @@ export function SlideOver({
     const opener = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    (focusables(bodyRef.current)[0] ?? panelRef.current)?.focus();
+    (initialFocusRef?.current ?? focusables(bodyRef.current)[0] ?? panelRef.current)?.focus();
 
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -73,7 +76,7 @@ export function SlideOver({
       document.body.style.overflow = previousOverflow;
       opener?.focus?.();
     };
-  }, [open]);
+  }, [open, initialFocusRef]);
 
   if (!open) return null;
 

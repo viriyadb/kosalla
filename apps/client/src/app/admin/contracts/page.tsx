@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleCheck, Clock, FileText } from "lucide-react";
 import { getOrganizations } from "@/lib/organizations";
 import {
@@ -9,6 +9,7 @@ import {
   getContracts,
   renewStartDate,
   updateContract,
+  type AttentionRow,
 } from "@/lib/contracts";
 import { PageHead, StatCard, SectionCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
 import { fieldErrors } from "@/lib/http-error";
@@ -68,8 +69,11 @@ export default function ContractsPage() {
   const [err, setErr] = useState("");
   const [notice, setNotice] = useState(""); // pesan berhasil di halaman
 
-  // panel "Tambah kontrak": isian disimpan di sini, jadi tetap ada walau panel ditutup
+  // Panel "Tambah kontrak" / "Perpanjang": selalu dibuka dengan formulir bersih, supaya sisa isian
+  // organisasi lain tidak ikut tersimpan.
   const [panelOpen, setPanelOpen] = useState(false);
+  // Terisi = panel dibuka lewat "Perpanjang" untuk organisasi itu; null = "Tambah kontrak" biasa.
+  const [renewOrg, setRenewOrg] = useState<AttentionRow["organization"] | null>(null);
   const [creating, setCreating] = useState(false);
   // Galat formulir: per kolom + pesan umum di dekat tombol.
   const [createErrs, setCreateErrs] = useState<Record<string, string>>({});
@@ -77,6 +81,7 @@ export default function ContractsPage() {
 
   const [organizationId, setOrganizationId] = useState<number | "">("");
   const [contractNumber, setContractNumber] = useState("");
+  const contractNumberRef = useRef<HTMLInputElement>(null);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [status, setStatus] = useState<ContractStatus>("active");
@@ -124,7 +129,28 @@ export default function ContractsPage() {
     }
   }
 
-  function openPanel() {
+  // Organisasi yang sedang dipilih di panel (judul Perpanjang dan pesan berhasil).
+  const panelOrgName = orgMap.get(Number(organizationId)) ?? (renewOrg?.id === organizationId ? renewOrg?.name : null);
+
+  function resetForm() {
+    setOrganizationId("");
+    setContractNumber("");
+    setStartDate("");
+    setEndDate("");
+    setStatus("active");
+    setReminderDays(90);
+    setNotes("");
+  }
+
+  /** `renew` = baris yang diperpanjang: kontrak baru untuk organisasi itu; kontrak lama tetap sebagai riwayat. */
+  function openPanel(renew?: AttentionRow) {
+    resetForm();
+    setRenewOrg(renew?.organization ?? null);
+    if (renew) {
+      setOrganizationId(renew.organization.id);
+      setStartDate(renewStartDate(renew.end_date));
+      setReminderDays(renew.reminder_days);
+    }
     setCreateErrs({});
     setCreateErr("");
     setNotice("");
@@ -178,14 +204,7 @@ export default function ContractsPage() {
     // Sudah tersimpan: tutup panel dulu, supaya gagal memuat daftar tidak mengundang simpan dua kali.
     setPanelOpen(false);
     setErr("");
-    setNotice(`Kontrak ${contractNumber.trim()} berhasil ditambahkan.`);
-    setOrganizationId("");
-    setContractNumber("");
-    setStartDate("");
-    setEndDate("");
-    setStatus("active");
-    setReminderDays(90);
-    setNotes("");
+    setNotice(`${contractNumber.trim()} untuk ${panelOrgName ?? "organisasi ini"} berhasil ditambahkan.`);
     await reloadAfterChange();
   }
 
@@ -278,7 +297,7 @@ export default function ContractsPage() {
           title="Kontrak"
           subtitle="Masa berlaku layanan tiap organisasi."
           action={
-            <button type="button" className={adminPrimaryBtn} onClick={openPanel}>
+            <button type="button" className={adminPrimaryBtn} onClick={() => openPanel()}>
               Tambah kontrak
             </button>
           }
@@ -308,18 +327,7 @@ export default function ContractsPage() {
 
         {/* Pengingat kontrak (fitur 20 fase 2) */}
         <SectionCard icon={<Clock className="size-4" />} title="Kontrak perlu ditindaklanjuti">
-          <ContractAttentionList
-            key={attentionVersion}
-            onRenew={(row) => {
-              // Perpanjang = kontrak baru untuk organisasi itu; kontrak lama tetap sebagai riwayat.
-              setOrganizationId(row.organization.id);
-              setStartDate(renewStartDate(row.end_date));
-              setEndDate("");
-              setContractNumber("");
-              setReminderDays(row.reminder_days);
-              openPanel();
-            }}
-          />
+          <ContractAttentionList key={attentionVersion} onRenew={openPanel} />
         </SectionCard>
 
         {/* Daftar */}
@@ -446,8 +454,9 @@ export default function ContractsPage() {
 
       <SlideOver
         open={panelOpen}
-        title="Tambah kontrak"
+        title={renewOrg ? ["Perpanjang kontrak", panelOrgName].filter(Boolean).join(" ") : "Tambah kontrak"}
         onClose={closePanel}
+        initialFocusRef={renewOrg ? contractNumberRef : undefined}
         footer={
           <>
             {createErr ? (
@@ -484,6 +493,7 @@ export default function ContractsPage() {
           <Field label="Nomor kontrak" htmlFor="contract-number" error={createErrs.contract_number}>
             <input
               id="contract-number"
+              ref={contractNumberRef}
               className={adminInput}
               value={contractNumber}
               onChange={(e) => setContractNumber(e.target.value)}
