@@ -75,7 +75,8 @@ customer di `TicketHistoryService`):
 
 - `work_hours_set`: `actor_id`, `note` = catatan, `meta` = `{minutes, previous_minutes, work_date}`.
   Judul: "Jam pengerjaan diisi: 3 jam 30 menit oleh Andi Engineer", atau bila `previous_minutes`
-  ada: "Jam pengerjaan diubah: 3 jam 30 menit → 4 jam oleh Andi Engineer". Rincian: tanggal dikerjakan dan catatan bila ada.
+  ada: "Jam pengerjaan diubah: 3 jam 30 menit → 4 jam oleh Andi Engineer". Bila hanya tanggal atau
+  catatan yang berubah: "Jam pengerjaan diubah: 4 jam oleh Andi Engineer". Rincian: tanggal dikerjakan dan catatan bila ada.
 - `work_hours_cleared`: `meta` = `{previous_minutes}`. Judul: "Jam pengerjaan dihapus oleh Andi Engineer".
 
 ### 4.3 API
@@ -217,7 +218,8 @@ lulus), bentuk komponen dialog, dan cara memuat ulang kartu setelah simpan.
 5. **Salah isi tidak bisa dibetulkan setelah tiket ditutup.** Tombol "Tutup tiket" bekerja sekali
    klik dan tiket tertutup tidak bisa dibuka lagi (temuan E1, dibiarkan). Jadi kalau jam lupa diisi
    atau salah ketik lalu tiket ditutup, angka SLA tiket itu tidak bisa diperbaiki lewat layar.
-   Usul Claude, belum diputuskan: superadmin tetap boleh membetulkan setelah ditutup.
+   Usul Claude (superadmin tetap boleh membetulkan setelah ditutup) ditolak user 28 Des:
+   "gausah deh". Tetap terkunci penuh; risikonya diterima.
 4. **Jam pengerjaan dibandingkan dengan target balasan.** Target Viriya di SLA dua arah aslinya
    target lama menunggu balasan, bukan target lama mengerjakan. Sesuai permintaan, jam pengerjaan
    dinilai terhadap target yang sama.

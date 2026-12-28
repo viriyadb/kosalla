@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Staf Viriya bisa mengisi jam pengerjaan pada tiket yang sudah ditutup, tiket itu dinilai SLA-nya dari jam tersebut sebagai waktu Viriya, dan daftar tiket staf bisa disaring per tahun.
+**Goal:** Staf Viriya bisa mengisi jam pengerjaan pada tiket selama masih terbuka; setelah ditutup, tiket itu dinilai SLA-nya dari jam tersebut sebagai waktu Viriya, dan daftar tiket staf bisa disaring per tahun.
 
 **Architecture:** Lima kolom `work_*` di `tickets` + dua jenis `TicketEvent`. Satu layanan (`TicketWorkHoursService`) memegang aturan siapa-boleh dan simpan/hapus. Dua hitungan SLA yang sudah ada (`SlaReportService`, `TicketSlaService`) membaca `work_minutes` di satu titik masing-masing. Filter tahun adalah satu parameter `year` di `PortalTicketController::index`.
 
