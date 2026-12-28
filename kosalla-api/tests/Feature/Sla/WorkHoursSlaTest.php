@@ -187,6 +187,43 @@ class WorkHoursSlaTest extends ApiTestCase
         $this->assertSame(1, $this->assessment()['viriya']['manual']);
     }
 
+    public function test_tiket_biasa_tertutup_tanpa_closed_at_berakhir_di_updated_at(): void
+    {
+        // Data lama: status closed tanpa closed_at dan tanpa jam pengerjaan. Giliran terakhir
+        // berakhir di updated_at, bukan "sekarang", jadi tidak selamanya masuk rentang.
+        $t = $this->ticket(null, '2026-11-02', true, ['closed_at' => null]);
+
+        DB::table('tickets')->where('id', $t->id)->update(['updated_at' => now()->subDays(40)]);
+        $turns = $this->sla($t)['turns'];
+        $this->assertSame(now()->subDays(40)->toISOString(), end($turns)['end']);
+        $this->assertFalse(end($turns)['running']);
+        $this->assertSame(0, $this->assessment()['viriya']['turns']);
+
+        DB::table('tickets')->where('id', $t->id)->update(['updated_at' => now()->subDays(5)]);
+        $row = $this->assessment();
+        $this->assertSame([1, 0, 0], [$row['viriya']['turns'], $row['viriya']['on_time'], $row['viriya']['manual']]);
+    }
+
+    public function test_giliran_asli_yang_terlambat_digantikan_jam_pengerjaan(): void
+    {
+        // Tiket dibuat Senin 14 Des, baru dibalas Senin 21 Des: giliran Viriya pertama lewat target.
+        $t = $this->ticket(null, '2026-12-21');
+        $t->forceFill(['created_at' => $this->wib('2026-12-14 09:00')])->save();
+        $this->assertSame('late', $this->sla($t)['turns'][0]['status']);
+        $this->assertSame([2, 1], [$this->assessment()['viriya']['turns'], $this->assessment()['viriya']['on_time']]);
+
+        $t->forceFill(['work_minutes' => 30])->save();
+        $turns = $this->sla($t)['turns'];
+        $this->assertSame([true, 30, 'on_time'], [$turns[0]['manual'], $turns[0]['minutes'], $turns[0]['status']]);
+        foreach (array_slice($turns, 1) as $turn) {
+            $this->assertSame('not_scored', $turn['status']);
+            $this->assertTrue($turn['replaced']);
+        }
+        $row = $this->assessment();
+        $this->assertSame([1, 1, 1], [$row['viriya']['turns'], $row['viriya']['on_time'], $row['viriya']['manual']]);
+        $this->assertSame(0, $row['customer']['turns']);
+    }
+
     public function test_tiket_tertutup_tanpa_jam_pengerjaan_tetap_per_giliran(): void
     {
         $turns = $this->sla($this->ticket(null))['turns'];
