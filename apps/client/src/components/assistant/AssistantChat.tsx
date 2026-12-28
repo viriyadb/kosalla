@@ -124,7 +124,7 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
         {messages.length === 0 && !pending && (
           <div className="space-y-2">
             <p className="text-sm text-slate-500">
-              Tanyakan masalah Anda. Sala menjawab dari Knowledge Base dan dokumen produk Anda.
+              Tanyakan masalah Anda. Sala menjawab dari Pengetahuan dan dokumen produk Anda.
             </p>
             {examples.length > 0 && (
               <div className="space-y-1.5">

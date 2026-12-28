@@ -11,7 +11,7 @@ describe("KbArticleCard", () => {
     render(<KbArticleCard article={article} organizationId={12} />);
 
     expect(screen.getByText("Backup harian gagal")).toBeTruthy();
-    expect(screen.getByText(/PostgreSQL/)).toBeTruthy();
+    expect(screen.getByText("Artikel Pengetahuan · PostgreSQL")).toBeTruthy();
     const link = screen.getByRole("link", { name: /Baca artikel/ });
     // org_id ikut supaya staf Viriya boleh membuka artikel produk milik organisasi tiket.
     expect(link.getAttribute("href")).toBe("/portal/tutorial/backup-gagal?org_id=12");

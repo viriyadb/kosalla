@@ -17,7 +17,7 @@ export default function KbArticleCard({ article, organizationId }: { article: Kb
         <BookOpen className="mt-0.5 size-4 shrink-0 text-teal-600" aria-hidden />
         <div className="min-w-0">
           <p className="text-sm font-semibold text-slate-900">{article.title}</p>
-          <p className="text-xs text-slate-500">Artikel Knowledge Base{article.product_name ? ` · ${article.product_name}` : ""}</p>
+          <p className="text-xs text-slate-500">Artikel Pengetahuan{article.product_name ? ` · ${article.product_name}` : ""}</p>
         </div>
       </div>
       <a

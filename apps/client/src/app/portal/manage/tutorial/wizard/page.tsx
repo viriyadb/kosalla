@@ -13,7 +13,7 @@ export default function TutorialWizardPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Wizard Knowledge Base</h2>
+          <h2 className="text-xl font-bold text-slate-900">Wizard Pengetahuan</h2>
           <p className="mt-0.5 text-sm text-slate-500">Pembuatan terpandu: Konten → Review</p>
         </div>
         <button

@@ -92,7 +92,7 @@ export default function AiTopicsPanel({ linkArticles = true }: {
                           </div>
                         ) : st.draftId ? (
                           <p className="text-xs text-slate-600">
-                            Draf #{st.draftId} dibuat. Buka lewat portal staf → Knowledge Base; draf masuk alur tinjau seperti biasa.
+                            Draf #{st.draftId} dibuat. Buka lewat portal staf → Pengetahuan; draf masuk alur tinjau seperti biasa.
                           </p>
                         ) : t.user_article_id && linkArticles ? (
                           <Link href={articleUrl(t.user_article_id)} className="text-sm text-teal-700 underline">

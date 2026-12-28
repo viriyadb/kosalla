@@ -51,8 +51,7 @@ export default function TicketTrack({
             className={cn(
               "relative flex min-w-0 flex-1 flex-col items-center gap-2 text-center",
               size === "lg" ? "text-[13.5px]" : "text-[12.5px]",
-              state === "todo" && "text-[#8a999b]",
-              state === "done" && "text-[var(--k-muted,#5a6b6e)]",
+              (state === "todo" || state === "done") && "text-[var(--k-muted,#5a6b6e)]",
               state === "now" && "font-bold"
             )}
             style={state === "now" ? { color: nowColor } : undefined}

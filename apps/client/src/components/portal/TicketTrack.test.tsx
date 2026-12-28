@@ -22,6 +22,13 @@ describe("TicketTrack", () => {
     expect(states(b.container)).toEqual(["done", "done", "done"]);
   });
 
+  it("teks tahap yang belum tercapai memakai warna redup yang cukup kontras", () => {
+    const { container } = render(<TicketTrack stage="diterima" />);
+    const todo = container.querySelector('[data-state="todo"]') as HTMLElement;
+    expect(todo.className).toContain("text-[var(--k-muted,#5a6b6e)]");
+    expect(todo.className).not.toContain("#8a999b");
+  });
+
   it("keterangan per tahap dan nada", () => {
     const { container } = render(<TicketTrack stage="dikerjakan" tone="late" size="lg" captions={["17 Des, 09.12", "oleh Andi", null]} />);
     expect(screen.getByText("17 Des, 09.12")).toBeTruthy();

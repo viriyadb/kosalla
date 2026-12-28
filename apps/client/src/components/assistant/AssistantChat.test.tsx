@@ -172,6 +172,11 @@ describe("AssistantChat", () => {
     await waitFor(() => expect(send).toHaveBeenCalledWith(7, "Reset password user database"));
   });
 
+  it("sapaan awal memakai istilah Pengetahuan", () => {
+    render(<AssistantChat conversationId={null} onConversation={() => {}} />);
+    expect(screen.getByText(/Sala menjawab dari Pengetahuan dan dokumen produk Anda\./)).toBeTruthy();
+  });
+
   it("saat menunggu jawaban, Sala tampil sedang berpikir", async () => {
     send.mockReturnValueOnce(new Promise(() => {}));
     const { container } = render(<AssistantChat conversationId={7} onConversation={() => {}} />);

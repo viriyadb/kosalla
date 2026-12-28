@@ -72,7 +72,7 @@ describe("AiTopicsPanel", () => {
     expect(within(second).getByText("Artikel sudah ada (draf #44)")).toBeTruthy();
 
     fireEvent.click(within(await rowOf("Tablespace penuh")).getByRole("button", { name: "✦ Buat artikel KB" }));
-    expect(await screen.findByText("Draf #50 dibuat. Buka lewat portal staf → Knowledge Base; draf masuk alur tinjau seperti biasa.")).toBeTruthy();
+    expect(await screen.findByText("Draf #50 dibuat. Buka lewat portal staf → Pengetahuan; draf masuk alur tinjau seperti biasa.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Buka draf artikel" })).toBeNull();
   });
 
