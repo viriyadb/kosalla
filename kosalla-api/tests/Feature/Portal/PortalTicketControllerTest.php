@@ -378,4 +378,19 @@ class PortalTicketControllerTest extends ApiTestCase
             $this->assertArrayNotHasKey('pic_name', $row);
         }
     }
+
+    public function test_index_cari_tidak_membedakan_huruf_besar_kecil(): void
+    {
+        $f = $this->slaListFixture();
+        $f['late']->update(['subject' => 'Gateway BI-FAST tidak merespons', 'ticket_number' => 'TCK-CARI-0001']);
+        $f['fresh']->update(['subject' => 'Laporan stok kosong', 'ticket_number' => 'TCK-LAIN-0002']);
+
+        foreach ([$f['andi'], $f['cust']] as $user) {
+            Sanctum::actingAs($user);
+            $this->getJson('/api/portal/tickets?q=gateway')->assertOk()
+                ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $f['late']->id);
+            $this->getJson('/api/portal/tickets?q=tck-cari')->assertOk()
+                ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $f['late']->id);
+        }
+    }
 }
