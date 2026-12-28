@@ -2,7 +2,10 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, FileText, CalendarDays, Loader2, BookOpen, Download } from "lucide-react";
+import { ArrowLeft, Download, Loader2 } from "lucide-react";
+import ArticleBody from "@/components/portal/ArticleBody";
+import KnowledgeHelp from "@/components/portal/KnowledgeHelp";
+import PageTitle from "@/components/portal/PageTitle";
 import { apiFetch, API_BASE, downloadWithAuth } from "@/lib/api";
 
 type Product = { id: number; name: string };
@@ -30,20 +33,24 @@ function safeDecode(v: string) {
 }
 
 const PROSE =
-  "text-sm leading-relaxed text-slate-800 " +
-  "[&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-slate-900 " +
-  "[&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-slate-900 " +
-  "[&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-slate-900 " +
-  "[&_p]:my-2 " +
-  "[&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 " +
-  "[&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2 " +
+  "text-base leading-[1.65] text-[var(--k-ink)] break-words " +
+  "[&_h1]:mt-7 [&_h1]:mb-2 [&_h1]:text-2xl [&_h1]:font-extrabold [&_h1]:tracking-[-0.02em] " +
+  "[&_h2]:mt-7 [&_h2]:mb-2 [&_h2]:text-[22px] [&_h2]:font-extrabold [&_h2]:tracking-[-0.02em] " +
+  "[&_h3]:mt-5 [&_h3]:mb-1.5 [&_h3]:text-lg [&_h3]:font-bold " +
+  "[&_p]:my-3 " +
+  "[&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-3 " +
+  "[&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-3 " +
   "[&_li]:my-1 " +
-  "[&_blockquote]:border-l-4 [&_blockquote]:border-slate-200 [&_blockquote]:pl-3 [&_blockquote]:text-slate-600 " +
-  "[&_pre]:bg-slate-50 [&_pre]:border [&_pre]:border-slate-200 [&_pre]:rounded [&_pre]:p-3 [&_pre]:overflow-auto " +
-  "[&_code]:bg-slate-50 [&_code]:px-1 [&_code]:rounded " +
-  "[&_a]:text-teal-600 [&_a]:underline " +
-  "[&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-slate-200 [&_th]:p-2 [&_td]:border [&_td]:border-slate-200 [&_td]:p-2 " +
-  "[&_img]:max-w-full [&_img]:h-auto [&_img]:rounded [&_img]:my-2";
+  "[&_blockquote]:border-l-4 [&_blockquote]:border-[var(--k-line)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--k-muted)] " +
+  "[&_pre]:bg-white [&_pre]:border [&_pre]:border-[var(--k-line)] [&_pre]:rounded-[10px] [&_pre]:px-4 [&_pre]:py-3.5 [&_pre]:text-sm [&_pre]:overflow-x-auto " +
+  "[&_code]:bg-white [&_code]:px-1 [&_code]:rounded " +
+  "[&_a]:text-[var(--k-petrol)] [&_a]:underline " +
+  "[&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-[var(--k-line)] [&_th]:p-2 [&_td]:border [&_td]:border-[var(--k-line)] [&_td]:p-2 " +
+  "[&_img]:max-w-full [&_img]:h-auto [&_img]:rounded [&_img]:my-3";
+
+const SECONDARY =
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)] disabled:cursor-not-allowed disabled:opacity-60 " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-petrol)]";
 
 export default function TutorialDetailPage() {
   const router = useRouter();
@@ -108,6 +115,15 @@ export default function TutorialDetailPage() {
 
   const title = data?.title ?? slug;
   const productName = data?.product?.name ?? data?.product_name ?? null;
+  const updated = data?.updated_at ? new Date(data.updated_at) : null;
+  const note = [
+    productName,
+    updated && !Number.isNaN(updated.getTime())
+      ? `diperbarui ${updated.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const html =
     data?.content_html ??
     data?.body_html ??
@@ -115,88 +131,54 @@ export default function TutorialDetailPage() {
     data?.content ??
     "<p>Artikel ini belum ada isinya.</p>";
 
-  return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      {/* Back + actions */}
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => router.push(backTarget)}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-teal-600"
-        >
-          <ArrowLeft className="size-4" />
-          Kembali ke Pengetahuan
-        </button>
+  // Remah roti kembali ke daftar (dengan saringannya); asal selain daftar mendapat tombol Kembali sendiri.
+  const fromList = backTarget === "/portal/tutorial" || backTarget.startsWith("/portal/tutorial?");
+  const heading = loading ? "Pengetahuan" : data ? title : "Artikel tidak bisa dibuka";
 
-        {data && !loading && (
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            disabled={exporting}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {exporting ? (
-              <>
-                <Loader2 className="size-3.5 animate-spin" />
-                Menyiapkan…
-              </>
-            ) : (
-              <>
-                <Download className="size-3.5" />
-                Unduh PDF
-              </>
-            )}
-          </button>
-        )}
-      </div>
+  return (
+    <div className="max-w-[900px]">
+      {!fromList && (
+        <button type="button" onClick={() => router.push(backTarget)} className={`mb-4 ${SECONDARY}`}>
+          <ArrowLeft aria-hidden className="size-4" />
+          Kembali
+        </button>
+      )}
+
+      <PageTitle
+        title={heading}
+        subtitle={data && !loading ? note : undefined}
+        breadcrumb={loading ? undefined : [{ label: "Pengetahuan", href: fromList ? backTarget : "/portal/tutorial" }, { label: heading }]}
+        action={
+          data && !loading ? (
+            <button type="button" onClick={handleExportPdf} disabled={exporting} className={SECONDARY}>
+              {exporting ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Download aria-hidden className="size-4" />}
+              {exporting ? "Menyiapkan…" : "Unduh PDF"}
+            </button>
+          ) : undefined
+        }
+      />
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="mt-5 rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-400">
-          <Loader2 className="size-4 animate-spin" /> Memuat artikel…
-        </div>
-      ) : !data ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
-          <BookOpen className="mb-3 size-8 text-slate-300" />
-          <p className="text-sm font-medium text-slate-600">Artikel tidak ditemukan.</p>
-        </div>
+        <p className="mt-7 text-[var(--k-muted)]">Memuat artikel…</p>
       ) : (
-        <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          {/* Header */}
-          <header className="border-b border-slate-100 px-6 py-5">
-            <div className="flex items-start gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-600">
-                <FileText className="size-4" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="text-xl font-bold leading-snug text-slate-900">{title}</h1>
-                <div className="mt-2 flex flex-wrap items-center gap-3">
-                  {productName && (
-                    <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                      {productName}
-                    </span>
-                  )}
-                  {data?.updated_at && (
-                    <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                      <CalendarDays className="size-3.5" />
-                      Diperbarui {new Date(data.updated_at).toLocaleString("id-ID")}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </header>
-
-          {/* Content */}
-          <div className="px-6 py-6">
-            <div className={`kb-content ${PROSE}`} dangerouslySetInnerHTML={{ __html: html }} />
+        <>
+          {data ? (
+            <article className="mt-7 max-w-[680px] border-t-2 border-[var(--k-ink)] pt-6">
+              <ArticleBody html={html} className={PROSE} />
+            </article>
+          ) : (
+            !error && <p className="mt-7 text-[var(--k-muted)]">Artikel tidak ditemukan.</p>
+          )}
+          <div className="mt-8 max-w-[680px]">
+            <KnowledgeHelp title={data ? "Masih terkendala?" : "Butuh bantuan?"} />
           </div>
-        </article>
+        </>
       )}
     </div>
   );

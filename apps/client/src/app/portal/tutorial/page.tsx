@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Search, FileText, ArrowRight, BookOpen, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import KnowledgeHelp from "@/components/portal/KnowledgeHelp";
+import PageTitle from "@/components/portal/PageTitle";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -31,30 +33,32 @@ function safeDecode(v: string) {
   }
 }
 
-function fmtRelative(iso?: string | null): string {
-  if (!iso) return "-";
-  try {
-    const diffMs = Date.now() - new Date(iso).getTime();
-    const min = Math.floor(diffMs / 60_000);
-    if (min < 1) return "baru saja";
-    if (min < 60) return `${min} menit lalu`;
-    const h = Math.floor(min / 60);
-    if (h < 24) return `${h} jam lalu`;
-    const d = Math.floor(h / 24);
-    if (d === 1) return "kemarin";
-    if (d < 7) return `${d} hari lalu`;
-    const w = Math.floor(d / 7);
-    if (w < 5) return `${w} minggu lalu`;
-    const mo = Math.floor(d / 30);
-    if (mo < 12) return `${mo} bulan lalu`;
-    return `${Math.floor(d / 365)} tahun lalu`;
-  } catch {
-    return "-";
-  }
+/** "Oracle DB · diperbarui 20 Des 2026" */
+function articleNote(a: KBArticle): string {
+  const d = a.updated_at ? new Date(a.updated_at) : null;
+  const date =
+    d && !Number.isNaN(d.getTime())
+      ? `diperbarui ${d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`
+      : null;
+  return [a.product?.name ?? a.product_name, date].filter(Boolean).join(" · ");
 }
 
+/** API daftar artikel tidak mengirim daftar produk, jadi pilihannya dikumpulkan dari artikel yang sudah termuat. */
+function mergeProducts(prev: Product[], json: KBListResponse | null): Product[] {
+  const byId = new Map(prev.map((p) => [p.id, p]));
+  for (const p of json?.products ?? []) byId.set(p.id, p);
+  for (const a of json?.data ?? []) {
+    const id = a.product?.id ?? a.product_id;
+    const name = a.product?.name ?? a.product_name;
+    if (id && name) byId.set(id, { id, name });
+  }
+  return [...byId.values()].sort((x, y) => x.name.localeCompare(y.name, "id"));
+}
+
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-petrol)]";
+const SECONDARY = `inline-flex min-h-11 shrink-0 items-center justify-center rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)] ${FOCUS}`;
+
 export default function TutorialListPage() {
-  const router = useRouter();
   const sp = useSearchParams();
 
   // ✅ balik ke mana saat keluar dari modul preview
@@ -77,10 +81,14 @@ export default function TutorialListPage() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [items, setItems] = useState<KBArticle[]>([]);
+  // Kata dan produk milik daftar yang sedang tampil (bukan yang baru diketik).
+  const [shown, setShown] = useState<{ q: string; productId: number | "" }>({ q: "", productId: "" });
 
   const debounceRef = useRef<any>(null);
+  const reqIdRef = useRef(0); // jawaban lama tidak menimpa yang baru
 
   async function load() {
+    const myReq = ++reqIdRef.current;
     setLoading(true);
     setError("");
     try {
@@ -90,12 +98,15 @@ export default function TutorialListPage() {
       if (productId !== "") qs.set("product_id", String(productId));
 
       const json = await apiFetch<KBListResponse>(`/portal/kb/articles?${qs.toString()}`);
+      if (myReq !== reqIdRef.current) return;
       setItems(json?.data ?? []);
-      setProducts(json?.products ?? []);
+      setProducts((prev) => mergeProducts(prev, json));
+      setShown({ q: q.trim(), productId });
     } catch (e: any) {
+      if (myReq !== reqIdRef.current) return;
       setError(e?.message ?? "Gagal memuat daftar panduan.");
     } finally {
-      setLoading(false);
+      if (myReq === reqIdRef.current) setLoading(false);
     }
   }
 
@@ -110,106 +121,106 @@ export default function TutorialListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, productId]);
 
-  function openArticle(slug: string) {
-    const url =
-      `/portal/tutorial/${slug}` +
-      `?back=${encodeURIComponent(listUrl)}` +
-      (returnTo ? `&return=${encodeURIComponent(returnTo)}` : "");
-    router.push(url);
+  const articleUrl = (slug: string) =>
+    `/portal/tutorial/${slug}` +
+    `?back=${encodeURIComponent(listUrl)}` +
+    (returnTo ? `&return=${encodeURIComponent(returnTo)}` : "");
+
+  let body: React.ReactNode;
+  if (loading) {
+    body = <p className="py-8 text-[var(--k-muted)]">Memuat artikel…</p>;
+  } else if (error) {
+    body = (
+      <div role="alert" className="flex flex-wrap items-center gap-4 py-6">
+        <p className="text-sm text-[var(--k-signal)]">{error}</p>
+        <button type="button" onClick={load} className={SECONDARY}>
+          Coba lagi
+        </button>
+      </div>
+    );
+  } else if (items.length === 0) {
+    body = shown.q ? (
+      <div className="flex flex-wrap items-center gap-4 py-6">
+        <p className="min-w-0 break-words text-[var(--k-muted)]">{`Tidak ada artikel yang cocok dengan "${shown.q}".`}</p>
+        <button type="button" onClick={() => setQ("")} className={SECONDARY}>
+          Hapus pencarian
+        </button>
+      </div>
+    ) : (
+      <p className="py-8 text-[var(--k-muted)]">
+        {shown.productId === "" ? "Belum ada artikel untuk produk Anda." : "Belum ada artikel untuk produk ini."}
+      </p>
+    );
+  } else {
+    body = (
+      <ul>
+        {items.map((a) => {
+          const title = a.title ?? a.slug;
+          return (
+            <li
+              key={a.slug}
+              className="flex flex-col gap-3 border-b border-[var(--k-line)] py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-5"
+            >
+              <div className="min-w-0">
+                <Link href={articleUrl(a.slug)} className={`break-words text-base font-bold text-[var(--k-ink)] hover:underline ${FOCUS}`}>
+                  {title}
+                </Link>
+                <p className="mt-1 break-words text-[13.5px] text-[var(--k-muted)]">{articleNote(a)}</p>
+              </div>
+              <Link href={articleUrl(a.slug)} aria-label={`Baca ${title}`} className={SECONDARY}>
+                Baca
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    );
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <div>
-        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Pengetahuan</h1>
-        <p className="mt-2 text-[var(--k-muted)]">Panduan dan jawaban untuk produk yang Anda pakai.</p>
-      </div>
+    <div className="max-w-[1040px]">
+      <PageTitle title="Pengetahuan" subtitle="Panduan dan jawaban untuk produk yang Anda pakai." />
 
-      {/* Search + filter */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 shadow-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-            placeholder="Cari panduan"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
-
-        <select
-          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30 sm:w-[200px]"
-          value={productId === "" ? "" : String(productId)}
-          onChange={(e) => setProductId(e.target.value ? Number(e.target.value) : "")}
-        >
-          <option value="">Semua produk</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
-      {/* Content */}
-      {loading ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-400">
-          <Loader2 className="size-4 animate-spin" /> Memuat artikel…
-        </div>
-      ) : items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
-          <BookOpen className="mb-3 size-8 text-slate-300" />
-          <p className="text-sm font-medium text-slate-600">Tidak ada artikel.</p>
-          <p className="text-xs text-slate-400">Coba ubah kata kunci atau filter produk.</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {items.map((a) => {
-            const prodName = a.product?.name ?? a.product_name ?? null;
-            return (
-              <button
-                key={a.slug}
-                type="button"
-                onClick={() => openArticle(a.slug)}
-                className="group flex flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-teal-300 hover:shadow-md"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="font-bold leading-snug text-slate-900 group-hover:text-teal-700">
-                      {a.title ?? a.slug}
-                    </h3>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {prodName ? `${prodName} · ` : ""}diperbarui {fmtRelative(a.updated_at)}
-                    </p>
-                  </div>
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-600">
-                    <FileText className="size-4" />
-                  </div>
-                </div>
-
-                <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-3">
-                  {prodName ? (
-                    <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                      {prodName}
-                    </span>
-                  ) : (
-                    <span />
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
+        {products.length > 0 && (
+          <div role="group" aria-label="Produk" className="flex min-w-0 flex-wrap gap-2">
+            {[{ id: "" as const, name: "Semua produk" }, ...products].map((p) => {
+              const active = productId === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setProductId(p.id)}
+                  className={cn(
+                    "min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors",
+                    FOCUS,
+                    active
+                      ? "border-[var(--k-petrol)] bg-[var(--k-petrol)] text-white"
+                      : "border-[var(--k-line)] bg-white text-[var(--k-ink)] hover:bg-[var(--k-petrol-2)]"
                   )}
-                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-teal-600 transition-all group-hover:gap-2">
-                    Baca <ArrowRight className="size-4" />
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      )}
+                >
+                  {p.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <input
+          type="search"
+          aria-label="Cari panduan"
+          placeholder="Cari panduan"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          className={`min-h-11 w-full rounded-[10px] border border-[var(--k-line)] bg-white px-4 text-sm placeholder:text-[var(--k-muted)] sm:w-[280px] ${FOCUS}`}
+        />
+      </div>
+
+      <div className="mt-6 border-t-2 border-[var(--k-ink)]">{body}</div>
+
+      <div className="mt-7">
+        <KnowledgeHelp title="Belum menemukan jawabannya?" />
+      </div>
     </div>
   );
 }
