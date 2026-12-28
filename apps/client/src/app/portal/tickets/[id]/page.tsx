@@ -476,6 +476,9 @@ export default function TicketDetailPage() {
     );
   }, [ticket, comments, internal]);
   const canSend = !closed || internal;
+  // Peran belum dikenali: tanpa kotak tulis, supaya tidak ada balasan publik yang terkirim tanpa keterangan.
+  // Memakai meUser, bukan meLoading: saat "Muat ulang" kotak tulis dan drafnya tetap di layar.
+  const canCompose = canSend && !!meUser;
   const busy = sending || closing;
 
   // Tampilan "Lacak tiket" (redesign §6.5): jalur status besar untuk staf dan customer,
@@ -995,6 +998,7 @@ export default function TicketDetailPage() {
                       setChatError("");
                     }}
                     internalCount={countInternal(comments)}
+                    publicLabel={ticket.is_internal ? "Percakapan tim" : undefined}
                   />
                 )}
                 {/* Comment bubbles */}
@@ -1162,7 +1166,7 @@ export default function TicketDetailPage() {
                 )}
 
                 {/* Composer */}
-                {canSend && <div className="space-y-3">
+                {canCompose && <div className="space-y-3">
                   {/* Draf AI (G4 fitur 24): hanya balasan publik staf; tidak pernah terkirim sendiri.
                       Tiket yang sudah ditutup tidak diberi draf (API menolaknya dengan 422). */}
                   {internal && !internalTab && canSend && !closed && ticketAi?.draft && ticketId && (
@@ -1181,9 +1185,11 @@ export default function TicketDetailPage() {
                     <p className="rounded-lg bg-[var(--k-marigold-2)] px-3 py-2 text-sm font-semibold text-[#7a4a06]">
                       Catatan internal, tidak terlihat customer
                     </p>
-                  ) : internal || customer ? (
-                    <p className="text-sm font-semibold text-[var(--k-ink)]">{internal ? "Balasan untuk customer" : "Balasan Anda"}</p>
-                  ) : null}
+                  ) : (
+                    <p className="text-sm font-semibold text-[var(--k-ink)]">
+                      {!internal ? "Balasan Anda" : ticket.is_internal ? "Balasan untuk tim" : "Balasan untuk customer"}
+                    </p>
+                  )}
 
                   <div
                     className={cn(

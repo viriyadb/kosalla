@@ -15,6 +15,12 @@ describe("ConversationTabs", () => {
     for (const t of [pub, internal]) expect(t.className).toContain("min-h-11");
   });
 
+  it("label tab pertama bisa diganti untuk tiket internal", () => {
+    render(<ConversationTabs tab="public" onChange={() => {}} internalCount={0} publicLabel="Percakapan tim" />);
+
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Percakapan tim", "Catatan internal (0)"]);
+  });
+
   it("switches to the internal tab on click", () => {
     const onChange = vi.fn();
     render(<ConversationTabs tab="public" onChange={onChange} internalCount={0} />);

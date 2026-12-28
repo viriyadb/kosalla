@@ -20,6 +20,8 @@ const api = vi.hoisted(() => ({
   calls: [] as string[],
   slaFails: false,
   meFails: false,
+  /** Bila diisi, GET /auth/me menunggu janji ini. */
+  meGate: null as Promise<void> | null,
   comments: [] as Record<string, unknown>[],
   missing: false,
   /** Bila diisi, GET komentar menunggu janji ini (muat ulang yang lambat). */
@@ -51,7 +53,7 @@ vi.mock("@/lib/api", () => ({
   apiFetch: (path: string, options?: { method?: string }) => {
     api.calls.push(`${options?.method ?? "GET"} ${path}`);
     if (path === "/auth/me" && api.meFails) return Promise.reject(new Error("gagal"));
-    if (path === "/auth/me") return Promise.resolve({ user: api.me });
+    if (path === "/auth/me") return Promise.resolve(api.meGate).then(() => ({ user: api.me }));
     if (path === "/portal/tickets/5" && api.missing) return Promise.resolve({ data: null });
     if (path === "/portal/tickets/5") return Promise.resolve({ data: { ...ticket, status: api.status, ...api.extra } });
     if (path === "/tickets/5/comments") return Promise.resolve(api.commentsGate).then(() => ({ comments: api.comments }));
@@ -139,6 +141,7 @@ beforeEach(() => {
   api.calls = [];
   api.slaFails = false;
   api.meFails = false;
+  api.meGate = null;
   api.comments = [];
   api.missing = false;
   api.commentsGate = null;
@@ -749,6 +752,65 @@ describe("/portal/tickets/[id] draf per tab dan keterangan mode", () => {
 
     expect(before(await screen.findByText("Balasan Anda"), editor())).toBe(true);
     expect(document.body.textContent).not.toMatch(/Catatan internal|Balasan untuk customer/);
+  });
+});
+
+describe("/portal/tickets/[id] tiket internal dan akun belum dikenali", () => {
+  const sendButton = () => screen.queryByRole("button", { name: "Kirim" });
+
+  it("tiket internal: tab Percakapan tim dan Balasan untuk tim, tanpa sebutan customer", async () => {
+    api.extra = { is_internal: true, team_group: { id: 7, name: "RND" } };
+    render(<TicketDetailPage />);
+
+    expect(await screen.findByRole("tab", { name: "Percakapan tim" })).toBeTruthy();
+    expect(screen.getByText("Balasan untuk tim")).toBeTruthy();
+    expect(screen.queryByText(/Percakapan dengan customer|Balasan untuk customer/)).toBeNull();
+  });
+
+  it("tiket biasa: teks tetap", async () => {
+    render(<TicketDetailPage />);
+
+    expect(await screen.findByRole("tab", { name: "Percakapan dengan customer" })).toBeTruthy();
+    expect(screen.getByText("Balasan untuk customer")).toBeTruthy();
+    expect(screen.queryByText(/Percakapan tim|Balasan untuk tim/)).toBeNull();
+  });
+
+  it("akun gagal dimuat: tanpa kotak tulis dan tombol kirim, muncul lagi setelah dikenali", async () => {
+    api.meFails = true;
+    render(<TicketDetailPage />);
+
+    await screen.findByText("Akun tidak bisa dimuat. Muat ulang halaman ini.");
+    await screen.findByText("Belum ada percakapan.");
+    expect(screen.queryByLabelText("Balasan")).toBeNull();
+    expect(screen.queryByTestId("pilih-lampiran")).toBeNull();
+    expect(sendButton()).toBeNull();
+
+    api.meFails = false;
+    fireEvent.click(screen.getByRole("button", { name: "Muat ulang" }));
+    expect(await screen.findByLabelText("Balasan")).toBeTruthy();
+    expect(sendButton()).toBeTruthy();
+  });
+
+  it("akun masih dimuat: kotak tulis menunggu; customer yang memuat ulang tidak kehilangan kotak tulisnya", async () => {
+    asCustomer();
+    let open = () => {};
+    api.meGate = new Promise<void>((r) => (open = r));
+    render(<TicketDetailPage />);
+
+    await screen.findByText("Belum ada percakapan.");
+    expect(screen.queryByLabelText("Balasan")).toBeNull();
+    expect(sendButton()).toBeNull();
+
+    open();
+    expect(await screen.findByLabelText("Balasan")).toBeTruthy();
+
+    api.meGate = new Promise<void>((r) => (open = r));
+    fireEvent.click(screen.getByRole("button", { name: "Muat ulang" }));
+    await screen.findByText("Belum ada percakapan.");
+    expect(screen.getByLabelText("Balasan")).toBeTruthy();
+    expect(screen.getByText("Balasan Anda")).toBeTruthy();
+    open();
+    await waitFor(() => expect(screen.getByRole("navigation", { name: "Remah roti" })).toBeTruthy());
   });
 });
 

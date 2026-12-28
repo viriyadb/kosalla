@@ -26,7 +26,7 @@ export default function CustomerTicketAside({
 }) {
   const unique = articles.filter((a, i) => articles.findIndex((b) => b.id === a.id) === i);
   const firstReply = firstReplyAt
-    ? `${formatMinutes(Math.max(0, Math.round((new Date(firstReplyAt).getTime() - new Date(createdAt).getTime()) / 60000)))} setelah tiket dibuat`
+    ? `${formatMinutes(Math.max(0, Math.floor((new Date(firstReplyAt).getTime() - new Date(createdAt).getTime()) / 60000)))} setelah tiket dibuat`
     : "Belum ada";
 
   const facts: [string, string][] = [
