@@ -125,7 +125,33 @@ describe("/admin/contracts: daftar dulu", () => {
       "Dihentikan",
     ]);
     const angka = (label: string) => screen.getAllByText(label)[0].previousElementSibling?.textContent;
-    expect([angka("Total kontrak"), angka("Aktif"), angka("Habis atau lainnya")]).toEqual(["4", "1", "3"]);
+    expect([angka("Total kontrak"), angka("Aktif"), angka("Belum mulai, habis, atau dihentikan")]).toEqual(["4", "1", "3"]);
+  });
+
+  it("lencana dan statistik mengikuti aturan server: belum mulai tidak dihitung aktif, hari terakhir masih aktif", async () => {
+    const tanggal = (selisihHari: number) => new Date(Date.now() + selisihHari * 86_400_000).toISOString().slice(0, 10);
+    const besok = { ...kontrak(45, "KTR-E", "active", "2099-12-31"), start_date: `${tanggal(1)}T00:00:00.000000Z` };
+    const hariTerakhir = kontrak(46, "KTR-F", "active", tanggal(0));
+    api.getContracts.mockResolvedValue({ data: [...KONTRAK, besok, hariTerakhir] });
+    await bukaHalaman();
+    const lencana = (i: number) => within(barisKe(i)).getByText(/^(Aktif|Habis|Dihentikan|Belum mulai)$/);
+    expect([0, 1, 2, 3, 4, 5].map((i) => lencana(i).textContent)).toEqual([
+      "Aktif",
+      "Habis",
+      "Habis",
+      "Dihentikan",
+      "Belum mulai",
+      "Aktif",
+    ]);
+    expect(lencana(4).className).toContain("bg-slate-100 text-slate-700");
+    const angka = (label: string) => screen.getAllByText(label)[0].previousElementSibling?.textContent;
+    expect([angka("Total kontrak"), angka("Aktif"), angka("Belum mulai, habis, atau dihentikan")]).toEqual(["6", "2", "4"]);
+
+    // Hanya tampilan: pilihan status yang dikirim ke API tidak bertambah.
+    fireEvent.click(screen.getByRole("button", { name: "Ubah KTR-E" }));
+    const pilihan = kolom(barisKe(4), "Status") as unknown as HTMLSelectElement;
+    expect(pilihan.value).toBe("active");
+    expect(Array.from(pilihan.options).map((o) => o.value)).toEqual(["active", "expired", "terminated"]);
   });
 
   it("kartu Kontrak perlu ditindaklanjuti tetap di atas daftar dengan isi yang sama", async () => {

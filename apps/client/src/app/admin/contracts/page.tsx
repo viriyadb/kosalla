@@ -12,6 +12,7 @@ import {
   type AttentionRow,
 } from "@/lib/contracts";
 import { PageHead, StatCard, SectionCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
+import { contractDisplayStatus, type ContractDisplayStatus } from "@/lib/contract-status";
 import { fieldErrors } from "@/lib/http-error";
 import { SlideOver } from "@/components/admin/SlideOver";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,12 @@ const STATUS: Record<ContractStatus, { label: string; cls: string }> = {
   active: { label: "Aktif", cls: "bg-[var(--k-petrol-2)] text-[var(--k-petrol)]" },
   expired: { label: "Habis", cls: "bg-[#fbe9e5] text-[#8f2a18]" },
   terminated: { label: "Dihentikan", cls: "bg-slate-100 text-slate-700" },
+};
+
+/** Lencana di daftar: status di atas + "Belum mulai", yang hanya tampilan. */
+const BADGE: Record<ContractDisplayStatus, { label: string; cls: string }> = {
+  ...STATUS,
+  upcoming: { label: "Belum mulai", cls: "bg-slate-100 text-slate-700" },
 };
 
 /** Nilai yang dikirim ke API tetap active/expired/terminated; hanya labelnya yang Indonesia. */
@@ -279,16 +286,9 @@ export default function ContractsPage() {
     await reloadAfterChange();
   }
 
-  function computedStatus(c: ContractRow): ContractStatus {
-    // jika sudah lewat end_date dan status masih active, tampilkan expired
-    const end = c.end_date ? new Date(c.end_date).getTime() : null;
-    const now = Date.now();
-    if (end && end < now && c.status === "active") return "expired";
-    return c.status;
-  }
-
+  const now = new Date();
   const stat = (n: number) => (listStatus === "ready" ? n : "–");
-  const activeCount = contracts.filter((c) => computedStatus(c) === "active").length;
+  const activeCount = contracts.filter((c) => contractDisplayStatus(c, now) === "active").length;
 
   return (
     <>
@@ -310,7 +310,7 @@ export default function ContractsPage() {
             icon={<Clock className="size-5" />}
             tone="sky"
             value={stat(contracts.length - activeCount)}
-            label="Habis atau lainnya"
+            label="Belum mulai, habis, atau dihentikan"
           />
         </div>
 
@@ -424,9 +424,7 @@ export default function ContractsPage() {
                       <div className="min-w-0 sm:flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="min-w-0 break-words text-[15px] font-bold text-[var(--k-ink)]">{c.contract_number}</span>
-                          <span className={cn("inline-block rounded-full px-3 py-1 text-[13px] font-bold", STATUS[computedStatus(c)]?.cls)}>
-                            {STATUS[computedStatus(c)]?.label ?? c.status}
-                          </span>
+                          <StatusBadge status={contractDisplayStatus(c, now)} />
                         </div>
                         <p className="mt-1 break-words text-sm text-[var(--k-muted)]">
                           {`${orgName(c)} · ${fmtDateHuman(c.start_date)} – ${fmtDateHuman(c.end_date)}`}
@@ -559,6 +557,14 @@ export default function ContractsPage() {
         </form>
       </SlideOver>
     </>
+  );
+}
+
+function StatusBadge({ status }: { status: ContractDisplayStatus }) {
+  return (
+    <span className={cn("inline-block rounded-full px-3 py-1 text-[13px] font-bold", BADGE[status]?.cls)}>
+      {BADGE[status]?.label ?? status}
+    </span>
   );
 }
 
