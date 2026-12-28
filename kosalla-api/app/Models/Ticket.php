@@ -56,6 +56,19 @@ class Ticket extends Model
         'work_at',
     ];
 
+    /**
+     * Jam pengerjaan hanya untuk staf, lewat TicketWorkHoursService::payload().
+     * Relasi workBy ikut disembunyikan: terserialisasi sebagai "work_by".
+     */
+    protected $hidden = [
+        'work_minutes',
+        'work_date',
+        'work_note',
+        'work_by',
+        'work_at',
+        'workBy',
+    ];
+
     protected $casts = [
         'is_internal' => 'boolean',
         'requested_resolution_date' => 'date',

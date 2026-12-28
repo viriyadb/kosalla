@@ -20,6 +20,7 @@ use App\Services\PendingUploadService;
 use App\Services\Assignment\TicketAssignmentService;
 use App\Services\TicketAccessService;
 use App\Services\TicketActivityService;
+use App\Services\TicketWorkHoursService;
 
 class PortalTicketController extends Controller
 {
@@ -464,6 +465,10 @@ class PortalTicketController extends Controller
             $data['assignment'] = $summary;
             $data['can_change_pic'] = $assignment->canChangePic($user, $ticket);
             $data['can_close'] = $assignment->canClose($user, $ticket);
+            // Jam pengerjaan: customer tidak menerima kedua kunci ini sama sekali.
+            $workHours = app(TicketWorkHoursService::class);
+            $data['work'] = $workHours->payload($ticket);
+            $data['can_set_work_hours'] = $workHours->canSet($user, $ticket);
             // Revisi B4: balasan user ini otomatis "Masih kami kerjakan".
             $data['reply_counts_as_hold'] = $assignment->replyCountsAsHold($user, $ticket);
             // Tiket internal: divisi aktif pelapor, untuk tanda "Pelapor · <divisi>".
