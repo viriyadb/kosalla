@@ -74,15 +74,15 @@ describe("/portal/tickets staf: pilihan tahun", () => {
   it("mengirim year ke daftar dan angka lalu kembali ke halaman 1; Semua tahun menghapusnya", async () => {
     mockApi(() => ({ years: [2027, 2026] }));
     render(<TicketHistoryPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "3" }));
-    await waitFor(() => expect(lastList().get("page")).toBe("3"));
-    await screen.findByRole("button", { name: "3" });
+    fireEvent.click(await screen.findByRole("button", { name: "Halaman berikutnya" }));
+    await waitFor(() => expect(lastList().get("page")).toBe("2"));
+    await screen.findByText("2 / 3");
 
     fireEvent.change(yearSelect(), { target: { value: "2026" } });
     await waitFor(() => expect(lastStats().get("year")).toBe("2026"));
     expect(lastList().get("year")).toBe("2026");
     expect(lastList().get("page")).toBe("1");
-    expect((await screen.findByRole("button", { name: "1" })).className).toContain("bg-teal-600");
+    expect(await screen.findByText("1 / 3")).toBeTruthy();
 
     fireEvent.change(yearSelect(), { target: { value: "" } });
     await waitFor(() => expect(lastStats().has("year")).toBe(false));
@@ -133,6 +133,54 @@ describe("/portal/tickets staf: pilihan tahun", () => {
   });
 
   // "Closed" juga nama tab; angka kartu adalah saudara tepat sebelum labelnya.
+  it("25 tiket per halaman; Berikutnya membuka tiket 26-50 dan menulis rentangnya", async () => {
+    const rows = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ ...ticket, id: from + i, ticket_number: `TCK-${from + i}` }));
+    mockApi((qs) => {
+      const page = Number(qs.get("page") ?? 1);
+      return { years: [2026], total: 60, last_page: 3, data: rows((page - 1) * 25 + 1, page === 3 ? 10 : 25) };
+    });
+    render(<TicketHistoryPage />);
+
+    expect(await screen.findByText("1–25 dari 60 tiket")).toBeTruthy();
+    expect(lastList().get("per_page")).toBe("25");
+    expect(screen.getByText("1 / 3")).toBeTruthy();
+    const prev = () => screen.getByRole("button", { name: "Halaman sebelumnya" }) as HTMLButtonElement;
+    const next = () => screen.getByRole("button", { name: "Halaman berikutnya" }) as HTMLButtonElement;
+    expect(prev().disabled).toBe(true);
+
+    fireEvent.click(next());
+    expect(await screen.findByText("26–50 dari 60 tiket")).toBeTruthy();
+    expect(lastList().get("page")).toBe("2");
+    expect(screen.getByText("TCK-26")).toBeTruthy();
+
+    fireEvent.click(next());
+    expect(await screen.findByText("51–60 dari 60 tiket")).toBeTruthy();
+    expect(next().disabled).toBe(true);
+
+    fireEvent.click(prev());
+    expect(await screen.findByText("26–50 dari 60 tiket")).toBeTruthy();
+  });
+
+  it("mengganti jumlah baris kembali ke halaman 1", async () => {
+    mockApi(() => ({ years: [2026], total: 60, last_page: 3 }));
+    render(<TicketHistoryPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Halaman berikutnya" }));
+    await waitFor(() => expect(lastList().get("page")).toBe("2"));
+
+    const show = (await screen.findByLabelText("Show")) as HTMLSelectElement;
+    expect(Array.from(show.options).map((o) => o.value)).toEqual(["10", "25", "50", "100"]);
+    fireEvent.change(show, { target: { value: "50" } });
+    await waitFor(() => expect(lastList().get("per_page")).toBe("50"));
+    expect(lastList().get("page")).toBe("1");
+  });
+
+  it("satu halaman saja: rentang tetap tertulis, tombol halaman tidak ada", async () => {
+    mockApi(() => ({ years: [2026], total: 1, last_page: 1 }));
+    render(<TicketHistoryPage />);
+    expect(await screen.findByText("1–1 dari 1 tiket")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Halaman berikutnya" })).toBeNull();
+  });
+
   const card = (label: string) =>
     screen.getAllByText(label).map((el) => el.previousElementSibling?.textContent).find((text) => text != null);
   const tabCount = (name: RegExp) => screen.getByRole("button", { name }).textContent;

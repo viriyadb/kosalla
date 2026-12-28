@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ticket as TicketIcon, CheckCircle2, Timer, FileDown } from "lucide-react";
+import { Ticket as TicketIcon, CheckCircle2, Timer, FileDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatDurationShort } from "@/lib/dashboard";
@@ -120,7 +120,8 @@ function StaffTicketList() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [perPage, setPerPage] = useState(10);
+  const [totalRows, setTotalRows] = useState(0);
+  const [perPage, setPerPage] = useState(25);
 
   // Filters
   const [q, setQ] = useState("");
@@ -239,6 +240,7 @@ function StaffTicketList() {
 
       setTickets(json?.data ?? []);
       setTotalPages(json?.last_page ?? 1);
+      setTotalRows(json?.total ?? json?.data?.length ?? 0);
 
       const activeOrg = json?.organization ?? null;
       const orgs = json?.organizations ?? [];
@@ -319,6 +321,12 @@ function StaffTicketList() {
       );
     });
   }, [tickets, q]);
+
+  // Rentang tiket di halaman ini, mis. "26–50 dari 250 tiket".
+  const rangeStart = (currentPage - 1) * perPage + 1;
+  const rangeEnd = rangeStart + tickets.length - 1;
+  const pageBtnCls =
+    "inline-flex size-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-40 disabled:hover:bg-white";
 
   // Tab counts (from stats data)
   const tabCounts = {
@@ -482,9 +490,13 @@ function StaffTicketList() {
                 id="tickets-per-page"
                 className="rounded border border-slate-300 px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-teal-500"
                 value={perPage}
-                onChange={(e) => setPerPage(Number(e.target.value))}
+                onChange={(e) => {
+                  // Jumlah baris berubah: mulai lagi dari halaman 1 supaya tidak jatuh di halaman kosong.
+                  setPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
               >
-                {[10, 20, 50, 100].map((n) => (
+                {[10, 25, 50, 100].map((n) => (
                   <option key={n} value={n}>{n}</option>
                 ))}
               </select>
@@ -573,23 +585,33 @@ function StaffTicketList() {
           </div>
         )}
 
-        {/* Pagination */}
-        {!loading && totalPages > 1 && (
-          <div className="border-t border-slate-200 bg-slate-50 px-5 py-3 flex items-center justify-center gap-1.5">
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-              <button
-                key={page}
-                className={cn(
-                  "px-3 py-1.5 rounded-lg text-sm font-medium transition-all",
-                  currentPage === page
-                    ? "bg-teal-600 text-white shadow-sm"
-                    : "border border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
-                )}
-                onClick={() => setCurrentPage(page)}
-              >
-                {page}
-              </button>
-            ))}
+        {/* Halaman: rentang tiket yang tampil + sebelumnya / berikutnya */}
+        {!loading && tickets.length > 0 && (
+          <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3 text-sm text-slate-600">
+            <span className="tabular-nums">{`${rangeStart}–${rangeEnd} dari ${Math.max(totalRows, rangeEnd)} tiket`}</span>
+            {totalPages > 1 && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Halaman sebelumnya"
+                  disabled={currentPage <= 1}
+                  onClick={() => setCurrentPage(currentPage - 1)}
+                  className={pageBtnCls}
+                >
+                  <ChevronLeft className="size-4" />
+                </button>
+                <span className="tabular-nums">{`${currentPage} / ${totalPages}`}</span>
+                <button
+                  type="button"
+                  aria-label="Halaman berikutnya"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setCurrentPage(currentPage + 1)}
+                  className={pageBtnCls}
+                >
+                  <ChevronRight className="size-4" />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
