@@ -20,8 +20,8 @@ export function TicketFacts({ facts, onWorkHours }: { facts: TicketFact[]; onWor
       <dl aria-label="Ringkasan tiket" className="grid grid-cols-2 gap-3 p-5 md:grid-cols-4">
         {facts.map((f) => (
           <div key={f.label} className="grid min-w-0 content-start gap-1.5 rounded-xl border border-slate-200 bg-white p-4">
-            <dt className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">{f.label}</dt>
-            <dd className={f.empty ? "text-sm font-normal break-words text-slate-400" : "text-sm font-semibold break-words text-slate-900"}>
+            <dt className="text-xs font-semibold text-slate-600">{f.label}</dt>
+            <dd className={f.empty ? "text-sm font-normal break-words text-slate-600" : "text-sm font-semibold break-words text-slate-900"}>
               {f.value}
               {f.detail && (
                 <>

@@ -315,7 +315,7 @@ function SectionCard({
           {title}
         </h3>
         {subtitle && (
-          <span className="text-xs text-slate-400">{subtitle}</span>
+          <span className="text-xs text-slate-600">{subtitle}</span>
         )}
       </div>
       <div className="p-5">{children}</div>
@@ -327,13 +327,13 @@ function FieldCard({ label, value }: { label: string; value: string }) {
   const empty = !value || value === "-";
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+      <p className="text-xs font-semibold text-slate-600">
         {label}
       </p>
       <p
         className={cn(
           "mt-1.5 text-sm font-semibold",
-          empty ? "italic text-slate-300" : "text-slate-900"
+          empty ? "italic text-slate-500" : "text-slate-900"
         )}
       >
         {empty ? "Belum diisi" : value}
@@ -818,14 +818,17 @@ export default function TicketDetailPage() {
             </button>}
 
             {/* Tutup hanya PIC / Team Lead divisi / superadmin (can_close dari server). */}
-            {!meLoading && internal && (closed || ticket?.can_close) && (
+            {!meLoading && internal && closed && (
+              <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">Ditutup</span>
+            )}
+            {!meLoading && internal && !closed && ticket?.can_close && (
               <button
                 type="button"
                 onClick={closeTicket}
-                disabled={busy || closing || closed}
+                disabled={busy || closing}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-red-700 disabled:opacity-60"
               >
-                {closed ? "✓ Ditutup" : closing ? "Menutup…" : "Tutup tiket"}
+                {closing ? "Menutup…" : "Tutup tiket"}
               </button>
             )}
           </div>
@@ -846,11 +849,11 @@ export default function TicketDetailPage() {
         )}
 
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
             Memuat ticket...
           </div>
         ) : !ticket ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
             Ticket tidak ditemukan.
           </div>
         ) : (
@@ -882,7 +885,7 @@ export default function TicketDetailPage() {
                 <div
                   className={PROSE}
                   dangerouslySetInnerHTML={{
-                    __html: ticket.description_html || "<p class='text-slate-300 italic'>Tidak ada deskripsi.</p>",
+                    __html: ticket.description_html || "<p class='text-slate-500 italic'>Tidak ada deskripsi.</p>",
                   }}
                 />
               </div>
@@ -906,7 +909,7 @@ export default function TicketDetailPage() {
                         <FileText className="size-5 shrink-0 text-slate-400" />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-slate-900">{a.original_name}</p>
-                          <p className="text-xs text-slate-400">{fmtBytes(a.size)}</p>
+                          <p className="text-xs text-slate-600">{fmtBytes(a.size)}</p>
                         </div>
                       </div>
                       <button
@@ -921,7 +924,7 @@ export default function TicketDetailPage() {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-slate-400">Tidak ada lampiran.</p>
+                <p className="text-sm text-slate-600">Tidak ada lampiran.</p>
               )}
             </SectionCard>
 
@@ -1034,9 +1037,9 @@ export default function TicketDetailPage() {
 
                 {/* Comment bubbles */}
                 {commentsLoading ? (
-                  <div className="py-4 text-center text-sm text-slate-400">Memuat conversation…</div>
+                  <div className="py-4 text-center text-sm text-slate-600">Memuat percakapan…</div>
                 ) : shownComments.length === 0 ? (
-                  <div className="py-4 text-center text-sm text-slate-400">
+                  <div className="py-4 text-center text-sm text-slate-600">
                     {internalTab ? "Belum ada catatan internal." : "Belum ada conversation."}
                   </div>
                 ) : (
@@ -1101,7 +1104,7 @@ export default function TicketDetailPage() {
                                   </span>
                                 )}
                               </div>
-                              <span className="text-xs text-slate-400">
+                              <span className="text-xs text-slate-600">
                                 {fmtDate(c.created_at)}
                               </span>
                             </div>
@@ -1145,7 +1148,7 @@ export default function TicketDetailPage() {
                                             <p className="truncate text-sm font-medium text-slate-900">
                                               {a.original_name}
                                             </p>
-                                            <p className="text-xs text-slate-400">{fmtBytes(a.size)}</p>
+                                            <p className="text-xs text-slate-600">{fmtBytes(a.size)}</p>
                                           </div>
                                         </div>
                                         <button
@@ -1260,7 +1263,7 @@ export default function TicketDetailPage() {
           </DialogHeader>
 
           {loadingTargets ? (
-            <div className="flex items-center gap-2 py-6 text-sm text-slate-400">
+            <div className="flex items-center gap-2 py-6 text-sm text-slate-600">
               <Loader2 className="size-4 animate-spin" /> Memuat daftar divisi…
             </div>
           ) : (
@@ -1270,7 +1273,7 @@ export default function TicketDetailPage() {
                   Divisi tujuan <span className="text-red-500">*</span>
                 </label>
                 {transferTargets.length === 0 ? (
-                  <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-400">
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
                     Tidak ada divisi tujuan yang tersedia.
                   </p>
                 ) : (

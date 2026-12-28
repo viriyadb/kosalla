@@ -48,7 +48,8 @@ describe("TicketFacts", () => {
   it("writes empty values in a muted, normal weight", () => {
     render(<TicketFacts facts={[{ label: "Respons pertama", value: "belum ada", empty: true }, { label: "Lampiran", value: "1 file" }]} />);
 
-    expect(screen.getByText("belum ada").className).toContain("text-slate-400");
+    expect(screen.getByText("belum ada").className).toContain("text-slate-600");
+    expect(screen.getByText("Lampiran").className).toBe("text-xs font-semibold text-slate-600");
     expect(screen.getByText("belum ada").className).toContain("font-normal");
     expect(screen.getByText("1 file").className).toContain("font-semibold");
   });

@@ -155,6 +155,39 @@ describe("/portal/tickets/[id] kotak balasan", () => {
   });
 });
 
+describe("/portal/tickets/[id] status tertutup dan keterbacaan", () => {
+  it("tiket tertutup: lencana Ditutup, bukan tombol", async () => {
+    api.status = "closed";
+    render(<TicketDetailPage />);
+
+    const actions = await screen.findByTestId("ticket-actions");
+    const badge = await within(actions).findByText("Ditutup");
+    expect(badge.tagName).toBe("SPAN");
+    expect(badge.className).toBe("inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700");
+    expect(screen.queryByRole("button", { name: /Ditutup|Tutup tiket/ })).toBeNull();
+  });
+
+  it("tiket terbuka: tombol Tutup tiket, tanpa lencana", async () => {
+    render(<TicketDetailPage />);
+
+    const actions = await screen.findByTestId("ticket-actions");
+    expect(await within(actions).findByRole("button", { name: "Tutup tiket" })).toBeTruthy();
+    expect(within(actions).queryByText("Ditutup")).toBeNull();
+  });
+
+  it("isian kosong dan label kartu terbaca jelas", async () => {
+    render(<TicketDetailPage />);
+
+    const empty = (await screen.findAllByText("Belum diisi"))[0];
+    expect(empty.className).toContain("text-slate-500");
+    expect(empty.className).not.toContain("text-slate-300");
+    const label = screen.getByText("Nomor tiket");
+    expect(label.className).toContain("text-xs");
+    expect(label.className).toContain("text-slate-600");
+    expect(label.className).not.toMatch(/uppercase|tracking-widest/);
+  });
+});
+
 describe("/portal/tickets/[id] Draf AI", () => {
   it("tiket terbuka: staf dengan fitur draf melihat Draf AI", async () => {
     api.aiDraft = true;
@@ -169,7 +202,7 @@ describe("/portal/tickets/[id] Draf AI", () => {
     render(<TicketDetailPage />);
 
     const header = await screen.findByTestId("ticket-header");
-    await within(header).findByText("Ditutup");
+    await within(header).findAllByText("Ditutup");
     await screen.findByRole("heading", { name: "Ringkasan AI" });
     expect(screen.queryByTestId("draf-ai")).toBeNull();
     expect(screen.getByRole("button", { name: "Kirim" })).toBeTruthy();
