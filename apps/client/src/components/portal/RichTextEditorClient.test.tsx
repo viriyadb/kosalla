@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { useState } from "react";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import RichTextEditorClient from "./RichTextEditorClient";
@@ -43,6 +43,27 @@ describe("RichTextEditorClient toolbar berbahasa Indonesia", () => {
     expect(screen.getByRole("option", { name: "Daftar berpoin" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Daftar bernomor" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\b(table|Row|Column|Merge|Admonition|pre|Delete|List)\b/);
+  });
+
+  it("menu Catatan menyisipkan kotak catatan sesuai jenisnya tanpa galat", async () => {
+    const onChange = vi.fn();
+    const errors: unknown[] = [];
+    const onError = (e: ErrorEvent) => {
+      e.preventDefault();
+      errors.push(e.error);
+    };
+    window.addEventListener("error", onError);
+    try {
+      render(<RichTextEditorClient value="<p>halo</p>" onChange={onChange} />);
+      await screen.findByTitle("Urungkan");
+      fireEvent.click(screen.getByRole("button", { name: /^Catatan ▾/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Peringatan" }));
+    } finally {
+      window.removeEventListener("error", onError);
+    }
+    expect(errors).toEqual([]);
+    expect(onChange.mock.lastCall?.[0]).toContain('data-admonition="warning"');
+    expect(onChange.mock.lastCall?.[0]).toContain("halo");
   });
 
   it("isi menu Catatan, Baris, Kolom, dan Gabung sel", async () => {

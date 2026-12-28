@@ -713,10 +713,9 @@ export default function RichTextEditorClient({ value, onChange, mention, compact
 
   // ✅ Admonition insert helper
   const insertAdmonition = (type: AdmonitionType) => {
-    ed.chain().focus().command(({ editor }) => {
-      // @ts-ignore (command typed in extension)
-      return editor.commands.insertAdmonition(type);
-    }).run();
+    // Dirantai langsung = satu transaksi; editor.commands di dalam command() membuat transaksi kedua dan gagal.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- perintah ditambahkan ekstensi tanpa tipe
+    (ed.chain().focus() as any).insertAdmonition(type).run();
   };
 
   return (
