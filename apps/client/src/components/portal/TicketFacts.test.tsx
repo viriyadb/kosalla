@@ -48,23 +48,24 @@ describe("TicketFacts", () => {
   it("writes empty values in a muted, normal weight", () => {
     render(<TicketFacts facts={[{ label: "Respons pertama", value: "belum ada", empty: true }, { label: "Lampiran", value: "1 file" }]} />);
 
-    expect(screen.getByText("belum ada").className).toContain("text-slate-600");
-    expect(screen.getByText("Lampiran").className).toBe("text-xs font-semibold text-slate-600");
+    expect(screen.getByText("belum ada").className).toContain("text-[var(--k-muted)]");
+    expect(screen.getByText("Lampiran").className).toBe("text-[13px] text-[var(--k-muted)]");
     expect(screen.getByText("belum ada").className).toContain("font-normal");
     expect(screen.getByText("1 file").className).toContain("font-semibold");
   });
 
-  it("looks like the other detail cards: a white card titled Ringkasan, each fact in its own bordered box", () => {
+  it("baris fakta tanpa kotak: hanya garis atas dan bawah, tanpa judul kartu", () => {
     const { container } = render(<TicketFacts facts={facts} />);
 
-    const card = container.firstElementChild as HTMLElement;
-    expect(card.className).toContain("bg-white");
-    expect(card.className).toContain("rounded-2xl");
-    expect(screen.getByRole("heading", { name: "Ringkasan" })).toBeTruthy();
-    const boxes = container.querySelectorAll("dl > div");
-    expect(boxes).toHaveLength(facts.length);
-    expect((boxes[0] as HTMLElement).className).toContain("rounded-xl");
-    expect((boxes[0] as HTMLElement).className).toContain("border");
+    const dl = container.firstElementChild as HTMLElement;
+    expect(dl.tagName).toBe("DL");
+    expect(dl.getAttribute("aria-label")).toBe("Ringkasan tiket");
+    expect(dl.className).toContain("border-y");
+    expect(dl.className).toContain("border-[var(--k-line)]");
+    expect(screen.queryByRole("heading")).toBeNull();
+    const cells = container.querySelectorAll("dl > div");
+    expect(cells).toHaveLength(facts.length);
+    expect((cells[0] as HTMLElement).className).not.toMatch(/border|rounded|bg-/);
   });
 
   it("renders nothing when there are no facts", () => {

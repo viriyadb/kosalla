@@ -66,9 +66,13 @@ export function activityNote(row: HomeTicketRow, now: Date = new Date()): string
   return row.stage === "diterima" ? `Dibuat ${ago}, menunggu engineer` : `Dibuat ${ago}`;
 }
 
-/** 90 → "1j 30m", 45 → "45m", null → "–". */
+/** Menit kalender: 45 → "45 mnt", 90 → "1j 30m", ≥ 1 hari → "11 hari 22 jam" (menit dibuang), null → "–". */
 export function formatMinutes(m: number | null): string {
   if (m === null || m === undefined) return "–";
-  if (m < 60) return `${m}m`;
+  if (m < 60) return `${m} mnt`;
+  if (m >= 24 * 60) {
+    const hours = Math.floor((m % (24 * 60)) / 60);
+    return `${Math.floor(m / (24 * 60))} hari${hours ? ` ${hours} jam` : ""}`;
+  }
   return `${Math.floor(m / 60)}j ${String(m % 60).padStart(2, "0")}m`;
 }

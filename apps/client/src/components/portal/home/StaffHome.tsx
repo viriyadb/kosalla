@@ -4,15 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import TicketTrack from "@/components/portal/TicketTrack";
 import TopTopicsCard from "@/components/ai-topics/TopTopicsCard";
+import { durationLabel } from "@/lib/sla";
 import { SLA_TONE_CLS, slaLabel } from "@/lib/sla-label";
 import { activityNote, formatMinutes, getStaffHome, greetingFor, type StaffHome as Home } from "@/lib/portal-home";
 
 const TONE = SLA_TONE_CLS;
-
-/** 240 → "4 jam", 90 → "1j 30m". */
-function targetText(m: number): string {
-  return m % 60 === 0 ? `${m / 60} jam` : formatMinutes(m);
-}
 
 /**
  * Beranda staf gaya "Lacak tiket" (SPEC 2026-12-18 §6.3): sapaan, "Paling mendesak" dengan
@@ -90,7 +86,7 @@ export default function StaffHome({ now }: { now?: Date }) {
               {data ? formatMinutes(data.avg_first_response_minutes) : "…"}
             </span>
             <span className="text-[var(--k-muted)]">
-              balasan pertama rata-rata{data ? `, target ${targetText(data.target_minutes)}` : ""}
+              balasan pertama rata-rata{data ? `, target ${durationLabel(data.target_minutes)}` : ""}
             </span>
           </div>
         </div>

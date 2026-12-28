@@ -41,6 +41,24 @@ describe("CustomerTicketAside", () => {
     expect(document.body.textContent).not.toMatch(/SLA/);
   });
 
+  it("balasan pertama lebih dari sehari ditulis dengan hari; label sama dengan sisi staf; tanpa istilah staf", () => {
+    render(
+      <CustomerTicketAside
+        productName="Oracle DB"
+        projectName={null}
+        handlerName={null}
+        priority={null}
+        createdAt="2026-12-01T00:00:00Z"
+        firstReplyAt="2026-12-12T22:59:00Z"
+        articles={[]}
+      />,
+    );
+
+    expect(screen.getByText("11 hari 22 jam setelah tiket dibuat")).toBeTruthy();
+    expect(screen.getByText("Produk").className).toContain("text-[13px]");
+    expect(document.body.textContent).not.toMatch(/SLA|jam pengerjaan|catatan internal/i);
+  });
+
   it("tanpa proyek, belum ditangani, belum dibalas, tanpa artikel", () => {
     render(
       <CustomerTicketAside

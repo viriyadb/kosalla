@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   RotateCcw,
   ClipboardList,
-  Layers,
   FileText,
   Paperclip,
   MessageSquare,
@@ -328,21 +327,15 @@ function SectionCard({
   );
 }
 
-function FieldCard({ label, value }: { label: string; value: string }) {
+/** Satu baris keterangan di dalam <dl>; gaya label dan nilai sama dengan CustomerTicketAside. */
+function InfoRow({ label, value }: { label: string; value: string }) {
   const empty = !value || value === "-";
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-xs font-semibold text-slate-600">
-        {label}
-      </p>
-      <p
-        className={cn(
-          "mt-1.5 text-sm font-semibold",
-          empty ? "italic text-slate-500" : "text-slate-900"
-        )}
-      >
+    <div className="flex flex-col gap-0.5 border-b border-[var(--k-line)] py-2.5 first:pt-0 last:border-b-0 last:pb-0">
+      <dt className="text-[13px] text-[var(--k-muted)]">{label}</dt>
+      <dd className={cn("break-words", empty ? "text-[var(--k-muted)]" : "font-semibold text-[var(--k-ink)]")}>
         {empty ? "Belum diisi" : value}
-      </p>
+      </dd>
     </div>
   );
 }
@@ -558,14 +551,14 @@ export default function TicketDetailPage() {
   const meta = useMemo(() => {
     if (!ticket) return [];
     return [
-      { label: "Nomor tiket", value: ticket.ticket_number },
-      { label: "Status", value: statusLabel(ticket.status) },
+      { label: "Organisasi", value: ticket.organization?.name ?? "-" },
+      { label: "Produk", value: ticket.inventory_item?.name ?? ticket.inventory_item_name ?? "-" },
+      { label: "PIC", value: ticket.assignee?.name ?? "-" },
       { label: "Prioritas", value: priorityLabel(ticket.priority) },
       { label: "Kategori", value: categoryLabel(ticket.category) },
-      { label: "Inventaris", value: ticket.inventory_item?.name ?? ticket.inventory_item_name ?? "-" },
       { label: "Pelapor", value: ticket.reporter_name ?? ticket.user?.name ?? ticket.creator?.name ?? "-" },
-      { label: "PIC", value: ticket.assignee?.name ?? "-" },
-      { label: "Organisasi", value: ticket.organization?.name ?? "-" },
+      { label: "Nomor tiket", value: ticket.ticket_number },
+      { label: "Status", value: statusLabel(ticket.status) },
       { label: "Kata kunci", value: ticket.tagging_word || "-" },
       { label: "Tanggal diminta", value: fmtDateShort(ticket.requested_resolution_date ?? undefined) },
       { label: "Tanggal perkiraan (PS)", value: fmtDateShort(ticket.expected_date ?? undefined) },
@@ -869,7 +862,7 @@ export default function TicketDetailPage() {
             Tiket tidak ditemukan.
           </div>
         ) : (
-          // Customer: isi + "Tentang tiket ini"; staf: isi + kolom kanan Penugasan → SLA → Riwayat (§6.8).
+          // Customer: isi + "Tentang tiket ini"; staf: isi + kolom kanan Penugasan → SLA → Tentang tiket ini → Riwayat.
           <div
             className={cn(
               "grid gap-9",
@@ -1193,34 +1186,6 @@ export default function TicketDetailPage() {
               </div>
             </SectionCard>
 
-            {/* ── BASIC INFORMATION ── (subjek sudah jadi judul halaman) */}
-            {!customer && <SectionCard
-              icon={<ClipboardList className="size-4" />}
-              iconBg="bg-teal-100"
-              iconColor="text-teal-600"
-              title="Informasi dasar"
-            >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {meta.map((m) => (
-                  <FieldCard key={m.label} label={m.label} value={m.value} />
-                ))}
-              </div>
-            </SectionCard>}
-
-            {/* ── ADDITIONAL INFORMATION ── */}
-            {!customer && <SectionCard
-              icon={<Layers className="size-4" />}
-              iconBg="bg-amber-100"
-              iconColor="text-amber-600"
-              title="Informasi tambahan"
-            >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {additional.map((m) => (
-                  <FieldCard key={m.label} label={m.label} value={m.value} />
-                ))}
-              </div>
-            </SectionCard>}
-
             {customer && <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />}
           </div>
             {internal && (
@@ -1244,6 +1209,20 @@ export default function TicketDetailPage() {
                     <TicketSlaCard ticketId={ticket.id} refreshKey={slaKey + historyKey} work={ticket.work} />
                   </SectionCard>
                 )}
+
+                {/* ── TENTANG TIKET INI ── (dulu kartu "Informasi dasar" dan "Informasi tambahan") */}
+                <SectionCard
+                  icon={<ClipboardList className="size-4" />}
+                  iconBg="bg-teal-100"
+                  iconColor="text-teal-600"
+                  title="Tentang tiket ini"
+                >
+                  <dl className="text-sm">
+                    {[...meta, ...additional].map((m) => (
+                      <InfoRow key={m.label} label={m.label} value={m.value} />
+                    ))}
+                  </dl>
+                </SectionCard>
 
                 <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
               </aside>

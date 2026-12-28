@@ -50,6 +50,15 @@ describe("StaffHome", () => {
     expect(screen.getByText("Kartu topik")).toBeTruthy();
   });
 
+  it("rata-rata panjang dalam hari; target jam kerja tidak diubah menjadi hari kalender", async () => {
+    // 1.530 menit = 3 hari kerja @ 8 jam 30 menit, bukan "1 hari 1 jam".
+    home.fn.mockResolvedValue({ ...data, avg_first_response_minutes: 17219, target_minutes: 1530 });
+    render(<StaffHome now={new Date("2026-12-18T06:00:00Z")} />);
+
+    expect(await screen.findByText("11 hari 22 jam")).toBeTruthy();
+    expect(screen.getByText(/target 25 jam 30 menit/)).toBeTruthy();
+  });
+
   it("sapaan pagi dan malam", async () => {
     render(<StaffHome now={new Date("2026-12-18T01:00:00Z")} />);
     expect(await screen.findByRole("heading", { name: "Selamat pagi, Andi." })).toBeTruthy();

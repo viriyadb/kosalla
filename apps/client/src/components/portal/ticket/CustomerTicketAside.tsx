@@ -44,7 +44,7 @@ export default function CustomerTicketAside({
         <dl className="mt-1">
           {facts.map(([label, value]) => (
             <div key={label} className="flex flex-col gap-0.5 border-b border-[var(--k-line)] py-2.5">
-              <dt className="text-[12.5px] text-[var(--k-muted)]">{label}</dt>
+              <dt className="text-[13px] text-[var(--k-muted)]">{label}</dt>
               <dd className="font-semibold break-words text-[var(--k-ink)]">{value}</dd>
             </div>
           ))}

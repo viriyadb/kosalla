@@ -125,14 +125,14 @@ const before = (a: HTMLElement, b: HTMLElement) => {
 };
 
 describe("/portal/tickets/[id] staf", () => {
-  it("kolom kanan Penugasan → SLA → Riwayat; ringkasan AI di atas percakapan; aksi di samping judul", async () => {
+  it("kolom kanan Penugasan → SLA → Tentang tiket ini → Riwayat; ringkasan AI di atas percakapan; aksi di samping judul", async () => {
     render(<TicketDetailPage />);
 
     const aside = await screen.findByTestId("staff-aside");
     const headings = within(aside)
       .getAllByRole("heading")
       .map((h) => h.textContent);
-    expect(headings).toEqual(["Penugasan", "SLA tiket ini", "Riwayat"]);
+    expect(headings).toEqual(["Penugasan", "SLA tiket ini", "Tentang tiket ini", "Riwayat"]);
 
     const summary = await screen.findByRole("heading", { name: "Ringkasan AI" });
     expect(before(summary, screen.getByRole("heading", { name: "Percakapan" }))).toBe(true);
@@ -141,8 +141,36 @@ describe("/portal/tickets/[id] staf", () => {
     expect(within(header).getByRole("heading", { name: "Koneksi putus" })).toBeTruthy();
     expect(within(header).getByRole("button", { name: "Unduh PDF" })).toBeTruthy();
     expect(within(header).getByRole("button", { name: "Tutup tiket" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Tentang tiket ini" })).toBeNull();
   });
+
+  it("Tentang tiket ini: satu daftar keterangan di kolom kanan, tanpa kotak di dalam kartu", async () => {
+    api.extra = { organization: { id: 1, name: "PT Lintas Data" }, version: "19c", customer: "Rudi Hartono" };
+    render(<TicketDetailPage />);
+
+    const aside = await screen.findByTestId("staff-aside");
+    const value = (label: string) => {
+      const dt = within(aside).getByText(label);
+      expect(dt.tagName).toBe("DT");
+      return dt.nextElementSibling as HTMLElement;
+    };
+    expect(value("Organisasi").textContent).toBe("PT Lintas Data");
+    expect(value("Produk").textContent).toBe("Oracle DB");
+    expect(value("Prioritas").textContent).toBe("Tinggi");
+    expect(value("PIC").textContent).toBe("Andi Engineer");
+    expect(value("Customer").textContent).toBe("Rudi Hartono");
+    expect(value("Versi").textContent).toBe("19c");
+    // Semua isian dari dua kartu lama ikut pindah.
+    expect(Array.from(aside.querySelectorAll("dt")).map((dt) => dt.textContent).sort()).toEqual(
+      [
+        "Nomor tiket", "Status", "Prioritas", "Kategori", "Produk", "Pelapor", "PIC", "Organisasi", "Kata kunci",
+        "Tanggal diminta", "Tanggal perkiraan (PS)", "Dibuat", "Versi", "No. build", "No. patch", "Modul", "Kode error",
+        "Tingkat keparahan", "Proyek", "Customer", "Selesai (PS)", "Catatan jadwal (PS)",
+      ].sort(),
+    );
+    expect(aside.querySelector("dl .rounded-xl")).toBeNull();
+    for (const name of ["Informasi dasar", "Informasi tambahan"]) expect(screen.queryByRole("heading", { name })).toBeNull();
+  });
+
   it("label berbahasa Indonesia: tombol, judul kartu, status, dan nama isian", async () => {
     render(<TicketDetailPage />);
     const header = await screen.findByTestId("ticket-header");
@@ -150,7 +178,7 @@ describe("/portal/tickets/[id] staf", () => {
 
     for (const name of ["Muat ulang", "Kembali"]) expect(within(header).getByRole("button", { name })).toBeTruthy();
     expect(within(header).getByText("Terbuka")).toBeTruthy();
-    for (const name of ["Uraian masalah", "Lampiran", "Informasi dasar", "Informasi tambahan"]) {
+    for (const name of ["Uraian masalah", "Lampiran", "Tentang tiket ini"]) {
       expect(screen.getByRole("heading", { name })).toBeTruthy();
     }
     for (const label of ["Nomor tiket", "Prioritas", "Kategori", "Pelapor", "Organisasi", "Dibuat", "Versi", "Kode error"]) {
@@ -202,11 +230,10 @@ describe("/portal/tickets/[id] status tertutup dan keterbacaan", () => {
     render(<TicketDetailPage />);
 
     const empty = (await screen.findAllByText("Belum diisi"))[0];
-    expect(empty.className).toContain("text-slate-500");
-    expect(empty.className).not.toContain("text-slate-300");
+    expect(empty.className).toContain("text-[var(--k-muted)]");
     const label = screen.getByText("Nomor tiket");
-    expect(label.className).toContain("text-xs");
-    expect(label.className).toContain("text-slate-600");
+    expect(label.className).toContain("text-[13px]");
+    expect(label.className).toContain("text-[var(--k-muted)]");
     expect(label.className).not.toMatch(/uppercase|tracking-widest/);
   });
 });
