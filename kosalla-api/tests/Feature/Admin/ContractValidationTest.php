@@ -52,6 +52,61 @@ class ContractValidationTest extends ApiTestCase
             ->assertJsonPath('message', 'Nomor kontrak CN-2 sudah dipakai di organisasi ini. Pakai nomor lain.');
     }
 
+    private function contractFor2027(): Contract
+    {
+        return Contract::factory()->create(['start_date' => '2027-01-01', 'end_date' => '2027-12-31']);
+    }
+
+    public function test_update_rejects_an_end_date_before_the_start_date(): void
+    {
+        $this->actingAsRole('superadmin');
+        $c = $this->contractFor2027();
+
+        $this->putJson("/api/admin/contracts/{$c->id}", ['start_date' => '2027-06-01', 'end_date' => '2027-05-31'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.end_date.0', 'Tanggal akhir tidak boleh sebelum tanggal mulai.');
+        $this->assertSame('2027-12-31', $c->fresh()->end_date->toDateString());
+    }
+
+    public function test_update_of_one_date_is_compared_with_the_stored_other_date(): void
+    {
+        $this->actingAsRole('superadmin');
+        $c = $this->contractFor2027();
+
+        $this->putJson("/api/admin/contracts/{$c->id}", ['end_date' => '2026-12-31'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.end_date.0', 'Tanggal akhir tidak boleh sebelum tanggal mulai.');
+        $this->putJson("/api/admin/contracts/{$c->id}", ['start_date' => '2028-01-01'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.start_date.0', 'Tanggal mulai tidak boleh setelah tanggal akhir.');
+        $this->assertSame(
+            ['2027-01-01', '2027-12-31'],
+            [$c->fresh()->start_date->toDateString(), $c->fresh()->end_date->toDateString()]
+        );
+    }
+
+    public function test_valid_date_updates_still_work(): void
+    {
+        $this->actingAsRole('superadmin');
+        $c = $this->contractFor2027();
+        $url = "/api/admin/contracts/{$c->id}";
+
+        $this->putJson($url, ['end_date' => '2027-01-01'])->assertOk(); // sama dengan tanggal mulai tersimpan
+        $this->putJson($url, ['start_date' => '2026-06-01'])->assertOk();
+        // Keduanya pindah melewati rentang lama: dibandingkan satu sama lain, bukan dengan nilai tersimpan.
+        $this->putJson($url, ['start_date' => '2029-01-01', 'end_date' => '2029-12-31'])->assertOk();
+        $this->putJson($url, ['start_date' => '2025-01-01', 'end_date' => '2025-12-31'])->assertOk();
+        $this->assertSame('2025-12-31', $c->fresh()->end_date->toDateString());
+    }
+
+    public function test_update_without_dates_is_not_blocked_by_old_reversed_dates(): void
+    {
+        $this->actingAsRole('superadmin');
+        $c = Contract::factory()->create(['start_date' => '2027-12-31', 'end_date' => '2027-01-01']);
+
+        $this->putJson("/api/admin/contracts/{$c->id}", ['status' => 'terminated'])->assertOk();
+    }
+
     public function test_other_messages_are_in_indonesian(): void
     {
         $this->actingAsRole('superadmin');

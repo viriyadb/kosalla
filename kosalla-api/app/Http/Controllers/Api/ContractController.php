@@ -26,6 +26,7 @@ class ContractController extends Controller
         'contract_number.unique' => 'Nomor kontrak :input sudah dipakai di organisasi ini. Pakai nomor lain.',
         'start_date.required' => 'Tanggal mulai wajib diisi.',
         'start_date.date' => 'Tanggal mulai tidak valid.',
+        'start_date.before_or_equal' => 'Tanggal mulai tidak boleh setelah tanggal akhir.',
         'end_date.required' => 'Tanggal akhir wajib diisi.',
         'end_date.date' => 'Tanggal akhir tidak valid.',
         'end_date.after_or_equal' => 'Tanggal akhir tidak boleh sebelum tanggal mulai.',
@@ -75,11 +76,18 @@ class ContractController extends Controller
 
     public function update(Request $request, Contract $contract)
     {
+        // Hanya satu tanggal dikirim: bandingkan dengan tanggal lain yang tersimpan.
+        $startRules = ['sometimes', 'date'];
+        if (! $request->has('end_date')) {
+            $startRules[] = 'before_or_equal:'.$contract->end_date->toDateString();
+        }
+        $endAfter = $request->has('start_date') ? 'start_date' : $contract->start_date->toDateString();
+
         $data = $request->validate([
             'organization_id' => ['sometimes', 'exists:organizations,id'],
             'contract_number' => ['sometimes', 'string', 'max:120', $this->uniqueNumber($request->input('organization_id', $contract->organization_id), $contract)],
-            'start_date' => ['sometimes', 'date'],
-            'end_date' => ['sometimes', 'date'],
+            'start_date' => $startRules,
+            'end_date' => ['sometimes', 'date', 'after_or_equal:'.$endAfter],
             'status' => ['sometimes', 'in:active,expired,terminated'],
             'reminder_days_before_end' => ['sometimes', 'integer', 'min:0', 'max:3650'],
             'notes' => ['sometimes', 'nullable', 'string'],
