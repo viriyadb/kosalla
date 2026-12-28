@@ -33,6 +33,19 @@ describe("lib/users", () => {
     expect(fetchMock.mock.calls[0][0]).toContain("/api/admin/users");
   });
 
+  it("getUsers memuat semua halaman dengan pencarian yang sama", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const page = Number(new URL(url).searchParams.get("page") ?? 1);
+      return { ok: true, status: 200, json: async () => ({ data: [{ id: page }], current_page: page, last_page: 2, total: 2 }) };
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const res = await getUsers({ search: "bob" });
+
+    expect(res.data).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(fetchMock.mock.calls.map(([url]) => new URL(url).search)).toEqual(["?search=bob&page=1", "?search=bob&page=2"]);
+  });
+
   it("getUsers encodes search and role query params", async () => {
     const fetchMock = mockFetch({ data: [] });
 
@@ -43,12 +56,12 @@ describe("lib/users", () => {
     expect(url).toContain("role=admin");
   });
 
-  it("getUsers omits the query string when no params", async () => {
+  it("getUsers hanya mengirim nomor halaman bila tanpa saringan", async () => {
     const fetchMock = mockFetch({ data: [] });
 
     await getUsers();
 
-    expect(fetchMock.mock.calls[0][0]).not.toContain("?");
+    expect(new URL(fetchMock.mock.calls[0][0]).search).toBe("?page=1");
   });
 
   it("createUser sends a POST with the payload", async () => {

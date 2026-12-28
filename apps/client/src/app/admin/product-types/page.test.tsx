@@ -206,6 +206,19 @@ describe("/admin/product-types: panel Tambah produk ke organisasi", () => {
   });
 });
 
+describe("/admin/product-types: daftar terpotong", () => {
+  it("ditulis apa adanya, di daftar dan di pilihan produk", async () => {
+    api.getInventoryItemsByOrg.mockResolvedValue({ data: [ORACLE, TIBERO], truncated: true });
+    api.getMasterProducts.mockResolvedValue({
+      data: [{ id: 1, name: "Katalog A", product_type: "software", is_active: true }],
+      truncated: true,
+    });
+    const panel = await bukaPanel();
+    expect(screen.getByText("Menampilkan 2 pertama.")).toBeTruthy();
+    expect(within(panel).getByText("Menampilkan 1 pertama.")).toBeTruthy();
+  });
+});
+
 describe("/admin/product-types: hapus", () => {
   it("meminta konfirmasi dulu, lalu memanggil API dan memuat ulang", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);

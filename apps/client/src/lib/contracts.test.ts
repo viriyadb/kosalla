@@ -25,12 +25,12 @@ beforeEach(() => {
 });
 
 describe("lib/contracts", () => {
-  it("getContracts returns json.data", async () => {
-    const fetchMock = mockFetch({ data: [{ id: 1, contract_number: "C-1" }] });
+  it("getContracts membaca paginator { data: { data } } dan mengembalikan { data: baris }", async () => {
+    const fetchMock = mockFetch({ data: { data: [{ id: 1, contract_number: "C-1" }], current_page: 1, last_page: 1 } });
 
     const res = await getContracts();
 
-    expect(res).toEqual([{ id: 1, contract_number: "C-1" }]);
+    expect(res).toEqual({ data: [{ id: 1, contract_number: "C-1" }] });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toContain("/api/admin/contracts");
   });

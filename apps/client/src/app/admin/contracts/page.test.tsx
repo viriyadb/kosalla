@@ -163,6 +163,30 @@ describe("/admin/contracts: daftar dulu", () => {
     expect(Array.from(pilihan.options).map((o) => o.value)).toEqual(["active", "expired", "terminated"]);
   });
 
+  it("API dua halaman: kontrak kedua halaman tampil dan Total kontrak menghitung semuanya", async () => {
+    const asli = await vi.importActual<typeof import("@/lib/contracts")>("@/lib/contracts");
+    api.getContracts.mockImplementation(asli.getContracts);
+    localStorage.setItem("kosalla_token", "tok");
+    const halaman = [KONTRAK, [kontrak(51, "KTR-HAL-2", "active", "2099-12-31")]];
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const page = Number(new URL(String(url)).searchParams.get("page") ?? 1);
+      return Response.json({ data: { data: halaman[page - 1], current_page: page, last_page: 2, total: 5 } });
+    });
+    await bukaHalaman();
+    expect(screen.getByText("KTR-HAL-2")).toBeTruthy();
+    const angka = (label: string) => screen.getAllByText(label)[0].previousElementSibling?.textContent;
+    expect([angka("Total kontrak"), angka("Aktif")]).toEqual(["5", "2"]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/^Menampilkan/)).toBeNull();
+    localStorage.removeItem("kosalla_token");
+  });
+
+  it("daftar yang terpotong ditulis apa adanya", async () => {
+    api.getContracts.mockResolvedValue({ data: KONTRAK, truncated: true });
+    await bukaHalaman();
+    expect(screen.getByText("Menampilkan 4 pertama.")).toBeTruthy();
+  });
+
   it("kartu Kontrak perlu ditindaklanjuti tetap di atas daftar dengan isi yang sama", async () => {
     await bukaHalaman();
     const kartu = screen.getByRole("heading", { name: "Kontrak perlu ditindaklanjuti" });

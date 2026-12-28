@@ -142,6 +142,11 @@ export function Field({
   );
 }
 
+/* Keterangan di bawah daftar yang berhenti di batas aman (lihat lib/fetch-all-pages). */
+export function TruncatedNote({ shown }: { shown: number }) {
+  return <p className="mt-3 text-sm text-[var(--k-muted)]">{`Menampilkan ${shown.toLocaleString("id-ID")} pertama.`}</p>;
+}
+
 /* Small round icon avatar for list rows */
 export function RowIcon({ icon, tone = "teal" }: { icon: React.ReactNode; tone?: Tone }) {
   return (

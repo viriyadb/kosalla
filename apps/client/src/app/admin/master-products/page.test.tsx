@@ -87,6 +87,14 @@ describe("/admin/master-products: daftar dulu", () => {
   });
 });
 
+describe("/admin/master-products: daftar terpotong", () => {
+  it("ditulis apa adanya", async () => {
+    api.getMasterProducts.mockResolvedValue({ data: [SATI, TIBERO], truncated: true });
+    await bukaHalaman();
+    expect(screen.getByText("Menampilkan 2 pertama.")).toBeTruthy();
+  });
+});
+
 describe("/admin/master-products: panel Tambah produk", () => {
   it("simpan berhasil: payload tetap, panel tertutup, formulir kosong, daftar dimuat ulang", async () => {
     const panel = await bukaPanel();

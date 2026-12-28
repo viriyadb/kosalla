@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const api = vi.hoisted(() => ({
   getUsers: vi.fn(),
@@ -129,6 +129,28 @@ describe("/admin/users: daftar dulu", () => {
     render(<UsersPage />);
     expect((await screen.findByRole("alert", {}, SLOW)).textContent).toContain("Server sedang bermasalah.");
     expect(screen.queryByText("Belum ada pengguna.")).toBeNull();
+  });
+});
+
+describe("/admin/users: daftar banyak halaman", () => {
+  it("jawaban pencarian lama yang datang terlambat tidak menimpa hasil pencarian baru", async () => {
+    let terlambat: (json: unknown) => void = () => {};
+    api.getUsers.mockImplementation((p: { search?: string }) =>
+      p.search ? Promise.resolve({ data: [SARI] }) : new Promise((resolve) => (terlambat = resolve))
+    );
+    render(<UsersPage />);
+    await waitFor(() => expect(api.getUsers).toHaveBeenCalledTimes(1), SLOW);
+    fireEvent.change(screen.getByLabelText("Cari"), { target: { value: "sari" } });
+    await screen.findByText("Sari Wulandari", {}, SLOW);
+    await act(async () => terlambat({ data: [ANDI, SARI] }));
+    expect(screen.queryByText("Andi Engineer")).toBeNull();
+    expect(screen.getByText("Sari Wulandari")).toBeTruthy();
+  });
+
+  it("daftar yang terpotong ditulis apa adanya, dengan jumlah dari server", async () => {
+    api.getUsers.mockResolvedValue({ data: [ANDI, SARI], total: 1200, truncated: true });
+    await bukaHalaman();
+    expect(screen.getByText("Menampilkan 2 pertama dari 1200 pengguna")).toBeTruthy();
   });
 });
 

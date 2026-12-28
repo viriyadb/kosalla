@@ -9,13 +9,13 @@ import {
   deleteInventoryItem,
   getMasterProducts,
   type InventoryItem,
+  type MasterProduct,
 } from "@/lib/inventory-items";
-import { PageHead, StatCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
+import { PageHead, StatCard, Field, TruncatedNote, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
 import { SlideOver } from "@/components/admin/SlideOver";
 import { cn } from "@/lib/utils";
 
 type Org = { id: number; name: string };
-type MasterProduct = { id: number; name: string; product_type: string; is_active: boolean };
 
 export default function ProductTypesPage() {
   const [orgs, setOrgs] = useState<Org[]>([]);
@@ -23,6 +23,8 @@ export default function ProductTypesPage() {
 
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [masters, setMasters] = useState<MasterProduct[]>([]);
+  const [itemsTruncated, setItemsTruncated] = useState(false);
+  const [mastersTruncated, setMastersTruncated] = useState(false);
   const [baseStatus, setBaseStatus] = useState<"loading" | "ready" | "failed">("loading"); // daftar organisasi dan katalog
   const [listStatus, setListStatus] = useState<"loading" | "ready" | "failed">("loading");
   // Organisasi yang sedang ditampilkan: jawaban lama yang datang terlambat diabaikan.
@@ -43,6 +45,7 @@ export default function ProductTypesPage() {
       setOrgs(orgRows);
       if (orgRows.length > 0) setOrgId(orgRows[0].id);
       setMasters(masterRes?.data ?? []);
+      setMastersTruncated(Boolean(masterRes?.truncated));
       setBaseStatus("ready");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal memuat data.");
@@ -66,6 +69,7 @@ export default function ProductTypesPage() {
     const json = await getInventoryItemsByOrg(id);
     if (shownOrgId.current !== id) return;
     setItems(json.data ?? []);
+    setItemsTruncated(Boolean(json.truncated));
     setListStatus("ready");
   }
 
@@ -73,6 +77,7 @@ export default function ProductTypesPage() {
     if (!orgId) return;
     shownOrgId.current = orgId;
     setItems([]);
+    setItemsTruncated(false);
     setListStatus("loading");
     setError("");
     setNotice("");
@@ -265,6 +270,7 @@ export default function ProductTypesPage() {
               ))}
             </ul>
           )}
+          {itemsTruncated ? <TruncatedNote shown={items.length} /> : null}
         </div>
       </div>
 
@@ -313,6 +319,7 @@ export default function ProductTypesPage() {
                   </option>
                 ))}
             </select>
+            {mastersTruncated ? <TruncatedNote shown={masters.length} /> : null}
           </Field>
           <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--k-ink)]">
             <input

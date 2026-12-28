@@ -7,24 +7,16 @@ import {
   createMasterProduct,
   updateMasterProduct,
   deleteMasterProduct,
+  type MasterProduct,
 } from "@/lib/inventory-items";
 import { getTeamGroups, type TeamGroup } from "@/lib/organization-teams";
-import { PageHead, StatCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
+import { PageHead, StatCard, Field, TruncatedNote, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
 import { SlideOver } from "@/components/admin/SlideOver";
 import { cn } from "@/lib/utils";
 
-type MasterProduct = {
-  id: number;
-  name: string;
-  product_type: string;
-  is_active: boolean;
-  team_group_id?: number | null;
-  team_group?: { id: number; name: string } | null;
-  is_internal_product?: boolean;
-};
-
 export default function MasterProductsPage() {
   const [masters, setMasters] = useState<MasterProduct[]>([]);
+  const [truncated, setTruncated] = useState(false);
   const [listStatus, setListStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(""); // pesan berhasil di halaman
@@ -42,6 +34,7 @@ export default function MasterProductsPage() {
   async function load() {
     const res = await getMasterProducts();
     setMasters(res?.data ?? []);
+    setTruncated(Boolean(res?.truncated));
     setListStatus("ready");
   }
 
@@ -259,6 +252,7 @@ export default function MasterProductsPage() {
               ))}
             </ul>
           )}
+          {truncated ? <TruncatedNote shown={masters.length} /> : null}
         </div>
       </div>
 

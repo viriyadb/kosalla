@@ -11,7 +11,7 @@ import {
   updateContract,
   type AttentionRow,
 } from "@/lib/contracts";
-import { PageHead, StatCard, SectionCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
+import { PageHead, StatCard, SectionCard, Field, TruncatedNote, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
 import { contractDisplayStatus, type ContractDisplayStatus } from "@/lib/contract-status";
 import { fieldErrors } from "@/lib/http-error";
 import { SlideOver } from "@/components/admin/SlideOver";
@@ -72,6 +72,7 @@ export default function ContractsPage() {
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [orgsReady, setOrgsReady] = useState(false);
   const [contracts, setContracts] = useState<ContractRow[]>([]);
+  const [truncated, setTruncated] = useState(false);
   const [listStatus, setListStatus] = useState<"loading" | "ready" | "failed">("loading");
   // Naik tiap kontrak berubah, supaya kartu "Kontrak perlu ditindaklanjuti" ikut dimuat ulang.
   const [attentionVersion, setAttentionVersion] = useState(0);
@@ -124,6 +125,7 @@ export default function ContractsPage() {
         });
         const [contractPage] = await Promise.all([getContracts(), loadOrgs]);
         setContracts(contractPage.data ?? []);
+        setTruncated(Boolean(contractPage.truncated));
         setListStatus("ready");
       } catch (e) {
         setErr(e instanceof Error ? e.message : "Gagal memuat data.");
@@ -138,6 +140,7 @@ export default function ContractsPage() {
     try {
       const contractPage = await getContracts();
       setContracts(contractPage.data ?? []);
+      setTruncated(Boolean(contractPage.truncated));
       setListStatus("ready");
     } catch {
       setErr("Tersimpan, tetapi daftar gagal dimuat ulang.");
@@ -471,6 +474,7 @@ export default function ContractsPage() {
               ))}
             </ul>
           )}
+          {truncated ? <TruncatedNote shown={contracts.length} /> : null}
         </div>
       </div>
 

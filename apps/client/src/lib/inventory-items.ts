@@ -1,3 +1,4 @@
+import { fetchAllAsPage } from "@/lib/fetch-all-pages";
 import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "https://api.kosalla.viriyadb.com";
 
@@ -36,7 +37,7 @@ async function apiFetch(path: string, init: RequestInit = {}) {
 }
 
 export async function getInventoryItemsByOrg(orgId: number) {
-  return apiFetch(`/api/admin/organizations/${orgId}/inventory-items`);
+  return fetchAllAsPage<InventoryItem>(`/api/admin/organizations/${orgId}/inventory-items`, { fetcher: apiFetch });
 }
 
 export async function createInventoryItem(orgId: number, payload: {
@@ -64,8 +65,18 @@ export async function deleteInventoryItem(id: number) {
 }
 
 // Master Product helpers
+export type MasterProduct = {
+  id: number;
+  name: string;
+  product_type: string;
+  is_active: boolean;
+  team_group_id?: number | null;
+  team_group?: { id: number; name: string } | null;
+  is_internal_product?: boolean;
+};
+
 export async function getMasterProducts() {
-  return apiFetch(`/api/admin/master-products`);
+  return fetchAllAsPage<MasterProduct>(`/api/admin/master-products`, { fetcher: apiFetch });
 }
 
 export async function createMasterProduct(payload: {

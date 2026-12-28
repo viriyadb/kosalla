@@ -1,3 +1,4 @@
+import { fetchAllAsPage } from "@/lib/fetch-all-pages";
 import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "https://api.kosalla.viriyadb.com";
 
@@ -44,10 +45,9 @@ export type Contract = {
   organization?: { id: number; name: string };
 };
 
+/** Semua kontrak (server membaginya per 50 baris). */
 export async function getContracts() {
-  const json = await apiFetch("/api/admin/contracts");
-  // backend kita bungkus { data: paginator }
-  return json.data;
+  return fetchAllAsPage<Contract>("/api/admin/contracts", { fetcher: apiFetch });
 }
 
 export async function createContract(payload: {

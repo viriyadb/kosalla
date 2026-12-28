@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Users,
   ShieldCheck,
@@ -85,6 +85,9 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState(""); // "" = semua peran
   const [total, setTotal] = useState(0);
+  const [truncated, setTruncated] = useState(false);
+  // Permintaan daftar terakhir: jawaban pencarian lama yang datang terlambat diabaikan.
+  const lastRequest = useRef(0);
 
   // locations (hidden in UI, but used for auto-assign)
   const [locs, setLocs] = useState<Loc[]>([]);
@@ -125,7 +128,16 @@ export default function AdminUsersPage() {
   }, [selectedOrgId, locs, locationId]);
 
   async function refreshUsers(params?: { search?: string; role?: string }) {
-    const json = await getUsers(params);
+    const request = ++lastRequest.current;
+    let json;
+    try {
+      json = await getUsers(params);
+    } catch (e) {
+      if (request === lastRequest.current) throw e;
+      return;
+    }
+    if (request !== lastRequest.current) return;
+    setTruncated(Boolean(json?.truncated));
     setUsers(Array.isArray(json?.data) ? json.data : []);
     setTotal(typeof json?.total === "number" ? json.total : (Array.isArray(json?.data) ? json.data.length : 0));
     setListStatus("ready");
@@ -498,7 +510,11 @@ export default function AdminUsersPage() {
           </div>
           {users.length > 0 && (
             <p className="mt-4 text-sm text-[var(--k-muted)]">
-              {filtered ? `Menampilkan ${users.length} dari ${total} pengguna` : `${total} pengguna terdaftar`}
+              {truncated
+                ? `Menampilkan ${users.length} pertama dari ${total} pengguna`
+                : filtered
+                ? `Menampilkan ${users.length} dari ${total} pengguna`
+                : `${total} pengguna terdaftar`}
             </p>
           )}
         </div>

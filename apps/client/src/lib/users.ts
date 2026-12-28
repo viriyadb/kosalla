@@ -1,3 +1,4 @@
+import { fetchAllAsPage } from "@/lib/fetch-all-pages";
 import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "https://api.kosalla.viriyadb.com";
 
@@ -46,7 +47,7 @@ export async function getUsers(params?: { search?: string; role?: string }) {
   if (params?.search) qs.set("search", params.search);
   if (params?.role) qs.set("role", params.role);
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
-  return apiFetch(`/api/admin/users${suffix}`); // paginate object
+  return fetchAllAsPage<AdminUser>(`/api/admin/users${suffix}`, { fetcher: apiFetch });
 }
 
 export async function createUser(payload: {
