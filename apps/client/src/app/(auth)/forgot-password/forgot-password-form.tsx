@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import CaptchaWidget, { captchaSiteKey } from "@/components/CaptchaWidget";
 import { requestPasswordReset } from "@/lib/password-reset";
-import { AuthAlert, AuthCard, buttonClass, inputClass } from "../auth-card";
+import { AuthAlert, AuthCard, buttonClass, inputClass, linkClass } from "../auth-card";
 
 const emailSchema = z.email("Email tidak valid");
 
@@ -47,7 +47,7 @@ export default function ForgotPasswordForm() {
 
   const backLink = (
     <p className="text-center text-sm">
-      <Link href="/login" className="text-blue-600 hover:text-blue-700 font-semibold">
+      <Link href="/login" className={linkClass}>
         Kembali ke halaman masuk
       </Link>
     </p>
@@ -68,7 +68,7 @@ export default function ForgotPasswordForm() {
 
       <form className="space-y-5" onSubmit={onSubmit} noValidate>
         <div className="space-y-2">
-          <label htmlFor="fp-email" className="text-sm font-semibold text-slate-700">Email</label>
+          <label htmlFor="fp-email" className="text-sm font-semibold text-[#17262a]">Email</label>
           <input
             id="fp-email"
             type="email"

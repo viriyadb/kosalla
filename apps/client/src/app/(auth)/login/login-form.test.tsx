@@ -16,6 +16,7 @@ vi.mock("@/components/CaptchaWidget", () => ({
 }));
 vi.mock("@/lib/auth", () => ({ login: vi.fn() }));
 vi.mock("@/components/ViriyaLogo", () => ({ ViriyaLogo: () => null }));
+vi.mock("@/lib/fonts", () => ({ onest: { variable: "font-onest-var" } }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
 const loginMock = vi.mocked(login);
@@ -23,7 +24,7 @@ const submit = () => screen.getByRole("button", { name: "Masuk" }) as HTMLButton
 
 function fillCredentials() {
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "hendra@mitraagro.co.id" } });
-  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Kasir#2026" } });
+  fireEvent.change(screen.getByLabelText("Kata sandi"), { target: { value: "Kasir#2026" } });
 }
 
 beforeEach(() => {
@@ -81,5 +82,37 @@ describe("LoginForm captcha", () => {
     fireEvent.click(submit());
 
     await waitFor(() => expect(loginMock).toHaveBeenCalledWith("hendra@mitraagro.co.id", "Kasir#2026", null));
+  });
+});
+
+describe("LoginForm gaya baru", () => {
+  it("menampilkan Email, Kata sandi, Masuk, dan tautan lupa kata sandi", () => {
+    render(<LoginForm />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Masuk" })).toBeTruthy();
+    expect(screen.getByLabelText("Email").getAttribute("type")).toBe("email");
+    expect(screen.getByLabelText("Kata sandi").getAttribute("type")).toBe("password");
+    expect(submit()).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Lupa kata sandi?" }).getAttribute("href")).toBe("/forgot-password");
+  });
+
+  it("merender cerita tiket di dalam tema portal", () => {
+    const { container } = render(<LoginForm />);
+
+    expect(screen.getByRole("img", { name: /^Cerita tiket:/ })).toBeTruthy();
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).toContain("portal-theme");
+    expect(root.className).toContain("font-onest-var");
+  });
+
+  it("tetap menampilkan pesan validasi dan tidak memanggil login saat isian kosong", async () => {
+    render(<LoginForm />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Saya bukan robot" }));
+    fireEvent.click(submit());
+
+    expect(await screen.findByText("Email tidak valid")).toBeTruthy();
+    expect(screen.getByText("Password harus diisi")).toBeTruthy();
+    expect(loginMock).not.toHaveBeenCalled();
   });
 });

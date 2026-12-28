@@ -16,6 +16,7 @@ vi.mock("@/components/CaptchaWidget", () => ({
 }));
 vi.mock("@/lib/password-reset", () => ({ requestPasswordReset: vi.fn(), resetPassword: vi.fn() }));
 vi.mock("@/components/ViriyaLogo", () => ({ ViriyaLogo: () => null }));
+vi.mock("@/lib/fonts", () => ({ onest: { variable: "font-onest-var" } }));
 
 const request = vi.mocked(requestPasswordReset);
 const submit = () => screen.getByRole("button", { name: "Kirim tautan reset" }) as HTMLButtonElement;

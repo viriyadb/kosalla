@@ -7,6 +7,7 @@ let params = new URLSearchParams();
 vi.mock("next/navigation", () => ({ useSearchParams: () => params }));
 vi.mock("@/lib/password-reset", () => ({ requestPasswordReset: vi.fn(), resetPassword: vi.fn() }));
 vi.mock("@/components/ViriyaLogo", () => ({ ViriyaLogo: () => null }));
+vi.mock("@/lib/fonts", () => ({ onest: { variable: "font-onest-var" } }));
 
 const reset = vi.mocked(resetPassword);
 

@@ -297,3 +297,48 @@
   background: var(--k-paper);
   color: var(--k-ink);
 }
+
+/* Halaman masuk: cerita tiket (app/(auth)/login-story.tsx). Daur 12 detik, CSS saja.
+   Tanpa animasi, markup menampilkan keadaan selesai. */
+@keyframes k-in{from{opacity:0;transform:translateY(14px)}}
+@keyframes k-alert{0%{opacity:0;transform:scale(.3)}4%{opacity:1;transform:scale(1.2)}7%,16%{opacity:1;transform:scale(1)}20%,100%{opacity:0;transform:scale(.3)}}
+@keyframes k-sad{0%,75%{opacity:1}79%,95%{opacity:0}100%{opacity:1}}
+@keyframes k-glad{0%,75%{opacity:0}79%,95%{opacity:1}100%{opacity:0}}
+@keyframes k-fret{0%,100%{transform:translateY(0)}50%{transform:translateY(1.5px)}}
+@keyframes k-tix{0%,18%{opacity:0;transform:translate(0,12px) scale(.5)}22%{opacity:1;transform:translate(0,-16px) scale(1)}29%{opacity:1;transform:translate(91px,-46px) scale(1)}35%{opacity:1;transform:translate(182px,-16px) scale(1)}38%,100%{opacity:0;transform:translate(182px,10px) scale(.5)}}
+@keyframes k-back{0%,69%{opacity:0;transform:translate(0,10px) scale(.5)}71%{opacity:1;transform:translate(0,-16px) scale(1)}74%{opacity:1;transform:translate(-91px,-46px) scale(1)}77%{opacity:1;transform:translate(-182px,-16px) scale(1)}80%,100%{opacity:0;transform:translate(-182px,10px) scale(.5)}}
+@keyframes k-eng{0%,34%{opacity:.4}38%,95%{opacity:1}100%{opacity:.4}}
+@keyframes k-gear{0%,37%{opacity:0}40%,70%{opacity:1}73%,100%{opacity:0}}
+@keyframes k-spin{to{transform:rotate(360deg)}}
+@keyframes k-d1{0%,35%{background:#0e4a4f;box-shadow:inset 0 0 0 2px #9cc0c2;transform:scale(1)}37%{transform:scale(1.4)}40%,95%{background:#e8a33d;box-shadow:inset 0 0 0 2px #e8a33d;transform:scale(1)}100%{background:#0e4a4f;box-shadow:inset 0 0 0 2px #9cc0c2}}
+@keyframes k-d2{0%,44%{background:#0e4a4f;box-shadow:inset 0 0 0 2px #9cc0c2;transform:scale(1)}46%{transform:scale(1.4)}49%,95%{background:#e8a33d;box-shadow:inset 0 0 0 2px #e8a33d;transform:scale(1)}100%{background:#0e4a4f;box-shadow:inset 0 0 0 2px #9cc0c2}}
+@keyframes k-d3{0%,76%{background:#0e4a4f;box-shadow:inset 0 0 0 2px #9cc0c2;transform:scale(1)}78%{transform:scale(1.4)}81%,95%{background:#e8a33d;box-shadow:inset 0 0 0 2px #e8a33d;transform:scale(1)}100%{background:#0e4a4f;box-shadow:inset 0 0 0 2px #9cc0c2}}
+@keyframes k-l1{0%,38%{transform:scaleX(0)}45%,95%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+@keyframes k-l2{0%,49%{transform:scaleX(0)}75%,95%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+@keyframes k-c1{0%,17%{opacity:1}20%,100%{opacity:0}}
+@keyframes k-c2{0%,19%{opacity:0}22%,36%{opacity:1}39%,100%{opacity:0}}
+@keyframes k-c3{0%,38%{opacity:0}41%,72%{opacity:1}75%,100%{opacity:0}}
+@keyframes k-c4{0%,76%{opacity:0}79%,95%{opacity:1}100%{opacity:0}}
+.k-rise { animation: k-in .7s cubic-bezier(.2,.7,.2,1) both; }
+.k-box { transform-box: fill-box; transform-origin: center; }
+.k-alert { animation: k-alert 12s ease-in-out infinite; }
+.k-sad { animation: k-sad 12s linear infinite; }
+.k-glad { animation: k-glad 12s linear infinite; }
+.k-fret { animation: k-fret .5s ease-in-out infinite; }
+.k-tix { animation: k-tix 12s ease-in-out infinite; }
+.k-back { animation: k-back 12s ease-in-out infinite; }
+.k-eng { animation: k-eng 12s linear infinite; }
+.k-gear { animation: k-gear 12s linear infinite; }
+.k-spin { animation: k-spin 2.4s linear infinite; }
+.k-d1 { animation: k-d1 12s ease-in-out infinite; }
+.k-d2 { animation: k-d2 12s ease-in-out infinite; }
+.k-d3 { animation: k-d3 12s ease-in-out infinite; }
+.k-l1 { animation: k-l1 12s ease-in-out infinite; }
+.k-l2 { animation: k-l2 12s ease-in-out infinite; }
+.k-c1 { animation: k-c1 12s linear infinite; }
+.k-c2 { animation: k-c2 12s linear infinite; }
+.k-c3 { animation: k-c3 12s linear infinite; }
+.k-c4 { animation: k-c4 12s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .k-rise, .k-alert, .k-sad, .k-glad, .k-fret, .k-tix, .k-back, .k-eng, .k-gear, .k-spin, .k-d1, .k-d2, .k-d3, .k-l1, .k-l2, .k-c1, .k-c2, .k-c3, .k-c4 { animation: none; }
+}

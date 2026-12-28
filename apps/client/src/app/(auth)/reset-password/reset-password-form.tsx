@@ -7,7 +7,7 @@ import { Eye, EyeOff } from "lucide-react";
 
 import { allPasswordChecksPass, passwordChecks, edgeSpaceWarning } from "@/lib/password-rules";
 import { resetPassword } from "@/lib/password-reset";
-import { AuthAlert, AuthCard, buttonClass, inputClass } from "../auth-card";
+import { AuthAlert, AuthCard, buttonClass, inputClass, linkClass } from "../auth-card";
 
 const INVALID_LINK = "Tautan ini sudah tidak berlaku. Minta tautan baru.";
 
@@ -17,7 +17,7 @@ function PasswordField({ id, label, value, onChange }: { id: string; label: stri
   const name = label.toLowerCase();
   return (
     <div className="space-y-2">
-      <label htmlFor={id} className="text-sm font-semibold text-slate-700">{label}</label>
+      <label htmlFor={id} className="text-sm font-semibold text-[#17262a]">{label}</label>
       <div className="relative">
         <input
           id={id}
@@ -73,7 +73,7 @@ export default function ResetPasswordForm() {
       <AuthCard title="Tautan tidak berlaku">
         <AuthAlert tone="error">{invalid}</AuthAlert>
         <p className="text-center text-sm">
-          <Link href="/forgot-password" className="text-blue-600 hover:text-blue-700 font-semibold">
+          <Link href="/forgot-password" className={linkClass}>
             Minta tautan baru
           </Link>
         </p>
