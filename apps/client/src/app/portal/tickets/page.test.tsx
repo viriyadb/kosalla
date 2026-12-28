@@ -3,9 +3,8 @@ import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/re
 
 const session = vi.hoisted(() => ({ value: { loading: false, user: { master_role_id: 3 } as { master_role_id: number } | null } }));
 vi.mock("@/hooks/useClientSession", () => ({ useClientSession: () => session.value }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/portal/tickets/CustomerTicketList", () => ({ default: () => <p>daftar customer</p> }));
-vi.mock("@/components/portal/ReportPdfDialog", () => ({ ReportPdfDialog: () => null }));
+vi.mock("@/components/portal/ReportPdfDialog", () => ({ ReportPdfDialog: ({ open }: { open: boolean }) => (open ? <p>dialog PDF</p> : null) }));
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn().mockResolvedValue({ data: [], last_page: 1, user: { master_role_id: 2 } }) }));
 
 import TicketHistoryPage from "./page";
@@ -22,7 +21,7 @@ describe("/portal/tickets", () => {
     expect(screen.getByText("daftar customer")).toBeTruthy();
   });
 
-  it("staf tetap melihat daftar tiket lama", async () => {
+  it("staf melihat daftar tiket staf", async () => {
     session.value = { loading: false, user: { master_role_id: 2 } };
     render(<TicketHistoryPage />);
     expect(screen.queryByText("daftar customer")).toBeNull();
@@ -194,9 +193,10 @@ describe("/portal/tickets staf: pilihan tahun", () => {
     render(<TicketHistoryPage />);
     await waitFor(() => expect(card("Tiket terbuka")).toBe("180"));
     expect(card("Tiket ditutup")).toBe("70");
-    expect(tabCount(/^Semua/)).toBe("Semua250");
-    expect(tabCount(/^Terbuka/)).toBe("Terbuka180");
-    expect(tabCount(/^Ditutup/)).toBe("Ditutup70");
+    expect(tabCount(/^Semua/)).toBe("Semua 250");
+    expect(tabCount(/^Berjalan/)).toBe("Berjalan 180");
+    expect(tabCount(/^Selesai/)).toBe("Selesai 70");
+    expect(screen.getByText("180 tiket berjalan, 70 selesai.")).toBeTruthy();
   });
 
   it("angka gagal dimuat: kartu bertanda strip dan hitungan tab disembunyikan, bukan angka tahun sebelumnya", async () => {
@@ -211,39 +211,76 @@ describe("/portal/tickets staf: pilihan tahun", () => {
     expect(card("Tiket ditutup")).toBe("–");
     expect(card("Rata-rata balasan pertama")).toBe("–");
     expect(tabCount(/^Semua/)).toBe("Semua");
+    expect(screen.queryByText(/tiket berjalan/)).toBeNull();
 
     fireEvent.change(yearSelect(), { target: { value: "" } });
     await waitFor(() => expect(card("Tiket terbuka")).toBe("1"));
-    expect(tabCount(/^Semua/)).toBe("Semua1");
+    expect(tabCount(/^Semua/)).toBe("Semua 1");
   });
 
-  it("semua teks berbahasa Indonesia; nilai status ke API tidak berubah", async () => {
-    const statuses = ["open", "closed", "close", "in_progress", "resolved", "pending"];
-    mockApi(() => ({
-      years: [2026],
-      data: statuses.map((status, i) => ({ ...ticket, id: i + 1, ticket_number: `TCK-${i + 1}`, status })),
-    }));
-    render(<TicketHistoryPage />);
-    const badge = (n: number) => screen.getByText(`TCK-${n}`).closest("tr")!.children[2].textContent;
-    await screen.findByText("TCK-1");
-    expect(statuses.map((_, i) => badge(i + 1))).toEqual([
-      "• Terbuka", "• Ditutup", "• Ditutup", "• Sedang dikerjakan", "• Selesai", "• Menunggu",
-    ]);
-    expect(screen.getAllByRole("columnheader").map((th) => th.textContent).filter(Boolean)).toEqual([
-      "Nomor tiket", "Judul", "Status", "Prioritas", "Produk", "Dibuat",
-    ]);
-    expect(screen.getByText("Tiket terbuka")).toBeTruthy();
-    expect(screen.getByText("Tiket ditutup")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Muat ulang" })).toBeTruthy();
-    for (const old of ["Open Tickets", "Avg. Response", "All Organizations", "Closed", "Show"]) {
-      expect(screen.queryByText(old)).toBeNull();
-    }
+  it("tombol tahap mengirim stage dan kembali ke halaman 1; Semua menghapusnya", async () => {
+    mockApi(() => ({ years: [2026], total: 60 }));
+    const { container } = render(<TicketHistoryPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Halaman berikutnya" }));
+    await waitFor(() => expect(lastList().get("page")).toBe("2"));
 
-    fireEvent.click(screen.getByRole("button", { name: /^Terbuka/ }));
-    await waitFor(() => expect(lastList().get("status")).toBe("open"));
-    fireEvent.click(screen.getByRole("button", { name: /^Ditutup/ }));
-    await waitFor(() => expect(lastList().get("status")).toBe("closed"));
+    fireEvent.click(screen.getByRole("button", { name: /^Berjalan/ }));
+    await waitFor(() => expect(lastList().get("stage")).toBe("berjalan"));
+    expect(lastList().get("page")).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: /^Selesai/ }));
+    await waitFor(() => expect(lastList().get("stage")).toBe("selesai"));
     fireEvent.click(screen.getByRole("button", { name: /^Semua/ }));
-    await waitFor(() => expect(lastList().has("status")).toBe(false));
+    await waitFor(() => expect(lastList().has("stage")).toBe(false));
+    expect(queries().some((qs) => qs.has("status"))).toBe(false);
+    expect(container.querySelector("table")).toBeNull();
+  });
+
+  it("jawaban tahap lama yang terlambat tidak menimpa daftar tahap terpilih", async () => {
+    let releaseOld: (v: Record<string, unknown>) => void = () => {};
+    const old = new Promise<Record<string, unknown>>((resolve) => (releaseOld = resolve));
+    mockApi((qs) => (qs.get("stage") === "berjalan" ? old : { years: [2026] }));
+    render(<TicketHistoryPage />);
+    await screen.findByText("Gateway");
+    fireEvent.click(screen.getByRole("button", { name: /^Berjalan/ }));
+    await waitFor(() => expect(lastList().get("stage")).toBe("berjalan"));
+    fireEvent.click(screen.getByRole("button", { name: /^Selesai/ }));
+    await screen.findByText("Gateway");
+
+    releaseOld({ data: [{ ...ticket, subject: "Jawaban lama" }] });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("Jawaban lama")).toBeNull();
+    expect(screen.getByText("Gateway")).toBeTruthy();
+  });
+
+  it("baris membuka detail tiket; cari menyaring baris; Muat ulang dan Unduh PDF bekerja", async () => {
+    mockApi(() => ({ years: [2026], data: [ticket, { ...ticket, id: 2, ticket_number: "TCK-2", subject: "Gudang" }] }));
+    render(<TicketHistoryPage />);
+    expect((await screen.findByText("Gateway")).closest("a")?.getAttribute("href")).toBe("/portal/tickets/1");
+
+    fireEvent.change(screen.getByLabelText("Cari tiket"), { target: { value: "gudang" } });
+    expect(screen.queryByText("Gateway")).toBeNull();
+    expect(screen.getByText("Gudang")).toBeTruthy();
+
+    const before = queries().length;
+    fireEvent.click(screen.getByRole("button", { name: "Muat ulang" }));
+    await waitFor(() => expect(queries().length).toBe(before + 1));
+    expect(lastList().get("q")).toBe("gudang");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Unduh PDF" }));
+    expect(screen.getByText("dialog PDF")).toBeTruthy();
+  });
+
+  it("daftar gagal dimuat: pesan dan Coba lagi memuat ulang daftar serta angka yang gagal", async () => {
+    let down = true;
+    mockApi(() => (down ? Promise.reject(new Error("Server tidak menjawab")) : { years: [2026] }));
+    render(<TicketHistoryPage />);
+    expect(await screen.findByText("Server tidak menjawab")).toBeTruthy();
+    await waitFor(() => expect(card("Tiket terbuka")).toBe("–"));
+
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
+    expect(await screen.findByText("Gateway")).toBeTruthy();
+    await waitFor(() => expect(card("Tiket terbuka")).toBe("1"));
+    expect(screen.queryByText("Server tidak menjawab")).toBeNull();
   });
 });
