@@ -139,19 +139,20 @@ describe("StaffTicketList", () => {
     expect(screen.getAllByText(/^Prioritas/)).toHaveLength(2);
   });
 
-  it("judul, kalimat ringkas, dan tombol tahap memakai hitungan yang sama", () => {
+  it("judul, kalimat penjelas, dan tombol tahap berhitungan", () => {
     const { props } = setup({ stage: "berjalan" });
     expect(screen.getByRole("heading", { level: 1, name: "Tiket" })).toBeTruthy();
-    expect(screen.getByText("38 tiket berjalan, 212 selesai.")).toBeTruthy();
+    expect(screen.getByText("Semua tiket dari organisasi yang Anda tangani.")).toBeTruthy();
+    expect(screen.queryByText(/tiket berjalan/)).toBeNull();
     expect(screen.getByRole("button", { name: "Semua 250" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Berjalan 38" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Selesai 212" }));
     expect(props.onStageChange).toHaveBeenCalledWith("selesai");
   });
 
-  it.each([{ statsLoading: true }, { statsFailed: true }])("angka belum ada (%o): kalimat ringkas dan hitungan tahap tidak tampil", (over) => {
+  it.each([{ statsLoading: true }, { statsFailed: true }])("angka belum ada (%o): hitungan tahap tidak tampil", (over) => {
     setup(over);
-    expect(screen.queryByText(/tiket berjalan/)).toBeNull();
+    expect(screen.getByText("Semua tiket dari organisasi yang Anda tangani.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Berjalan" })).toBeTruthy();
     expect(screen.getByText("Tiket terbuka").previousElementSibling?.textContent).toBe(over.statsFailed ? "–" : "…");
   });

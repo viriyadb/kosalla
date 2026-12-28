@@ -174,9 +174,7 @@ export default function StaffTicketList(p: StaffTicketListProps) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Tiket</h1>
-          {hasStats && (
-            <p className="mt-2 text-base text-[var(--k-muted)]">{`${counts.berjalan} tiket berjalan, ${counts.selesai} selesai.`}</p>
-          )}
+          <p className="mt-2 text-base text-[var(--k-muted)]">Semua tiket dari organisasi yang Anda tangani.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {p.canExport && (

@@ -215,7 +215,7 @@ describe("/portal/tickets staf: pilihan tahun", () => {
     expect(tabCount(/^Semua/)).toBe("Semua 250");
     expect(tabCount(/^Berjalan/)).toBe("Berjalan 180");
     expect(tabCount(/^Selesai/)).toBe("Selesai 70");
-    expect(screen.getByText("180 tiket berjalan, 70 selesai.")).toBeTruthy();
+    expect(screen.queryByText(/tiket berjalan/)).toBeNull();
   });
 
   it("angka gagal dimuat: kartu bertanda strip dan hitungan tab disembunyikan, bukan angka tahun sebelumnya", async () => {
