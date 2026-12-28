@@ -49,6 +49,11 @@ class Ticket extends Model
         'assignment_waiting_since',
         'is_internal',
         'master_product_id',
+        'work_minutes',
+        'work_date',
+        'work_note',
+        'work_by',
+        'work_at',
     ];
 
     protected $casts = [
@@ -61,6 +66,9 @@ class Ticket extends Model
         'last_activity_at' => 'datetime',
         'assigned_at' => 'datetime',
         'assignment_waiting_since' => 'datetime',
+        'work_minutes' => 'integer',
+        'work_date' => 'date',
+        'work_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -108,6 +116,12 @@ class Ticket extends Model
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');
+    }
+
+    /** Pengisi terakhir jam pengerjaan. */
+    public function workBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'work_by');
     }
 
     public function teamGroup(): BelongsTo

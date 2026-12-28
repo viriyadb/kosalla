@@ -23,6 +23,9 @@ class TicketEvent extends Model
     public const PM_QUEUED = 'pm_queued';
     /** Revisi B7: pelapor dipindah ke rekan satu organisasi saat akunnya dinonaktifkan. */
     public const REPORTER_CHANGED = 'reporter_changed';
+    /** Jam pengerjaan diisi/diubah dan dihapus; hanya untuk staf. */
+    public const WORK_HOURS_SET = 'work_hours_set';
+    public const WORK_HOURS_CLEARED = 'work_hours_cleared';
 
     /** Kejadian yang berarti seseorang MENERIMA tiket (untuk "terakhir dapat tiket"). */
     public const RECEIVING_TYPES = [self::PIC_AUTO, self::PIC_CHANGED];

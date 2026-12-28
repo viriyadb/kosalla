@@ -6,6 +6,7 @@ use App\Models\TeamGroup;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -159,6 +160,8 @@ class TicketHistoryService
             TicketEvent::REOPENED    => "Dibuka kembali oleh {$actor}",
             TicketEvent::PM_QUEUED   => 'Masuk antrean Distribusi Tiket',
             TicketEvent::REPORTER_CHANGED => 'Pelapor dipindah: ' . $this->userName($e->from_user_id, $users) . ' → ' . $this->userName($e->to_user_id, $users),
+            TicketEvent::WORK_HOURS_SET => $this->workHoursTitle($e) . " oleh {$actor}",
+            TicketEvent::WORK_HOURS_CLEARED => "Jam pengerjaan dihapus oleh {$actor}",
             default                  => $e->type,
         };
     }
@@ -179,6 +182,12 @@ class TicketHistoryService
             ])) ?: null,
             TicketEvent::CLOSED, TicketEvent::REOPENED => $note,
             TicketEvent::PM_QUEUED => 'PM: ' . $this->userName($e->to_user_id, $users),
+            TicketEvent::WORK_HOURS_SET => implode(' · ', array_filter([
+                !empty($e->meta['work_date'])
+                    ? 'Dikerjakan ' . Carbon::parse($e->meta['work_date'])->locale('id')->translatedFormat('j M Y')
+                    : null,
+                $note,
+            ])) ?: null,
             default => $note,
         };
     }
@@ -197,6 +206,21 @@ class TicketHistoryService
             TicketEvent::REPORTER_CHANGED => 'Pelapor kini ' . $this->userName($e->to_user_id, $users),
             default                  => $e->type,
         };
+    }
+
+    private function workHoursTitle(TicketEvent $e): string
+    {
+        $label = TicketWorkHoursService::label((int) ($e->meta['minutes'] ?? 0));
+        $previous = $e->meta['previous_minutes'] ?? null;
+
+        if ($previous === null) {
+            return "Jam pengerjaan diisi: {$label}";
+        }
+
+        // Bisa juga hanya tanggal/catatan yang berubah: lamanya cukup disebut sekali.
+        return (int) $previous === (int) $e->meta['minutes']
+            ? "Jam pengerjaan diubah: {$label}"
+            : 'Jam pengerjaan diubah: ' . TicketWorkHoursService::label((int) $previous) . " → {$label}";
     }
 
     private function closeRole(TicketEvent $e): string
