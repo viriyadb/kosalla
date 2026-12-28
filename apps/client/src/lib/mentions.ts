@@ -40,6 +40,25 @@ export function mentionQueryAt(textBefore: string): string | null {
   return q;
 }
 
+const LIST_WIDTH = 260;
+const LIST_MIN_ROOM = 160;
+
+/**
+ * Posisi daftar rekan di dalam kotak editor (kotaknya memotong isi yang keluar).
+ * Di bawah kursor; dibuka ke atas bila ruang bawah sempit, mis. baris terakhir kotak pendek.
+ */
+export function mentionListPosition(
+  box: { left: number; top: number; bottom: number; width: number },
+  caret: { left: number; top: number; bottom: number }
+): { left: number; top?: number; bottom?: number; maxHeight: number } {
+  const left = Math.max(8, Math.min(caret.left - box.left, box.width - LIST_WIDTH));
+  const below = box.bottom - caret.bottom - 8;
+  const above = caret.top - box.top - 8;
+  return below < LIST_MIN_ROOM && above > below
+    ? { left, bottom: box.bottom - caret.top + 4, maxHeight: above }
+    : { left, top: caret.bottom - box.top + 4, maxHeight: below };
+}
+
 const escapeHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const plainText = (html: string) =>

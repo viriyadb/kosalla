@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { filterCandidates, mentionQueryAt, type MentionUser } from "@/lib/mentions";
+import { filterCandidates, mentionListPosition, mentionQueryAt, type MentionUser } from "@/lib/mentions";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Node, mergeAttributes, CommandProps } from "@tiptap/core";
@@ -44,7 +44,11 @@ type Props = {
   value: string;
   onChange: (html: string) => void;
   mention?: EditorMention;
+  /** Area tulis pendek yang tumbuh mengikuti isi (balasan tiket, Buat tiket). */
+  compact?: boolean;
 };
+
+const AREA_CLASS = "overflow-y-auto w-full bg-white p-4 text-sm outline-none focus:outline-none border-t border-gray-200";
 
 // ============================
 // ✅ Image auto-compress helpers (NO URL, stays base64)
@@ -406,13 +410,13 @@ function MenuItem({
   );
 }
 
-export default function RichTextEditorClient({ value, onChange, mention }: Props) {
+export default function RichTextEditorClient({ value, onChange, mention, compact = false }: Props) {
   // ── Mention "@" (fitur 14) ──────────────────────────────────────────────
   const wrapRef = useRef<HTMLDivElement>(null);
   const mentionRef = useRef(mention);
   const [people, setPeople] = useState<MentionUser[] | null>(null);
   const [atQuery, setAtQuery] = useState<string | null>(null);
-  const [atPos, setAtPos] = useState<{ left: number; top: number } | null>(null);
+  const [atPos, setAtPos] = useState<ReturnType<typeof mentionListPosition> | null>(null);
   const [atIndex, setAtIndex] = useState(0);
   const atRef = useRef<{ query: string | null; options: MentionUser[]; index: number }>({ query: null, options: [], index: 0 });
 
@@ -497,8 +501,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
         return false;
       },
       attributes: {
-        class:
-          "h-[660px] overflow-y-auto w-full bg-white p-4 text-sm outline-none focus:outline-none border-t border-gray-200",
+        class: `${compact ? "min-h-[200px] max-h-[480px]" : "h-[660px]"} ${AREA_CLASS}`,
       },
 
       // ✅ Paste image: auto compress BEFORE insert
@@ -523,7 +526,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
                   });
 
                   editor.chain().focus().setImage({ src: dataUrl }).run();
-                  flashHint(`Image compressed: ${formatBytes(before)} → ${formatBytes(after)} (${mime})`);
+                  flashHint(`Gambar diperkecil: ${formatBytes(before)} → ${formatBytes(after)} (${mime})`);
                 } catch {
                   const reader = new FileReader();
                   reader.onload = (e) => {
@@ -533,7 +536,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
                     }
                   };
                   reader.readAsDataURL(file);
-                  flashHint("Compression failed, inserted original image.");
+                  flashHint("Gambar gagal diperkecil, jadi dimasukkan dengan ukuran asli.");
                 }
               })();
             }
@@ -565,9 +568,9 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
             });
 
             editor.chain().focus().setImage({ src: dataUrl }).run();
-            flashHint(`Image compressed: ${formatBytes(before)} → ${formatBytes(after)} (${mime})`);
+            flashHint(`Gambar diperkecil: ${formatBytes(before)} → ${formatBytes(after)} (${mime})`);
           } catch {
-            flashHint("Drop image failed to compress.");
+            flashHint("Gambar gagal diperkecil, jadi tidak dimasukkan.");
           }
         })();
 
@@ -590,7 +593,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
     }
     const box = wrapRef.current?.getBoundingClientRect();
     const c = ed.view.coordsAtPos(from);
-    if (box) setAtPos({ left: Math.min(c.left - box.left, box.width - 260), top: c.bottom - box.top + 4 });
+    if (box) setAtPos(mentionListPosition(box, c));
   }
 
   const pickRef = useRef<((u: MentionUser) => void) | null>(null);
@@ -614,7 +617,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
   }, [value, editor]);
 
   if (!editor) {
-    return <div className="rounded border bg-white p-3 text-sm text-slate-500">Loading editor...</div>;
+    return <div className="rounded border bg-white p-3 text-sm text-slate-500">Memuat kotak tulis…</div>;
   }
 
   const ed = editor;
@@ -671,10 +674,10 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
     if (!inTable) return flashHint("Klik di dalam tabel dulu.");
 
     const ok = await setSelectionToNeighbor("right");
-    if (!ok) return flashHint("Tidak bisa merge ke kanan (kolom terakhir / cell sudah merge).");
+    if (!ok) return flashHint("Tidak bisa digabung ke kanan (kolom terakhir atau sel sudah digabung).");
 
     const merged = ed.commands.mergeCells();
-    if (!merged) flashHint("Merge gagal. Pastikan cell kanan masih tersedia.");
+    if (!merged) flashHint("Gagal menggabungkan. Pastikan sel di kanan masih ada.");
   }
 
   async function mergeDownOneClick() {
@@ -682,10 +685,10 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
     if (!inTable) return flashHint("Klik di dalam tabel dulu.");
 
     const ok = await setSelectionToNeighbor("down");
-    if (!ok) return flashHint("Tidak bisa merge ke bawah (baris terakhir / cell sudah merge).");
+    if (!ok) return flashHint("Tidak bisa digabung ke bawah (baris terakhir atau sel sudah digabung).");
 
     const merged = ed.commands.mergeCells();
-    if (!merged) flashHint("Merge gagal. Pastikan cell bawah masih tersedia.");
+    if (!merged) flashHint("Gagal menggabungkan. Pastikan sel di bawah masih ada.");
   }
 
   // can() checks
@@ -725,7 +728,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
           type="button"
           className="p-1 hover:bg-gray-100 rounded transition-colors"
           onClick={() => ed.chain().focus().undo().run()}
-          title="Undo"
+          title="Urungkan"
         >
           ↶
         </button>
@@ -733,7 +736,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
           type="button"
           className="p-1 hover:bg-gray-100 rounded transition-colors"
           onClick={() => ed.chain().focus().redo().run()}
-          title="Redo"
+          title="Ulangi"
         >
           ↷
         </button>
@@ -791,8 +794,8 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
           className="px-2 py-1 border border-gray-300 rounded text-xs hover:bg-gray-50 cursor-pointer"
         >
           <option value="">≡</option>
-          <option value="bullet">Bullet List</option>
-          <option value="ordered">Numbered List</option>
+          <option value="bullet">Daftar berpoin</option>
+          <option value="ordered">Daftar bernomor</option>
         </select>
 
         <div className="w-px h-6 bg-gray-300" />
@@ -842,7 +845,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
           type="color"
           onChange={(e) => ed.chain().focus().setColor(e.target.value).run()}
           className="w-6 h-6 rounded cursor-pointer border border-gray-300"
-          title="Text Color"
+          title="Warna teks"
         />
 
         <div className="w-px h-6 bg-gray-300" />
@@ -854,7 +857,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
           className={`px-2 py-1 rounded text-xs transition-colors ${
             ed.isActive({ textAlign: "left" }) ? "bg-gray-200 text-black" : "hover:bg-gray-100"
           }`}
-          title="Align Left"
+          title="Rata kiri"
         >
           ⬅
         </button>
@@ -864,7 +867,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
           className={`px-2 py-1 rounded text-xs transition-colors ${
             ed.isActive({ textAlign: "center" }) ? "bg-gray-200 text-black" : "hover:bg-gray-100"
           }`}
-          title="Align Center"
+          title="Rata tengah"
         >
           ⬇
         </button>
@@ -874,7 +877,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
           className={`px-2 py-1 rounded text-xs transition-colors ${
             ed.isActive({ textAlign: "right" }) ? "bg-gray-200 text-black" : "hover:bg-gray-100"
           }`}
-          title="Align Right"
+          title="Rata kanan"
         >
           ➡
         </button>
@@ -886,67 +889,67 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
           type="button"
           className={`${btnBase} ${btnOk}`}
           onClick={() => ed.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
-          title="Insert Table (3x3)"
+          title="Sisipkan tabel (3x3)"
         >
-          ⊞ table
+          ⊞ Tabel
         </button>
 
         {/* ✅ Row dropdown */}
-        <Menu label="Row ▾" disabled={!inTable}>
+        <Menu label="Baris ▾" disabled={!inTable}>
           <MenuItem disabled={!canInsertRowAbove} onClick={() => ed.chain().focus().addRowBefore().run()}>
-            Insert row above
+            Tambah baris di atas
           </MenuItem>
           <MenuItem disabled={!canInsertRowBelow} onClick={() => ed.chain().focus().addRowAfter().run()}>
-            Insert row below
+            Tambah baris di bawah
           </MenuItem>
           <div className="my-1 h-px bg-slate-100" />
           <MenuItem disabled={!canDeleteRow} onClick={() => ed.chain().focus().deleteRow().run()}>
-            Delete row
+            Hapus baris
           </MenuItem>
         </Menu>
 
         {/* ✅ Column dropdown */}
-        <Menu label="Column ▾" disabled={!inTable}>
+        <Menu label="Kolom ▾" disabled={!inTable}>
           <MenuItem disabled={!canInsertColLeft} onClick={() => ed.chain().focus().addColumnBefore().run()}>
-            Insert column left
+            Tambah kolom di kiri
           </MenuItem>
           <MenuItem disabled={!canInsertColRight} onClick={() => ed.chain().focus().addColumnAfter().run()}>
-            Insert column right
+            Tambah kolom di kanan
           </MenuItem>
           <div className="my-1 h-px bg-slate-100" />
           <MenuItem disabled={!canDeleteCol} onClick={() => ed.chain().focus().deleteColumn().run()}>
-            Delete column
+            Hapus kolom
           </MenuItem>
         </Menu>
 
         {/* ✅ Merge dropdown */}
-        <Menu label="Merge ▾" disabled={!inTable}>
+        <Menu label="Gabung sel ▾" disabled={!inTable}>
           <MenuItem disabled={!canMerge} onClick={() => ed.chain().focus().mergeCells().run()}>
-            Merge selected
+            Gabungkan sel terpilih
           </MenuItem>
 
           <MenuItem disabled={!canMergeRight} onClick={() => void mergeRightOneClick()}>
-            Merge right (→)
+            Gabungkan ke kanan (→)
           </MenuItem>
 
           <MenuItem disabled={!canMergeDown} onClick={() => void mergeDownOneClick()}>
-            Merge down (↓)
+            Gabungkan ke bawah (↓)
           </MenuItem>
 
           <div className="my-1 h-px bg-slate-100" />
 
           <MenuItem disabled={!canSplit} onClick={() => ed.chain().focus().splitCell().run()}>
-            Split (unmerge)
+            Pisahkan sel
           </MenuItem>
         </Menu>
 
         {/* ✅ NEW: Admonition menu (di samping Delete) */}
-        <Menu label="Admonition ▾">
-          <MenuItem onClick={() => insertAdmonition("note")}>Note</MenuItem>
+        <Menu label="Catatan ▾">
+          <MenuItem onClick={() => insertAdmonition("note")}>Catatan</MenuItem>
           <MenuItem onClick={() => insertAdmonition("info")}>Info</MenuItem>
-          <MenuItem onClick={() => insertAdmonition("tip")}>Tip</MenuItem>
-          <MenuItem onClick={() => insertAdmonition("warning")}>Warning</MenuItem>
-          <MenuItem onClick={() => insertAdmonition("danger")}>Danger</MenuItem>
+          <MenuItem onClick={() => insertAdmonition("tip")}>Tips</MenuItem>
+          <MenuItem onClick={() => insertAdmonition("warning")}>Peringatan</MenuItem>
+          <MenuItem onClick={() => insertAdmonition("danger")}>Bahaya</MenuItem>
         </Menu>
 
         {/* ✅ NEW: Code Block / <pre> (toggle) */}
@@ -956,9 +959,9 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
             ed.isActive("codeBlock") ? "border-slate-400 bg-slate-100" : btnOk
           }`}
           onClick={() => ed.chain().focus().toggleCodeBlock().run()}
-          title="Code Block (<pre>)"
+          title="Blok kode"
         >
-          {"</>"} pre
+          {"</>"} Kode
         </button>
 
         {/* Delete table */}
@@ -967,9 +970,9 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
           className={`${btnBase} ${inTable ? "border-red-300 text-red-700 hover:bg-red-50" : btnDis}`}
           disabled={!inTable}
           onClick={() => ed.chain().focus().deleteTable().run()}
-          title="Delete Table"
+          title="Hapus tabel"
         >
-          Delete
+          Hapus
         </button>
       </div>
 
@@ -981,8 +984,8 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
         <ul
           role="listbox"
           aria-label="Sebut rekan"
-          className="absolute z-30 w-64 rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
-          style={{ left: Math.max(8, atPos.left), top: atPos.top }}
+          className="absolute z-30 w-64 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
+          style={atPos}
         >
           {people === null ? (
             <li className="px-2 py-1.5 text-xs text-slate-500">Memuat rekan…</li>
@@ -992,6 +995,7 @@ export default function RichTextEditorClient({ value, onChange, mention }: Props
             atOptions.map((u, i) => (
               <li
                 key={u.id}
+                ref={i === atIndex ? (el) => el?.scrollIntoView?.({ block: "nearest" }) : undefined}
                 role="option"
                 aria-selected={i === atIndex}
                 onMouseDown={(e) => {

@@ -976,6 +976,7 @@ export default function TicketDetailPage() {
                     )}
                   >
                     <RichTextEditor
+                      compact
                       value={chatBody}
                       onChange={setChatBody}
                       // Mention dengan mengetik "@" (fitur 14): hanya di tab Catatan internal.

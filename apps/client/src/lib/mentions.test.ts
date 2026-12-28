@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 
 import { apiFetch } from "@/lib/api";
-import { MAX_MENTIONS, appendMentions, filterCandidates, getMentionCandidates, mentionLine, mentionQueryAt, mentionsNotInBody, highlightMentions } from "./mentions";
+import { MAX_MENTIONS, appendMentions, filterCandidates, getMentionCandidates, mentionLine, mentionListPosition, mentionQueryAt, mentionsNotInBody, highlightMentions } from "./mentions";
 
 const mocked = vi.mocked(apiFetch);
 
@@ -72,5 +72,22 @@ describe("tampilan mention di catatan", () => {
   it("escapes names and leaves the body alone without mentions", () => {
     expect(highlightMentions("<p>halo</p>", [])).toBe("<p>halo</p>");
     expect(highlightMentions("<p>@O&amp;Brien cek</p>", [{ id: 9, name: "O&Brien" }])).toBe('<p><span class="kos-mention">@O&amp;Brien</span> cek</p>');
+  });
+});
+
+describe("mentionListPosition", () => {
+  const box = { left: 100, top: 1000, bottom: 1260, width: 600 };
+
+  it("ruang di bawah cukup: daftar di bawah kursor", () => {
+    expect(mentionListPosition(box, { left: 150, top: 1040, bottom: 1056 })).toEqual({ left: 50, top: 60, maxHeight: 196 });
+  });
+
+  it("kursor dekat dasar kotak pendek: daftar dibuka ke atas supaya tidak terpotong", () => {
+    expect(mentionListPosition(box, { left: 150, top: 1230, bottom: 1246 })).toEqual({ left: 50, bottom: 34, maxHeight: 222 });
+  });
+
+  it("tidak keluar dari sisi kiri maupun kanan kotak", () => {
+    expect(mentionListPosition(box, { left: 690, top: 1040, bottom: 1056 }).left).toBe(340);
+    expect(mentionListPosition(box, { left: 100, top: 1040, bottom: 1056 }).left).toBe(8);
   });
 });

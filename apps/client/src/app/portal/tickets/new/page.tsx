@@ -535,7 +535,7 @@ export default function CreateTicketPage() {
                 <p className="mb-1.5 text-sm font-semibold text-[var(--k-ink)]">
                   Uraian masalah <span className="text-[var(--k-signal)]">*</span>
                 </p>
-                <RichTextEditor value={descriptionHtml} onChange={setDescriptionHtml} />
+                <RichTextEditor value={descriptionHtml} onChange={setDescriptionHtml} compact />
               </div>
 
               <div>

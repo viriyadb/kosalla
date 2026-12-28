@@ -20,8 +20,8 @@ vi.mock("@/lib/projects", () => ({ getPortalProjects: () => Promise.resolve(proj
 const caps = vi.hoisted(() => ({ assistant: true }));
 vi.mock("@/lib/assistant", () => ({ getAiCapabilities: () => Promise.resolve({ assistant: caps.assistant }) }));
 vi.mock("@/components/portal/RichTextEditor", () => ({
-  default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-    <textarea aria-label="Uraian masalah" value={value} onChange={(e) => onChange(e.target.value)} />
+  default: ({ value, onChange, compact }: { value: string; onChange: (v: string) => void; compact?: boolean }) => (
+    <textarea aria-label="Uraian masalah" data-compact={String(!!compact)} value={value} onChange={(e) => onChange(e.target.value)} />
   ),
 }));
 vi.mock("@/components/portal/AttachmentPicker", () => ({ default: () => <div>lampiran</div> }));
@@ -79,6 +79,12 @@ describe("/portal/tickets/new", () => {
 
     expect(await screen.findByLabelText(/^Judul/)).toBeTruthy();
     await waitFor(() => expect(screen.queryByText("Tanya Sala dulu")).toBeNull());
+  });
+
+  it("kotak uraian memakai editor ringkas", async () => {
+    caps.assistant = false;
+    render(<CreateTicketPage />);
+    expect((await screen.findByLabelText("Uraian masalah")).dataset.compact).toBe("true");
   });
 
   it("prioritas 3 tombol; nilai yang dikirim low|normal|high", async () => {

@@ -62,7 +62,9 @@ vi.mock("@/lib/ticket-ai", () => ({
 vi.mock("@/hooks/useUploadQueue", () => ({
   useUploadQueue: () => ({ ready: true, pending: 0, uploadIds: [], hold: vi.fn(), clear: vi.fn(), markMissing: vi.fn() }),
 }));
-vi.mock("@/components/portal/RichTextEditor", () => ({ default: () => <textarea aria-label="Balasan" /> }));
+vi.mock("@/components/portal/RichTextEditor", () => ({
+  default: ({ compact }: { compact?: boolean }) => <textarea aria-label="Balasan" data-compact={String(!!compact)} />,
+}));
 vi.mock("@/components/portal/AttachmentPicker", () => ({ default: () => null }));
 vi.mock("@/components/portal/TicketPdfButton", () => ({ TicketPdfButton: () => <button type="button">Unduh PDF</button> }));
 vi.mock("@/components/portal/TicketAssignmentCard", () => ({ default: () => <h3>Penugasan</h3> }));
@@ -143,6 +145,13 @@ describe("/portal/tickets/[id] staf", () => {
     expect(actions.className).toMatch(/\bflex-wrap\b/);
     expect(actions.className).toMatch(/\bmin-w-0\b/);
     expect(actions.className).not.toMatch(/\bshrink-0\b/);
+  });
+});
+
+describe("/portal/tickets/[id] kotak balasan", () => {
+  it("memakai editor ringkas", async () => {
+    render(<TicketDetailPage />);
+    expect((await screen.findByLabelText("Balasan")).dataset.compact).toBe("true");
   });
 });
 
