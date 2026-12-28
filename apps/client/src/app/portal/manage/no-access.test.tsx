@@ -55,8 +55,10 @@ describe("halaman kelola tanpa teks teknis", () => {
 
   it("beranda kelola memakai kalimat biasa", () => {
     render(<ManageHomePage />);
-    expect(screen.getByText("Kelola")).toBeTruthy();
-    expect(screen.getByText("Tulis, tinjau, dan terbitkan artikel sesuai izin Anda.")).toBeTruthy();
+    const judul = screen.getByRole("heading", { level: 1, name: "Kelola" });
+    expect(judul.nextElementSibling?.textContent).toBe("Tulis, tinjau, dan terbitkan artikel sesuai izin Anda.");
+    expect(screen.getAllByText("Kelola")).toHaveLength(1);
+    expect(layar()).not.toContain("Manage");
     expect(layar()).not.toMatch(TEKNIS);
   });
 

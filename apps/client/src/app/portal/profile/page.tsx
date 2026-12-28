@@ -46,6 +46,13 @@ type ContactForm = {
 const inputClass =
   "h-10 w-full rounded-lg border border-slate-300 px-3 text-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30 disabled:bg-slate-50 disabled:text-slate-400";
 
+/** Label peran di layar; nilai lain tampil apa adanya. */
+const ROLE_LABEL: Record<string, string> = {
+  viriyastaff: "Staf Viriya",
+  custstaff: "Customer",
+  superadmin: "Superadmin",
+};
+
 function initials(name?: string | null): string {
   return (
     String(name ?? "")
@@ -69,16 +76,16 @@ function ReadField({
   const empty = !value || value === "-";
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">{label}</p>
+      <p className="text-xs font-semibold text-slate-600">{label}</p>
       <div className="mt-1.5 flex items-center gap-2">
         {icon && <span className="text-slate-400">{icon}</span>}
         <p
           className={cn(
             "truncate text-sm font-semibold",
-            empty ? "italic text-slate-300" : "text-slate-900"
+            empty ? "italic text-slate-500" : "text-slate-900"
           )}
         >
-          {empty ? "Not specified" : value}
+          {empty ? "Belum diisi" : value}
         </p>
       </div>
     </div>
@@ -128,7 +135,7 @@ export default function ProfilePage() {
       });
 
       if (!res.ok) {
-        setError(`Gagal load profile (${res.status})`);
+        setError(`Gagal memuat profil (${res.status}). Coba muat ulang halaman.`);
         setProfile(null);
         return;
       }
@@ -140,7 +147,7 @@ export default function ProfilePage() {
       const u = raw?.user ?? raw;
 
       if (!u) {
-        setError("Data user tidak ditemukan dari session");
+        setError("Data akun tidak ditemukan. Coba masuk lagi.");
         setProfile(null);
         return;
       }
@@ -193,22 +200,22 @@ export default function ProfilePage() {
     setResetError("");
     setResetOk("");
 
-    if (!cp.trim()) return setResetError("Current password wajib diisi.");
-    if (!np.trim()) return setResetError("New password wajib diisi.");
-    if (np.length < 8) return setResetError("New password minimal 8 karakter.");
-    if (np !== npc) return setResetError("Password confirmation tidak sama.");
+    if (!cp.trim()) return setResetError("Kata sandi lama wajib diisi.");
+    if (!np.trim()) return setResetError("Kata sandi baru wajib diisi.");
+    if (np.length < 8) return setResetError("Kata sandi baru minimal 8 karakter.");
+    if (np !== npc) return setResetError("Ulangan kata sandi baru tidak sama.");
 
     try {
       setResetLoading(true);
       const res = await changePassword(cp, np, npc);
 
-      setResetOk(res?.message ?? "Password berhasil diubah. Silakan login ulang.");
+      setResetOk(res?.message ?? "Kata sandi berhasil diganti. Silakan masuk lagi.");
 
       // BE kamu revoke semua token => FE wajib logout supaya bersih
       await logout().catch(() => {});
       router.replace("/login");
     } catch (e: any) {
-      setResetError(e?.message ?? "Gagal reset password");
+      setResetError(e?.message ?? "Gagal mengganti kata sandi.");
     } finally {
       setResetLoading(false);
     }
@@ -254,10 +261,13 @@ export default function ProfilePage() {
 
   const name = profile?.name ?? "-";
   const orgName = profile?.organization?.name ?? "";
-  const roleLabel = profile?.master_role ?? profile?.role ?? "-";
+  const role = profile?.master_role ?? profile?.role ?? "-";
+  const roleLabel = ROLE_LABEL[role] ?? role;
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
+      <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Profil</h1>
+
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
@@ -278,7 +288,7 @@ export default function ProfilePage() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
           >
             <RotateCcw className={cn("size-4", loading && "animate-spin")} />
-            Refresh
+            Muat ulang
           </button>
         </div>
 
@@ -325,7 +335,7 @@ export default function ProfilePage() {
                 />
                 <div className="sm:col-span-2">
                   <ReadField
-                    label="Role"
+                    label="Peran"
                     value={roleLabel}
                     icon={<ShieldCheck className="size-4" />}
                   />
@@ -340,7 +350,7 @@ export default function ProfilePage() {
                   className="inline-flex items-center gap-2 text-sm font-semibold text-teal-600 transition-colors hover:text-teal-700"
                 >
                   <Lock className="size-4" />
-                  Reset Password
+                  Ganti kata sandi
                 </button>
               </div>
             </>
@@ -472,7 +482,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Modal Reset Password */}
+      {/* Dialog ganti kata sandi */}
       {showReset && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
@@ -482,8 +492,8 @@ export default function ProfilePage() {
                   <Lock className="size-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Reset Password</h3>
-                  <p className="text-xs text-slate-500">Masukkan password lama dan password baru</p>
+                  <h3 className="text-base font-bold text-slate-900">Ganti kata sandi</h3>
+                  <p className="text-xs text-slate-500">Masukkan kata sandi lama dan kata sandi baru</p>
                 </div>
               </div>
               <button
@@ -511,13 +521,13 @@ export default function ProfilePage() {
 
               <div>
                 <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  <Lock className="size-3.5" /> Current Password
+                  <Lock className="size-3.5" /> Kata sandi lama
                 </label>
                 <div className="relative">
                   <input
                     type={showCp ? "text" : "password"}
                     className="h-10 w-full rounded-lg border border-slate-300 px-3 pr-10 text-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-                    placeholder="Enter your current password"
+                    placeholder="Kata sandi yang dipakai sekarang"
                     value={cp}
                     onChange={(e) => setCp(e.target.value)}
                   />
@@ -525,7 +535,7 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => setShowCp((v) => !v)}
                     className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600"
-                    aria-label={showCp ? "Sembunyikan password" : "Tampilkan password"}
+                    aria-label={showCp ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                     tabIndex={-1}
                   >
                     {showCp ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -535,13 +545,13 @@ export default function ProfilePage() {
 
               <div>
                 <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  <KeyRound className="size-3.5" /> New Password
+                  <KeyRound className="size-3.5" /> Kata sandi baru
                 </label>
                 <div className="relative">
                   <input
                     type={showNp ? "text" : "password"}
                     className="h-10 w-full rounded-lg border border-slate-300 px-3 pr-10 text-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-                    placeholder="Enter your new password (min 8 chars)"
+                    placeholder="Minimal 8 karakter"
                     value={np}
                     onChange={(e) => setNp(e.target.value)}
                   />
@@ -549,7 +559,7 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => setShowNp((v) => !v)}
                     className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600"
-                    aria-label={showNp ? "Sembunyikan password" : "Tampilkan password"}
+                    aria-label={showNp ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                     tabIndex={-1}
                   >
                     {showNp ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -559,13 +569,13 @@ export default function ProfilePage() {
 
               <div>
                 <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  <Check className="size-3.5" /> Confirm New Password
+                  <Check className="size-3.5" /> Ulangi kata sandi baru
                 </label>
                 <div className="relative">
                   <input
                     type={showNpc ? "text" : "password"}
                     className="h-10 w-full rounded-lg border border-slate-300 px-3 pr-10 text-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-                    placeholder="Confirm your new password"
+                    placeholder="Tulis sekali lagi kata sandi baru"
                     value={npc}
                     onChange={(e) => setNpc(e.target.value)}
                   />
@@ -573,7 +583,7 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => setShowNpc((v) => !v)}
                     className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600"
-                    aria-label={showNpc ? "Sembunyikan password" : "Tampilkan password"}
+                    aria-label={showNpc ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                     tabIndex={-1}
                   >
                     {showNpc ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -589,7 +599,7 @@ export default function ProfilePage() {
                 onClick={() => setShowReset(false)}
                 disabled={resetLoading}
               >
-                Cancel
+                Batal
               </button>
               <button
                 type="button"
@@ -599,11 +609,11 @@ export default function ProfilePage() {
               >
                 {resetLoading ? (
                   <>
-                    <Loader2 className="size-4 animate-spin" /> Saving…
+                    <Loader2 className="size-4 animate-spin" /> Menyimpan…
                   </>
                 ) : (
                   <>
-                    <KeyRound className="size-4" /> Save Password
+                    <KeyRound className="size-4" /> Simpan kata sandi
                   </>
                 )}
               </button>

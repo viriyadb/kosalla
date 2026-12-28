@@ -5,8 +5,8 @@ export default function ManageHomePage() {
     <main className="p-6">
       <div className="mx-auto max-w-6xl space-y-4">
         <div>
-          <h1 className="text-2xl font-semibold">Manage</h1>
-          <p className="text-sm text-slate-600">Kelola</p>
+          <h1 className="text-2xl font-semibold">Kelola</h1>
+          <p className="text-sm text-slate-600">Tulis, tinjau, dan terbitkan artikel sesuai izin Anda.</p>
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
