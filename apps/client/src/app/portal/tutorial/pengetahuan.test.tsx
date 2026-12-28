@@ -8,8 +8,9 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({ slug: "cara-backup" }),
 }));
 const perms = vi.hoisted(() => ({ canCreate: true, canReview: true, canPublish: true }));
-vi.mock("@/hooks/useClientSession", () => ({ useClientSession: () => ({ loading: false, perms }) }));
-const api = vi.hoisted(() => ({ calls: [] as string[], rows: [] as Record<string, unknown>[], articleError: "", listError: "" }));
+const akun = vi.hoisted(() => ({ id: 7, master_role_id: 2 }));
+vi.mock("@/hooks/useClientSession", () => ({ useClientSession: () => ({ loading: false, perms, user: akun }) }));
+const api = vi.hoisted(() => ({ calls: [] as string[], rows: [] as Record<string, unknown>[], articleError: "", listError: "", staffError: "" }));
 const sala = vi.hoisted(() => ({ on: false }));
 vi.mock("@/lib/assistant", () => ({ getAiCapabilities: () => Promise.resolve({ assistant: sala.on }) }));
 const unduh = vi.hoisted(() => vi.fn());
@@ -31,6 +32,7 @@ vi.mock("@/lib/api", () => ({
       });
     }
     if (path.startsWith("/portal/kb/articles?") && api.listError) return Promise.reject(new Error(api.listError));
+    if (path.startsWith("/portal/user-articles") && api.staffError) return Promise.reject(new Error(api.staffError));
     if (path === "/portal/master-products") return Promise.resolve({ data: [{ id: 1, name: "Oracle DB" }] });
     return Promise.resolve({ data: api.rows, last_page: 1, total: api.rows.length });
   },
@@ -48,6 +50,7 @@ beforeEach(() => {
   api.rows = [];
   api.articleError = "";
   api.listError = "";
+  api.staffError = "";
   sala.on = false;
   nav.sp = new URLSearchParams();
   nav.router.push.mockClear();
@@ -215,7 +218,7 @@ describe("Pengetahuan staf", () => {
     expect(screen.getByRole("option", { name: "Semua produk" })).toBeTruthy();
     expect(screen.getByText("0 artikel")).toBeTruthy();
     expect(screen.getByText("Tampilkan")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Tulis artikel" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Tulis artikel" })).toBeTruthy();
     expect(layar()).not.toMatch(INGGRIS);
   });
 
@@ -223,34 +226,95 @@ describe("Pengetahuan staf", () => {
     perms.canCreate = false;
     render(<ManageTutorialPage />);
     expect(await screen.findByText("Belum ada artikel.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Tulis artikel" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Tulis artikel" })).toBeNull();
   });
 
   it.each([
     ["Draf", "draft"],
     ["Menunggu tinjauan", "review"],
     ["Terbit", "published"],
-    ["Ditolak", "rejected"],
+    ["Perlu perbaikan", "rejected"],
   ])("tab %s mengirim status %s", async (label, status) => {
     render(<ManageTutorialPage />);
-    expect(await screen.findByRole("button", { name: "Semua" })).toBeTruthy();
+    const semua = await screen.findByRole("button", { name: "Semua" });
+    expect(semua.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: label }));
     await waitFor(() => expect(api.calls.some((c) => c.includes(`status=${status}`))).toBe(true));
+    expect(screen.getByRole("button", { name: label }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("lencana status memakai label yang sama dengan tab", async () => {
+  const baris = (judul: string) => screen.getByRole("link", { name: judul }).closest("li")!;
+
+  it("daftar bergaris: lencana selalu berteks, penulis, tanggal, dan alasan perbaikan", async () => {
     api.rows = [
-      { id: 1, title: "A", status: "draft", product_id: 1 },
+      { id: 1, title: "A", status: "draft", product_id: 1, product_name: "Oracle DB", created_by_email: "a@uji.test", updated_at: "2026-12-26T05:00:00Z" },
       { id: 2, title: "B", status: "review", product_id: 1 },
-      { id: 3, title: "C", status: "published", product_id: 1, published_by_email: "p@uji.test" },
-      { id: 4, title: "D", status: "rejected", product_id: 1 },
-      { id: 5, title: "E", status: "review", reviewed_at: "2026-12-20T01:00:00Z", product_id: 1, created_by_email: "a@uji.test" },
+      { id: 3, title: "C", status: "published", product_id: 1, published_by_email: "p@uji.test", published_at: "2026-12-20T05:00:00Z", updated_at: "2026-12-27T05:00:00Z" },
+      { id: 4, title: "D", status: "rejected", rejected_reason: "langkah 3 belum lengkap", product_id: 1 },
+      { id: 5, title: "E", status: "review", reviewed_at: "2026-12-20T01:00:00Z", product_id: 1 },
     ];
     render(<ManageTutorialPage />);
-    await screen.findByText("5 artikel");
-    const badges = Array.from(document.querySelectorAll("tbody tr td:nth-child(3)")).map((td) => td.textContent);
-    expect(badges).toEqual(["Draf", "Menunggu tinjauan", "Terbit", "Ditolak", "Disetujui"]);
-    expect(document.querySelector("tbody td:nth-child(3) span")?.className).not.toMatch(/capitalize/);
+    await screen.findByText("1–5 dari 5 artikel");
+    const lencana = ["A", "B", "C", "D", "E"].map((j) => baris(j).querySelector("[data-status]")?.textContent);
+    expect(lencana).toEqual(["Draf", "Menunggu tinjauan", "Terbit", "Perlu perbaikan", "Disetujui"]);
+    expect(baris("A").className).toContain("border-b");
+    expect(baris("A").textContent).toContain("Oracle DB · ditulis a@uji.test");
+    expect(baris("A").textContent).toContain("Diperbarui 26 Des 2026");
+    expect(baris("C").textContent).toContain("Diterbitkan 20 Des 2026");
+    expect(baris("C").textContent).toContain("oleh p@uji.test");
+    expect(baris("D").textContent).toContain("Alasan: langkah 3 belum lengkap");
+    expect(document.querySelector("table")).toBeNull();
     expect(layar()).not.toMatch(INGGRIS);
+  });
+
+  // Tombol baris mengikuti izin yang dipakai halaman detail (created_by 7 = akun ini).
+  it.each([
+    ["penulis, draf miliknya", { canCreate: true }, { status: "draft", created_by: 7 }, "Lanjutkan"],
+    ["penulis, draf orang lain", { canCreate: true }, { status: "draft", created_by: 8 }, "Buka"],
+    ["penulis, dikembalikan", { canCreate: true }, { status: "rejected", created_by: 7 }, "Perbaiki"],
+    ["penulis, menunggu tinjauan", { canCreate: true }, { status: "review", created_by: 7 }, "Ubah"],
+    ["penulis, sudah terbit", { canCreate: true }, { status: "published", published_at: "2026-12-20", created_by: 7 }, "Buka"],
+    ["peninjau, menunggu tinjauan", { canReview: true }, { status: "review", created_by: 8 }, "Tinjau"],
+    ["peninjau, tulisannya sendiri", { canReview: true }, { status: "review", created_by: 7 }, "Buka"],
+    ["peninjau, dipegang peninjau lain", { canReview: true }, { status: "review", created_by: 8, reviewer_id: 9 }, "Buka"],
+    ["peninjau, sudah disetujui", { canReview: true }, { status: "review", reviewed_at: "2026-12-20", created_by: 8 }, "Buka"],
+    ["penerbit, sudah terbit", { canPublish: true }, { status: "published", published_at: "2026-12-20", created_by: 8 }, "Ubah"],
+    ["penerbit, draf orang lain", { canPublish: true }, { status: "draft", created_by: 8 }, "Lanjutkan"],
+  ])("tombol baris: %s", async (_nama, izin, artikel, tombol) => {
+    Object.assign(perms, { canCreate: false, canReview: false, canPublish: false }, izin);
+    api.rows = [{ id: 11, title: "Artikel uji", product_id: 1, ...artikel }];
+    render(<ManageTutorialPage />);
+    const link = await screen.findByRole("link", { name: `${tombol} Artikel uji` });
+    expect(link.textContent).toBe(tombol);
+    expect(link.getAttribute("href")).toBe("/portal/manage/tutorial/11?return=%2Fportal%2Fmanage%2Ftutorial");
+    expect(link.className).toContain("min-h-11");
+  });
+
+  it("tampilan daftar mengikuti izin; antrean tinjauan memakai alamatnya sendiri", async () => {
+    render(<ManageTutorialPage />);
+    for (const nama of ["Artikel saya", "Draf Viriya", "Artikel organisasi", "Antrean tinjauan", "Tinjauan saya", "Siap terbit"]) {
+      expect(await screen.findByRole("button", { name: nama })).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Antrean tinjauan" }));
+    await waitFor(() => expect(api.calls.some((c) => c.startsWith("/portal/user-articles/review/queue?"))).toBe(true));
+    expect(screen.queryByRole("button", { name: "Semua" })).toBeNull();
+    cleanup();
+
+    Object.assign(perms, { canReview: false, canPublish: false });
+    render(<ManageTutorialPage />);
+    expect(await screen.findByRole("button", { name: "Artikel saya" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Antrean tinjauan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Artikel organisasi" })).toBeNull();
+  });
+
+  it("gagal dimuat: pesan tampil, bukan 'belum ada artikel'; Muat ulang memuat lagi", async () => {
+    api.staffError = "Server sedang bermasalah.";
+    render(<ManageTutorialPage />);
+    expect((await screen.findByRole("alert")).textContent).toContain("Server sedang bermasalah.");
+    expect(layar()).not.toContain("Belum ada artikel");
+    api.staffError = "";
+    api.rows = [{ id: 1, title: "A", status: "draft", product_id: 1 }];
+    fireEvent.click(screen.getByRole("button", { name: "Muat ulang" }));
+    expect(await screen.findByRole("link", { name: "A" })).toBeTruthy();
   });
 });

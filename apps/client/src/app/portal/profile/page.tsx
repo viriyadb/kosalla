@@ -2,26 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  RotateCcw,
-  Mail,
-  User,
-  Building2,
-  MapPin,
-  ShieldCheck,
-  Lock,
-  KeyRound,
-  Check,
-  X,
-  Loader2,
-  Phone,
-  Home,
-  Save,
-  Eye,
-  EyeOff,
-} from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
+import PageTitle from "@/components/portal/PageTitle";
 import { changePassword, logout, updateProfile } from "@/lib/auth";
-import { cn } from "@/lib/utils";
 
 type Profile = {
   name?: string | null;
@@ -43,8 +26,13 @@ type ContactForm = {
   postal_code: string;
 };
 
-const inputClass =
-  "h-10 w-full rounded-lg border border-slate-300 px-3 text-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30 disabled:bg-slate-50 disabled:text-slate-400";
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-petrol)]";
+const INPUT = `min-h-11 w-full rounded-[10px] border border-[var(--k-line)] bg-white px-3 text-sm placeholder:text-[var(--k-muted)] disabled:opacity-60 aria-[invalid=true]:border-[var(--k-signal)] ${FOCUS}`;
+const LABEL = "mb-1.5 block text-sm font-semibold text-[var(--k-ink)]";
+const PRIMARY = `inline-flex min-h-11 items-center justify-center rounded-[10px] bg-[var(--k-petrol)] px-[18px] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60 ${FOCUS}`;
+const SECONDARY = `inline-flex min-h-11 items-center justify-center rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)] disabled:opacity-60 ${FOCUS}`;
+const SECTION = "border-t border-[var(--k-line)] pt-8";
+const H2 = "text-lg font-extrabold text-[var(--k-ink)]";
 
 /** Label peran di layar; nilai lain tampil apa adanya. */
 const ROLE_LABEL: Record<string, string> = {
@@ -53,41 +41,63 @@ const ROLE_LABEL: Record<string, string> = {
   superadmin: "Superadmin",
 };
 
-function initials(name?: string | null): string {
-  return (
-    String(name ?? "")
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase() ?? "")
-      .join("") || "U"
-  );
-}
+type PasswordField = "lama" | "baru" | "ulang";
+type PasswordError = { field: PasswordField | null; message: string };
 
-function ReadField({
+/** Isian kata sandi: label, tombol lihat/sembunyikan, dan pesan galat tepat di bawahnya. */
+function PasswordInput({
+  id,
   label,
+  placeholder,
+  autoComplete,
+  autoFocus,
   value,
-  icon,
+  onChange,
+  error,
 }: {
+  id: string;
   label: string;
+  placeholder: string;
+  autoComplete: string;
+  autoFocus?: boolean;
   value: string;
-  icon?: React.ReactNode;
+  onChange: (v: string) => void;
+  error?: string;
 }) {
-  const empty = !value || value === "-";
+  const [visible, setVisible] = useState(false);
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-xs font-semibold text-slate-600">{label}</p>
-      <div className="mt-1.5 flex items-center gap-2">
-        {icon && <span className="text-slate-400">{icon}</span>}
-        <p
-          className={cn(
-            "truncate text-sm font-semibold",
-            empty ? "italic text-slate-500" : "text-slate-900"
-          )}
+    <div>
+      <label htmlFor={id} className={LABEL}>
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type={visible ? "text" : "password"}
+          autoComplete={autoComplete}
+          autoFocus={autoFocus}
+          className={`${INPUT} pr-12`}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-[var(--k-muted)] hover:text-[var(--k-ink)]"
+          aria-label={visible ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+          tabIndex={-1}
         >
-          {empty ? "Belum diisi" : value}
-        </p>
+          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        </button>
       </div>
+      {error && (
+        <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-[var(--k-signal)]">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -110,17 +120,14 @@ export default function ProfilePage() {
   const [saveError, setSaveError] = useState("");
   const [saveOk, setSaveOk] = useState("");
 
-  // modal reset password
+  // formulir ganti kata sandi
   const [showReset, setShowReset] = useState(false);
   const [cp, setCp] = useState("");
   const [np, setNp] = useState("");
   const [npc, setNpc] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
-  const [resetError, setResetError] = useState("");
+  const [resetError, setResetError] = useState<PasswordError | null>(null);
   const [resetOk, setResetOk] = useState("");
-  const [showCp, setShowCp] = useState(false);
-  const [showNp, setShowNp] = useState(false);
-  const [showNpc, setShowNpc] = useState(false);
 
   async function loadProfile() {
     setLoading(true);
@@ -185,25 +192,23 @@ export default function ProfilePage() {
   }, []);
 
   const openReset = () => {
-    setResetError("");
+    setResetError(null);
     setResetOk("");
     setCp("");
     setNp("");
     setNpc("");
-    setShowCp(false);
-    setShowNp(false);
-    setShowNpc(false);
     setShowReset(true);
   };
 
   const submitReset = async () => {
-    setResetError("");
+    setResetError(null);
     setResetOk("");
 
-    if (!cp.trim()) return setResetError("Kata sandi lama wajib diisi.");
-    if (!np.trim()) return setResetError("Kata sandi baru wajib diisi.");
-    if (np.length < 8) return setResetError("Kata sandi baru minimal 8 karakter.");
-    if (np !== npc) return setResetError("Ulangan kata sandi baru tidak sama.");
+    const fail = (field: PasswordField, message: string) => setResetError({ field, message });
+    if (!cp.trim()) return fail("lama", "Kata sandi lama wajib diisi.");
+    if (!np.trim()) return fail("baru", "Kata sandi baru wajib diisi.");
+    if (np.length < 8) return fail("baru", "Kata sandi baru minimal 8 karakter.");
+    if (np !== npc) return fail("ulang", "Ulangan kata sandi baru tidak sama.");
 
     try {
       setResetLoading(true);
@@ -215,7 +220,7 @@ export default function ProfilePage() {
       await logout().catch(() => {});
       router.replace("/login");
     } catch (e: any) {
-      setResetError(e?.message ?? "Gagal mengganti kata sandi.");
+      setResetError({ field: null, message: e?.message ?? "Gagal mengganti kata sandi." });
     } finally {
       setResetLoading(false);
     }
@@ -259,367 +264,233 @@ export default function ProfilePage() {
     }
   }
 
-  const name = profile?.name ?? "-";
-  const orgName = profile?.organization?.name ?? "";
-  const role = profile?.master_role ?? profile?.role ?? "-";
-  const roleLabel = ROLE_LABEL[role] ?? role;
+  const role = profile?.master_role ?? profile?.role ?? "";
+  const account: [string, string | null | undefined][] = [
+    ["Nama", profile?.name],
+    ["Email", profile?.email],
+    ["Peran", ROLE_LABEL[role] ?? role],
+    ["Organisasi", profile?.organization?.name],
+  ];
+  const passwordError = (field: PasswordField) => (resetError?.field === field ? resetError.message : undefined);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink)]">Profil</h1>
+    <div className="max-w-[900px]">
+      <PageTitle
+        title="Profil"
+        subtitle="Data akun Anda di Kosalla."
+        action={
+          <button type="button" onClick={loadProfile} disabled={loading} className={SECONDARY}>
+            Muat ulang
+          </button>
+        }
+      />
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="mt-6 rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-5">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">Informasi Akun</h2>
-            <p className="text-sm text-slate-500">Informasi akun Anda saat ini.</p>
-          </div>
-          <button
-            type="button"
-            onClick={loadProfile}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
-          >
-            <RotateCcw className={cn("size-4", loading && "animate-spin")} />
-            Muat ulang
-          </button>
-        </div>
+      {loading ? (
+        <p className="mt-8 text-[var(--k-muted)]">Memuat profil…</p>
+      ) : (
+        profile && (
+          <div className="mt-8 space-y-8">
+            <section aria-labelledby="profil-akun" className={SECTION}>
+              <h2 id="profil-akun" className={H2}>
+                Data akun
+              </h2>
+              <dl className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                {account.map(([label, value]) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="text-[13px] text-[var(--k-muted)]">{label}</dt>
+                    <dd className={`mt-0.5 break-words text-[15px] ${value ? "font-semibold" : "text-[var(--k-muted)]"}`}>
+                      {value || "Belum diisi"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-4 max-w-[480px] text-[13.5px] text-[var(--k-muted)]">
+                Data ini diatur admin. Hubungi admin Kosalla kalau ada yang perlu diubah.
+              </p>
+            </section>
 
-        {/* Body */}
-        <div className="space-y-6 p-6">
-          {loading ? (
-            <div className="flex items-center gap-2 py-6 text-sm text-slate-400">
-              <Loader2 className="size-4 animate-spin" /> Memuat profil…
-            </div>
-          ) : (
-            <>
-              {/* Avatar header */}
-              <div className="flex items-center gap-4">
-                <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-teal-600 text-lg font-bold text-white">
-                  {initials(name)}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-base font-bold text-slate-900">{name}</p>
-                  {orgName && <p className="truncate text-sm text-slate-500">{orgName}</p>}
-                </div>
-              </div>
+            <section aria-labelledby="profil-kontak" className={SECTION}>
+              <h2 id="profil-kontak" className={H2}>
+                Data kontak
+              </h2>
+              <p className="mt-1 text-sm text-[var(--k-muted)]">
+                Nomor telepon dan alamat Anda.{profile.location?.name ? ` Lokasi terdaftar: ${profile.location.name}.` : ""}
+              </p>
 
-              {/* Fields */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <ReadField
-                  label="Nama"
-                  value={name}
-                  icon={<User className="size-4" />}
-                />
-                <ReadField
-                  label="Email"
-                  value={profile?.email ?? "-"}
-                  icon={<Mail className="size-4" />}
-                />
-                <ReadField
-                  label="Organisasi"
-                  value={profile?.organization?.name ?? "-"}
-                  icon={<Building2 className="size-4" />}
-                />
-                <ReadField
-                  label="Lokasi"
-                  value={profile?.location?.name ?? "-"}
-                  icon={<MapPin className="size-4" />}
-                />
+              <div className="mt-4 grid max-w-[620px] gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <ReadField
-                    label="Peran"
-                    value={roleLabel}
-                    icon={<ShieldCheck className="size-4" />}
+                  <label htmlFor="profil-telepon" className={LABEL}>
+                    Nomor telepon
+                  </label>
+                  <input
+                    id="profil-telepon"
+                    type="tel"
+                    inputMode="tel"
+                    maxLength={30}
+                    className={INPUT}
+                    placeholder="cth. 0811222333"
+                    value={form.phone}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        // hanya angka + karakter telepon umum (+, -, spasi, kurung)
+                        phone: e.target.value.replace(/[^0-9+\-\s()]/g, ""),
+                      }))
+                    }
+                    disabled={saving}
                   />
                 </div>
-              </div>
 
-              {/* Footer */}
-              <div className="flex items-center justify-between border-t border-slate-100 pt-4">
-                <button
-                  type="button"
-                  onClick={openReset}
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-teal-600 transition-colors hover:text-teal-700"
-                >
-                  <Lock className="size-4" />
-                  Ganti kata sandi
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Card Edit Kontak */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 px-6 py-5">
-          <h2 className="text-lg font-bold text-slate-900">Data Kontak</h2>
-          <p className="text-sm text-slate-500">
-            Lengkapi nomor telepon dan alamat Anda. Nama &amp; email tidak dapat diubah.
-          </p>
-        </div>
-
-        <div className="space-y-4 p-6">
-          {saveError && (
-            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              <X className="mt-0.5 size-4 shrink-0" />
-              <span>{saveError}</span>
-            </div>
-          )}
-          {saveOk && (
-            <div className="flex items-start gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-              <Check className="mt-0.5 size-4 shrink-0" />
-              <span>{saveOk}</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* Telepon */}
-            <div className="sm:col-span-2">
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                <Phone className="size-3.5" /> Nomor Telepon
-              </label>
-              <input
-                type="tel"
-                inputMode="tel"
-                maxLength={30}
-                className={inputClass}
-                placeholder="cth. 0811222333"
-                value={form.phone}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    // hanya angka + karakter telepon umum (+, -, spasi, kurung)
-                    phone: e.target.value.replace(/[^0-9+\-\s()]/g, ""),
-                  }))
-                }
-                disabled={saving || loading}
-              />
-            </div>
-
-            {/* Alamat */}
-            <div className="sm:col-span-2">
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                <Home className="size-3.5" /> Alamat
-              </label>
-              <input
-                type="text"
-                maxLength={255}
-                className={inputClass}
-                placeholder="Jl. Contoh No. 123, RT/RW"
-                value={form.address_line}
-                onChange={(e) => setForm((f) => ({ ...f, address_line: e.target.value }))}
-                disabled={saving || loading}
-              />
-            </div>
-
-            {/* Kota */}
-            <div>
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                <Building2 className="size-3.5" /> Kota
-              </label>
-              <input
-                type="text"
-                maxLength={100}
-                className={inputClass}
-                placeholder="cth. Bandung"
-                value={form.city}
-                onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
-                disabled={saving || loading}
-              />
-            </div>
-
-            {/* Kode Pos */}
-            <div>
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                <MapPin className="size-3.5" /> Kode Pos
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={10}
-                className={inputClass}
-                placeholder="cth. 40123"
-                value={form.postal_code}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    // kode pos hanya digit
-                    postal_code: e.target.value.replace(/\D/g, ""),
-                  }))
-                }
-                disabled={saving || loading}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end border-t border-slate-100 px-6 py-4">
-          <button
-            type="button"
-            onClick={handleSaveContact}
-            disabled={saving || loading}
-            className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:opacity-60"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="size-4 animate-spin" /> Menyimpan…
-              </>
-            ) : (
-              <>
-                <Save className="size-4" /> Simpan
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Dialog ganti kata sandi */}
-      {showReset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-              <div className="flex items-center gap-3">
-                <div className="flex size-9 items-center justify-center rounded-lg bg-teal-100 text-teal-600">
-                  <Lock className="size-4" />
+                <div className="sm:col-span-2">
+                  <label htmlFor="profil-alamat" className={LABEL}>
+                    Alamat
+                  </label>
+                  <input
+                    id="profil-alamat"
+                    type="text"
+                    maxLength={255}
+                    className={INPUT}
+                    placeholder="Jl. Contoh No. 123, RT/RW"
+                    value={form.address_line}
+                    onChange={(e) => setForm((f) => ({ ...f, address_line: e.target.value }))}
+                    disabled={saving}
+                  />
                 </div>
+
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Ganti kata sandi</h3>
-                  <p className="text-xs text-slate-500">Masukkan kata sandi lama dan kata sandi baru</p>
+                  <label htmlFor="profil-kota" className={LABEL}>
+                    Kota
+                  </label>
+                  <input
+                    id="profil-kota"
+                    type="text"
+                    maxLength={100}
+                    className={INPUT}
+                    placeholder="cth. Bandung"
+                    value={form.city}
+                    onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
+                    disabled={saving}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="profil-kode-pos" className={LABEL}>
+                    Kode pos
+                  </label>
+                  <input
+                    id="profil-kode-pos"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={10}
+                    className={INPUT}
+                    placeholder="cth. 40123"
+                    value={form.postal_code}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        // kode pos hanya digit
+                        postal_code: e.target.value.replace(/\D/g, ""),
+                      }))
+                    }
+                    disabled={saving}
+                  />
                 </div>
               </div>
-              <button
-                type="button"
-                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                onClick={() => setShowReset(false)}
-              >
-                <X className="size-4" />
+
+              {saveError && (
+                <p role="alert" className="mt-4 text-sm text-[var(--k-signal)]">
+                  {saveError}
+                </p>
+              )}
+              {saveOk && (
+                <p role="status" className="mt-4 text-sm font-semibold text-[var(--k-petrol)]">
+                  {saveOk}
+                </p>
+              )}
+              <button type="button" onClick={handleSaveContact} disabled={saving} className={`mt-4 ${PRIMARY}`}>
+                {saving ? "Menyimpan…" : "Simpan"}
               </button>
-            </div>
+            </section>
 
-            <div className="space-y-4 px-6 py-5">
-              {resetError && (
-                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                  <X className="mt-0.5 size-4 shrink-0" />
-                  <span>{resetError}</span>
-                </div>
-              )}
-              {resetOk && (
-                <div className="flex items-start gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-                  <Check className="mt-0.5 size-4 shrink-0" />
-                  <span>{resetOk}</span>
-                </div>
-              )}
-
-              <div>
-                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  <Lock className="size-3.5" /> Kata sandi lama
-                </label>
-                <div className="relative">
-                  <input
-                    type={showCp ? "text" : "password"}
-                    className="h-10 w-full rounded-lg border border-slate-300 px-3 pr-10 text-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+            <section aria-labelledby="profil-sandi" className={SECTION}>
+              <h2 id="profil-sandi" className={H2}>
+                Kata sandi
+              </h2>
+              {!showReset ? (
+                <>
+                  <p className="mt-1 text-sm text-[var(--k-muted)]">Ganti kata sandi akun Anda kapan saja dari sini.</p>
+                  <button type="button" onClick={openReset} className={`mt-4 ${SECONDARY}`}>
+                    Ganti kata sandi
+                  </button>
+                </>
+              ) : (
+                <form
+                  noValidate
+                  className="mt-4 max-w-[420px] space-y-4"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!resetLoading) submitReset();
+                  }}
+                >
+                  <PasswordInput
+                    id="profil-sandi-lama"
+                    label="Kata sandi lama"
                     placeholder="Kata sandi yang dipakai sekarang"
+                    autoComplete="current-password"
+                    autoFocus
                     value={cp}
-                    onChange={(e) => setCp(e.target.value)}
+                    onChange={setCp}
+                    error={passwordError("lama")}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowCp((v) => !v)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600"
-                    aria-label={showCp ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-                    tabIndex={-1}
-                  >
-                    {showCp ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  <KeyRound className="size-3.5" /> Kata sandi baru
-                </label>
-                <div className="relative">
-                  <input
-                    type={showNp ? "text" : "password"}
-                    className="h-10 w-full rounded-lg border border-slate-300 px-3 pr-10 text-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                  <PasswordInput
+                    id="profil-sandi-baru"
+                    label="Kata sandi baru"
                     placeholder="Minimal 8 karakter"
+                    autoComplete="new-password"
                     value={np}
-                    onChange={(e) => setNp(e.target.value)}
+                    onChange={setNp}
+                    error={passwordError("baru")}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowNp((v) => !v)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600"
-                    aria-label={showNp ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-                    tabIndex={-1}
-                  >
-                    {showNp ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  <Check className="size-3.5" /> Ulangi kata sandi baru
-                </label>
-                <div className="relative">
-                  <input
-                    type={showNpc ? "text" : "password"}
-                    className="h-10 w-full rounded-lg border border-slate-300 px-3 pr-10 text-sm transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                  <PasswordInput
+                    id="profil-sandi-ulang"
+                    label="Ulangi kata sandi baru"
                     placeholder="Tulis sekali lagi kata sandi baru"
+                    autoComplete="new-password"
                     value={npc}
-                    onChange={(e) => setNpc(e.target.value)}
+                    onChange={setNpc}
+                    error={passwordError("ulang")}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowNpc((v) => !v)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600"
-                    aria-label={showNpc ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-                    tabIndex={-1}
-                  >
-                    {showNpc ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
-                </div>
-              </div>
-            </div>
 
-            <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">
-              <button
-                type="button"
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
-                onClick={() => setShowReset(false)}
-                disabled={resetLoading}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:opacity-60"
-                onClick={submitReset}
-                disabled={resetLoading}
-              >
-                {resetLoading ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" /> Menyimpan…
-                  </>
-                ) : (
-                  <>
-                    <KeyRound className="size-4" /> Simpan kata sandi
-                  </>
-                )}
-              </button>
-            </div>
+                  {resetError && resetError.field === null && (
+                    <p role="alert" className="text-sm text-[var(--k-signal)]">
+                      {resetError.message}
+                    </p>
+                  )}
+                  {resetOk && (
+                    <p role="status" className="text-sm font-semibold text-[var(--k-petrol)]">
+                      {resetOk}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap gap-2">
+                    <button type="submit" disabled={resetLoading} className={PRIMARY}>
+                      {resetLoading ? "Menyimpan…" : "Simpan kata sandi"}
+                    </button>
+                    <button type="button" onClick={() => setShowReset(false)} disabled={resetLoading} className={SECONDARY}>
+                      Batal
+                    </button>
+                  </div>
+                </form>
+              )}
+            </section>
           </div>
-        </div>
+        )
       )}
     </div>
   );

@@ -14,7 +14,7 @@ export default function TutorialWizardPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-slate-900">Wizard Pengetahuan</h2>
-          <p className="mt-0.5 text-sm text-slate-500">Pembuatan terpandu: Konten → Review</p>
+          <p className="mt-0.5 text-sm text-slate-500">Pembuatan terpandu: Konten → Tinjau</p>
         </div>
         <button
           type="button"
@@ -22,7 +22,7 @@ export default function TutorialWizardPage() {
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
         >
           <ArrowLeft className="size-4" />
-          Back
+          Kembali
         </button>
       </div>
 

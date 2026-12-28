@@ -59,6 +59,10 @@ describe("halaman kelola tanpa teks teknis", () => {
     expect(judul.nextElementSibling?.textContent).toBe("Tulis, tinjau, dan terbitkan artikel sesuai izin Anda.");
     expect(screen.getAllByText("Kelola")).toHaveLength(1);
     expect(layar()).not.toContain("Manage");
+    expect(screen.getByRole("link", { name: /^Pengetahuan/ }).getAttribute("href")).toBe("/portal/manage/tutorial");
+    expect(screen.getByRole("link", { name: /^Artikel pengguna/ }).getAttribute("href")).toBe("/portal/manage/user-articles");
+    expect(screen.getAllByText("Tulis, tinjau, dan terbitkan artikel sesuai izin Anda.")).toHaveLength(1);
+    expect(layar()).not.toMatch(/Tutorial|User Articles/);
     expect(layar()).not.toMatch(TEKNIS);
   });
 
