@@ -66,9 +66,11 @@ function fmtDateHuman(iso?: string) {
 }
 
 const CHECK_FIELDS = "Periksa isian yang ditandai.";
+const REMINDER_REQUIRED = "Hari pengingat wajib diisi.";
 
 export default function ContractsPage() {
   const [orgs, setOrgs] = useState<Org[]>([]);
+  const [orgsReady, setOrgsReady] = useState(false);
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [listStatus, setListStatus] = useState<"loading" | "ready" | "failed">("loading");
   // Naik tiap kontrak berubah, supaya kartu "Kontrak perlu ditindaklanjuti" ikut dimuat ulang.
@@ -92,7 +94,7 @@ export default function ContractsPage() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [status, setStatus] = useState<ContractStatus>("active");
-  const [reminderDays, setReminderDays] = useState<number>(90);
+  const [reminderDays, setReminderDays] = useState<number | "">(90); // "" = dikosongkan, beda dengan angka 0
   const [notes, setNotes] = useState("");
 
   // ubah di tempat
@@ -101,9 +103,11 @@ export default function ContractsPage() {
   const [editStartDate, setEditStartDate] = useState("");
   const [editEndDate, setEditEndDate] = useState("");
   const [editStatus, setEditStatus] = useState<ContractStatus>("active");
-  const [editReminderDays, setEditReminderDays] = useState<number>(90);
+  const [editReminderDays, setEditReminderDays] = useState<number | "">(90);
   const [editNotes, setEditNotes] = useState("");
   const [editErr, setEditErr] = useState("");
+  // Selama tidak kosong, tombol di semua baris dikunci: data di layar belum tentu yang terbaru.
+  const [busy, setBusy] = useState<"" | "saving" | "deleting" | "reloading">("");
 
   const orgMap = useMemo(() => {
     const m = new Map<number, string>();
@@ -114,8 +118,11 @@ export default function ContractsPage() {
   useEffect(() => {
     (async () => {
       try {
-        const [orgList, contractPage] = await Promise.all([getOrganizations(), getContracts()]);
-        setOrgs(orgList);
+        const loadOrgs = getOrganizations().then((orgList) => {
+          setOrgs(orgList);
+          setOrgsReady(true);
+        });
+        const [contractPage] = await Promise.all([getContracts(), loadOrgs]);
         setContracts(contractPage.data ?? []);
         setListStatus("ready");
       } catch (e) {
@@ -127,12 +134,15 @@ export default function ContractsPage() {
 
   async function reloadAfterChange() {
     setAttentionVersion((v) => v + 1);
+    setBusy("reloading");
     try {
       const contractPage = await getContracts();
       setContracts(contractPage.data ?? []);
       setListStatus("ready");
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Gagal memuat ulang daftar kontrak.");
+    } catch {
+      setErr("Tersimpan, tetapi daftar gagal dimuat ulang.");
+    } finally {
+      setBusy("");
     }
   }
 
@@ -179,8 +189,9 @@ export default function ContractsPage() {
     if (!contractNumber.trim()) local.contract_number = "Nomor kontrak wajib diisi.";
     if (!startDate) local.start_date = "Tanggal mulai wajib diisi.";
     if (!endDate) local.end_date = "Tanggal akhir wajib diisi.";
+    if (reminderDays === "") local.reminder_days_before_end = REMINDER_REQUIRED;
     setCreateErrs(local);
-    if (Object.keys(local).length > 0) {
+    if (reminderDays === "" || Object.keys(local).length > 0) {
       setCreateErr(CHECK_FIELDS);
       return showCreateError();
     }
@@ -228,18 +239,23 @@ export default function ContractsPage() {
   async function onDelete(c: ContractRow) {
     if (
       !window.confirm(
-        `Hapus ${c.contract_number} milik ${orgName(c)}? Tindakan ini tidak bisa dibatalkan. Catatan tindak lanjutnya ikut terhapus. Tanpa kontrak aktif lain, customer organisasi ini tidak bisa membuat tiket baru.`
+        `Hapus ${c.contract_number} milik ${orgName(c)}? Tindakan ini tidak bisa dibatalkan. Catatan tindak lanjutnya ikut terhapus. Tanpa kontrak aktif lain, customer organisasi ini tidak bisa membuat tiket baru. Pengumuman dan pengingat kontrak untuk organisasi ini juga berhenti muncul bila tidak ada kontrak aktif lain.`
       )
     )
       return;
     setErr("");
     setNotice("");
+    setBusy("deleting");
     try {
       await deleteContract(c.id);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Gagal menghapus kontrak.");
+      setBusy("");
       return;
     }
+    setNotice(`${c.contract_number} berhasil dihapus.`);
+    // Langsung di layar juga, supaya baris lama tidak tertinggal bila muat ulang gagal.
+    setContracts((list) => list.filter((x) => x.id !== c.id));
     await reloadAfterChange();
   }
 
@@ -265,23 +281,30 @@ export default function ContractsPage() {
   }
 
   async function onUpdate() {
-    if (!editingId) return;
+    if (!editingId || busy) return;
     setEditErr("");
     setErr("");
     setNotice("");
+    if (editReminderDays === "") return setEditErr(REMINDER_REQUIRED);
+    const saved = {
+      contract_number: editContractNumber.trim(),
+      start_date: editStartDate,
+      end_date: editEndDate,
+      status: editStatus,
+      reminder_days_before_end: editReminderDays,
+      notes: editNotes.trim() ? editNotes.trim() : null,
+    };
+    setBusy("saving");
     try {
-      await updateContract(editingId, {
-        contract_number: editContractNumber.trim(),
-        start_date: editStartDate,
-        end_date: editEndDate,
-        status: editStatus,
-        reminder_days_before_end: editReminderDays,
-        notes: editNotes.trim() ? editNotes.trim() : null,
-      });
+      await updateContract(editingId, saved);
     } catch (e) {
       setEditErr(e instanceof Error ? e.message : "Gagal menyimpan kontrak.");
+      setBusy("");
       return;
     }
+    setNotice(`${saved.contract_number} berhasil diubah.`);
+    // Langsung di layar juga, supaya Ubah berikutnya tidak memakai data lama bila muat ulang gagal.
+    setContracts((list) => list.map((x) => (x.id === editingId ? { ...x, ...saved } : x)));
     cancelEdit();
     await reloadAfterChange();
   }
@@ -327,7 +350,7 @@ export default function ContractsPage() {
 
         {/* Pengingat kontrak (fitur 20 fase 2) */}
         <SectionCard icon={<Clock className="size-4" />} title="Kontrak perlu ditindaklanjuti">
-          <ContractAttentionList key={attentionVersion} onRenew={openPanel} />
+          <ContractAttentionList key={attentionVersion} onRenew={openPanel} renewDisabled={!orgsReady} />
         </SectionCard>
 
         {/* Daftar */}
@@ -390,7 +413,7 @@ export default function ContractsPage() {
                             type="number"
                             className={adminInput}
                             value={editReminderDays}
-                            onChange={(e) => setEditReminderDays(Number(e.target.value))}
+                            onChange={(e) => setEditReminderDays(e.target.value === "" ? "" : Number(e.target.value))}
                             min={0}
                             max={3650}
                           />
@@ -410,13 +433,13 @@ export default function ContractsPage() {
                         </p>
                       ) : null}
                       <div className="flex flex-wrap gap-2">
-                        <button type="button" className={adminPrimaryBtn} onClick={onUpdate}>
-                          Simpan
+                        <button type="button" className={adminPrimaryBtn} onClick={onUpdate} disabled={busy !== ""}>
+                          {busy === "saving" ? "Menyimpan…" : "Simpan"}
                         </button>
-                        <button type="button" className={adminGhostBtn} onClick={cancelEdit}>
+                        <button type="button" className={adminGhostBtn} onClick={cancelEdit} disabled={busy === "saving"}>
                           Batal
                         </button>
-                        <DeleteButton name={c.contract_number} onClick={() => onDelete(c)} />
+                        <DeleteButton name={c.contract_number} onClick={() => onDelete(c)} disabled={busy !== ""} />
                       </div>
                     </div>
                   ) : (
@@ -436,10 +459,11 @@ export default function ContractsPage() {
                           className={adminGhostBtn}
                           aria-label={`Ubah ${c.contract_number}`}
                           onClick={() => openEdit(c)}
+                          disabled={busy !== ""}
                         >
                           Ubah
                         </button>
-                        <DeleteButton name={c.contract_number} onClick={() => onDelete(c)} />
+                        <DeleteButton name={c.contract_number} onClick={() => onDelete(c)} disabled={busy !== ""} />
                       </div>
                     </div>
                   )}
@@ -537,7 +561,7 @@ export default function ContractsPage() {
                 type="number"
                 className={adminInput}
                 value={reminderDays}
-                onChange={(e) => setReminderDays(Number(e.target.value))}
+                onChange={(e) => setReminderDays(e.target.value === "" ? "" : Number(e.target.value))}
                 min={0}
                 max={3650}
               />
@@ -568,13 +592,14 @@ function StatusBadge({ status }: { status: ContractDisplayStatus }) {
   );
 }
 
-function DeleteButton({ name, onClick }: { name: string; onClick: () => void }) {
+function DeleteButton({ name, onClick, disabled }: { name: string; onClick: () => void; disabled: boolean }) {
   return (
     <button
       type="button"
       className={cn(adminGhostBtn, "border-[var(--k-line)] text-[var(--k-signal)] hover:bg-red-50")}
       aria-label={`Hapus ${name}`}
       onClick={onClick}
+      disabled={disabled}
     >
       Hapus
     </button>

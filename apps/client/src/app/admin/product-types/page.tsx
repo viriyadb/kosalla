@@ -23,7 +23,7 @@ export default function ProductTypesPage() {
 
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [masters, setMasters] = useState<MasterProduct[]>([]);
-  const [loading, setLoading] = useState(true); // daftar organisasi dan katalog
+  const [baseStatus, setBaseStatus] = useState<"loading" | "ready" | "failed">("loading"); // daftar organisasi dan katalog
   const [listStatus, setListStatus] = useState<"loading" | "ready" | "failed">("loading");
   // Organisasi yang sedang ditampilkan: jawaban lama yang datang terlambat diabaikan.
   const shownOrgId = useRef<number | null>(null);
@@ -37,21 +37,28 @@ export default function ProductTypesPage() {
   const [selectedMasterId, setSelectedMasterId] = useState<number | "">("");
   const [assignActive, setAssignActive] = useState(true);
 
+  async function loadBase() {
+    try {
+      const [orgRows, masterRes] = await Promise.all([getOrganizations(), getMasterProducts()]);
+      setOrgs(orgRows);
+      if (orgRows.length > 0) setOrgId(orgRows[0].id);
+      setMasters(masterRes?.data ?? []);
+      setBaseStatus("ready");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal memuat data.");
+      setBaseStatus("failed");
+    }
+  }
+
   useEffect(() => {
-    (async () => {
-      try {
-        const [orgRows, masterRes] = await Promise.all([getOrganizations(), getMasterProducts()]);
-        setOrgs(orgRows);
-        if (orgRows.length > 0) setOrgId(orgRows[0].id);
-        setMasters(masterRes?.data ?? []);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Gagal memuat data.");
-        setListStatus("failed");
-      } finally {
-        setLoading(false);
-      }
-    })();
+    loadBase();
   }, []);
+
+  function retryBase() {
+    setError("");
+    setBaseStatus("loading");
+    loadBase();
+  }
 
   const selectedOrg = useMemo(() => orgs.find((o) => o.id === orgId) ?? null, [orgs, orgId]);
 
@@ -124,7 +131,7 @@ export default function ProductTypesPage() {
   }
 
   async function onDelete(it: InventoryItem) {
-    if (!window.confirm(`Hapus ${it.name} dari ${selectedOrg?.name}? Tindakan ini tidak bisa dibatalkan.`)) return;
+    if (!window.confirm(`Hapus ${it.name} dari ${selectedOrg?.name}? Tindakan ini tidak bisa dibatalkan. Produk yang masih dipakai tiket tidak bisa dihapus.`)) return;
     setError("");
     setNotice("");
     try {
@@ -136,7 +143,7 @@ export default function ProductTypesPage() {
     await reloadAfterChange();
   }
 
-  const needsOrg = !loading && !orgId;
+  const needsOrg = baseStatus === "ready" && !orgId;
 
   return (
     <>
@@ -206,7 +213,14 @@ export default function ProductTypesPage() {
 
         {/* Daftar */}
         <div className="border-t-2 border-[var(--k-ink)]">
-          {items.length === 0 ? (
+          {baseStatus === "failed" ? (
+            <div className="flex flex-col items-center gap-3 border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
+              <p>Daftar produk belum bisa ditampilkan.</p>
+              <button type="button" className={adminGhostBtn} onClick={retryBase}>
+                Muat ulang
+              </button>
+            </div>
+          ) : items.length === 0 ? (
             <p className="border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
               {listStatus === "failed"
                 ? "Daftar produk belum bisa ditampilkan."

@@ -130,6 +130,22 @@ describe("/admin/product-types: daftar dulu", () => {
     expect(tombolTambah().disabled).toBe(true);
     expect(screen.getByText(/Belum ada organisasi/)).toBeTruthy();
   });
+
+  it("daftar organisasi gagal dimuat: pesan gagal dan Muat ulang, bukan 'Pilih organisasi dulu.'", async () => {
+    api.getOrganizations.mockRejectedValueOnce(new Error("Server sedang bermasalah."));
+    render(<ProductTypesPage />);
+    expect((await screen.findByRole("alert")).textContent).toBe("Server sedang bermasalah.");
+    expect(screen.queryByText("Pilih organisasi dulu.")).toBeNull();
+    expect(screen.queryByText(/Belum ada organisasi/)).toBeNull();
+    expect(screen.getByText("Daftar produk belum bisa ditampilkan.")).toBeTruthy();
+    expect(tombolTambah().disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Muat ulang" }));
+    expect(await screen.findByText("Oracle Database")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Muat ulang" })).toBeNull();
+    expect(tombolTambah().disabled).toBe(false);
+  });
 });
 
 describe("/admin/product-types: panel Tambah produk ke organisasi", () => {
@@ -196,7 +212,7 @@ describe("/admin/product-types: hapus", () => {
     await bukaHalaman();
     const hapus = screen.getByRole("button", { name: "Hapus Tibero" });
     fireEvent.click(hapus);
-    expect(confirm).toHaveBeenCalledWith("Hapus Tibero dari PT Sinar Niaga? Tindakan ini tidak bisa dibatalkan.");
+    expect(confirm).toHaveBeenCalledWith("Hapus Tibero dari PT Sinar Niaga? Tindakan ini tidak bisa dibatalkan. Produk yang masih dipakai tiket tidak bisa dihapus.");
     expect(api.deleteInventoryItem).not.toHaveBeenCalled();
 
     confirm.mockReturnValue(true);

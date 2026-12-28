@@ -92,6 +92,15 @@ function perpanjang(nama: string) {
   return screen.getByRole("dialog", { name: `Perpanjang kontrak ${nama}` });
 }
 
+const GAGAL_MUAT_ULANG = "Tersimpan, tetapi daftar gagal dimuat ulang.";
+/** Janji yang diselesaikan dari dalam test. */
+function tunda<T>() {
+  let selesai: (v: T) => void = () => {};
+  const janji = new Promise<T>((resolve) => (selesai = resolve));
+  return { janji, selesai };
+}
+const tombol = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+
 const daftar = () => within(screen.getByRole("list", { name: "Daftar kontrak" }));
 const barisKe = (i: number) => daftar().getAllByRole("listitem")[i];
 const kolom = (wadah: HTMLElement, label: string) => within(wadah).getByLabelText(label) as HTMLInputElement;
@@ -334,6 +343,36 @@ describe("/admin/contracts: panel Tambah kontrak", () => {
     expect(document.activeElement).toBe(kolom(screen.getByRole("dialog"), "Organisasi"));
   });
 
+  it("Perpanjang baru bisa dipakai setelah daftar organisasi selesai dimuat", async () => {
+    const orgs = tunda<unknown>();
+    const kontrakTertunda = tunda<unknown>();
+    api.getOrganizations.mockReturnValue(orgs.janji);
+    api.getContracts.mockReturnValue(kontrakTertunda.janji);
+    render(<ContractsPage />);
+    await screen.findByText("PT Lintas Data");
+    const semua = () => screen.getAllByRole("button", { name: "Perpanjang" }) as HTMLButtonElement[];
+    expect(semua().map((b) => b.disabled)).toEqual([true, true, true]);
+    fireEvent.click(semua()[0]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    orgs.selesai([{ id: 4, name: "PT Sinar Niaga" }]);
+    await waitFor(() => expect(semua().map((b) => b.disabled)).toEqual([false, false, false]));
+  });
+
+  it("Hari pengingat kosong ditolak; angka 0 yang diketik tetap dikirim", async () => {
+    const panel = await bukaPanel();
+    isiWajib(panel);
+    isi(panel, "Hari pengingat", "");
+    simpan(panel);
+    expect(within(panel).getByText("Hari pengingat wajib diisi.")).toBeTruthy();
+    expect(api.createContract).not.toHaveBeenCalled();
+
+    isi(panel, "Hari pengingat", "0");
+    simpan(panel);
+    await waitFor(() => expect(api.createContract).toHaveBeenCalledTimes(1));
+    expect(api.createContract.mock.calls[0][0].reminder_days_before_end).toBe(0);
+  });
+
   it("isian wajib yang kosong ditandai di kolomnya tanpa memanggil API", async () => {
     const panel = await bukaPanel();
     simpan(panel);
@@ -390,7 +429,7 @@ describe("/admin/contracts: panel Tambah kontrak", () => {
     api.getContracts.mockRejectedValue(new Error("Server sedang bermasalah."));
     isiWajib(panel);
     simpan(panel);
-    expect((await screen.findByRole("alert")).textContent).toBe("Server sedang bermasalah.");
+    expect((await screen.findByRole("alert")).textContent).toBe(GAGAL_MUAT_ULANG);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("KTR-A")).toBeTruthy();
   });
@@ -452,13 +491,105 @@ describe("/admin/contracts: aksi baris", () => {
     expect(screen.getByText("KTR-A")).toBeTruthy();
   });
 
+  it("Ubah: Hari pengingat kosong ditolak; angka 0 yang diketik tetap dikirim", async () => {
+    await bukaHalaman();
+    fireEvent.click(tombol("Ubah KTR-A"));
+    isi(barisKe(0), "Hari pengingat", "");
+    simpan(barisKe(0));
+    expect(within(barisKe(0)).getByRole("alert").textContent).toBe("Hari pengingat wajib diisi.");
+    expect(api.updateContract).not.toHaveBeenCalled();
+
+    isi(barisKe(0), "Hari pengingat", "0");
+    simpan(barisKe(0));
+    await waitFor(() => expect(api.updateContract).toHaveBeenCalledTimes(1));
+    expect(api.updateContract.mock.calls[0][1].reminder_days_before_end).toBe(0);
+  });
+
+  it("Ubah: tombol dikunci selama menyimpan dan selama daftar dimuat ulang, lalu pesan berhasil", async () => {
+    const kirim = tunda<unknown>();
+    const muat = tunda<unknown>();
+    await bukaHalaman();
+    api.updateContract.mockReturnValue(kirim.janji);
+    api.getContracts.mockReturnValue(muat.janji);
+    fireEvent.click(tombol("Ubah KTR-A"));
+    isi(barisKe(0), "Nomor kontrak", " KTR-A2 ");
+    simpan(barisKe(0));
+
+    const menyimpan = within(barisKe(0)).getByRole("button", { name: "Menyimpan…" }) as HTMLButtonElement;
+    expect(menyimpan.disabled).toBe(true);
+    expect((within(barisKe(0)).getByRole("button", { name: "Batal" }) as HTMLButtonElement).disabled).toBe(true);
+    expect([tombol("Ubah KTR-B").disabled, tombol("Hapus KTR-B").disabled]).toEqual([true, true]);
+    fireEvent.click(menyimpan);
+    expect(api.updateContract).toHaveBeenCalledTimes(1);
+
+    kirim.selesai({});
+    await waitFor(() => expect(api.getContracts).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("status").textContent).toBe("KTR-A2 berhasil diubah.");
+    expect([tombol("Ubah KTR-A2").disabled, tombol("Hapus KTR-A2").disabled, tombol("Ubah KTR-B").disabled]).toEqual([true, true, true]);
+
+    muat.selesai({ data: KONTRAK });
+    await waitFor(() => expect(tombol("Ubah KTR-A").disabled).toBe(false));
+    expect(tombol("Hapus KTR-B").disabled).toBe(false);
+  });
+
+  it("Ubah tersimpan tetapi daftar gagal dimuat ulang: baris memakai data yang baru disimpan, bukan data lama", async () => {
+    await bukaHalaman();
+    api.getContracts.mockRejectedValue(new Error("Server sedang bermasalah."));
+    fireEvent.click(tombol("Ubah KTR-A"));
+    isi(barisKe(0), "Nomor kontrak", "KTR-A2");
+    isi(barisKe(0), "Tanggal akhir", "2030-01-31");
+    simpan(barisKe(0));
+    expect((await screen.findByRole("alert")).textContent).toBe(GAGAL_MUAT_ULANG);
+    expect(screen.getByRole("status").textContent).toBe("KTR-A2 berhasil diubah.");
+    fireEvent.click(tombol("Ubah KTR-A2"));
+    expect(kolom(barisKe(0), "Tanggal akhir").value).toBe("2030-01-31");
+  });
+
+  it("Hapus: tombol baris dikunci sampai daftar selesai dimuat ulang, lalu pesan berhasil", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const hapus = tunda<unknown>();
+    const muat = tunda<unknown>();
+    await bukaHalaman();
+    api.deleteContract.mockReturnValue(hapus.janji);
+    api.getContracts.mockReturnValue(muat.janji);
+    fireEvent.click(tombol("Hapus KTR-B"));
+    expect([tombol("Hapus KTR-B").disabled, tombol("Ubah KTR-A").disabled]).toEqual([true, true]);
+
+    hapus.selesai(null);
+    await waitFor(() => expect(api.getContracts).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("status").textContent).toBe("KTR-B berhasil dihapus.");
+    expect(tombol("Ubah KTR-A").disabled).toBe(true);
+
+    muat.selesai({ data: [KONTRAK[0]] });
+    await waitFor(() => expect(tombol("Ubah KTR-A").disabled).toBe(false));
+  });
+
+  it("Hapus berhasil tetapi daftar gagal dimuat ulang: barisnya tetap hilang", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await bukaHalaman();
+    api.getContracts.mockRejectedValue(new Error("Server sedang bermasalah."));
+    fireEvent.click(tombol("Hapus KTR-B"));
+    expect((await screen.findByRole("alert")).textContent).toBe(GAGAL_MUAT_ULANG);
+    expect(screen.queryByText("KTR-B")).toBeNull();
+    expect(tombol("Ubah KTR-A").disabled).toBe(false);
+  });
+
+  it("Hapus ditolak server: tombol aktif lagi dan daftar tetap ada", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    api.deleteContract.mockRejectedValue(new Error("Tidak bisa dihapus."));
+    await bukaHalaman();
+    fireEvent.click(tombol("Hapus KTR-B"));
+    expect((await screen.findByRole("alert")).textContent).toBe("Tidak bisa dihapus.");
+    expect(tombol("Hapus KTR-B").disabled).toBe(false);
+  });
+
   it("Hapus meminta konfirmasi dulu dan menyebut akibatnya", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     await bukaHalaman();
     const hapus = screen.getByRole("button", { name: "Hapus KTR-B" });
     fireEvent.click(hapus);
     expect(confirm).toHaveBeenCalledWith(
-      "Hapus KTR-B milik PT Sinar Niaga? Tindakan ini tidak bisa dibatalkan. Catatan tindak lanjutnya ikut terhapus. Tanpa kontrak aktif lain, customer organisasi ini tidak bisa membuat tiket baru."
+      "Hapus KTR-B milik PT Sinar Niaga? Tindakan ini tidak bisa dibatalkan. Catatan tindak lanjutnya ikut terhapus. Tanpa kontrak aktif lain, customer organisasi ini tidak bisa membuat tiket baru. Pengumuman dan pengingat kontrak untuk organisasi ini juga berhenti muncul bila tidak ada kontrak aktif lain."
     );
     expect(api.deleteContract).not.toHaveBeenCalled();
 

@@ -73,7 +73,14 @@ function FollowupForm({ row, onSaved }: { row: AttentionRow; onSaved: () => void
  * "Kontrak perlu ditindaklanjuti" (fitur 20): per organisasi, kelompok habis /
  * 30 hari / masa pengingat, catatan tindak lanjut, dan tombol Perpanjang.
  */
-export default function ContractAttentionList({ onRenew }: { onRenew: (row: AttentionRow) => void }) {
+export default function ContractAttentionList({
+  onRenew,
+  renewDisabled = false,
+}: {
+  onRenew: (row: AttentionRow) => void;
+  /** Perpanjang belum bisa dipakai, mis. daftar organisasi untuk formulirnya belum dimuat. */
+  renewDisabled?: boolean;
+}) {
   const [rows, setRows] = useState<AttentionRow[] | null>(null);
   const [counts, setCounts] = useState<AttentionCounts | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -123,7 +130,7 @@ export default function ContractAttentionList({ onRenew }: { onRenew: (row: Atte
                       <button type="button" onClick={() => setEditing(editing === r.contract_id ? null : r.contract_id)} className="rounded-md border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         Catat tindak lanjut
                       </button>
-                      <button type="button" onClick={() => onRenew(r)} className="rounded-md bg-teal-600 px-2 py-1 text-xs font-semibold text-white hover:bg-teal-700">
+                      <button type="button" onClick={() => onRenew(r)} disabled={renewDisabled} className="rounded-md bg-teal-600 px-2 py-1 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60">
                         Perpanjang
                       </button>
                     </div>

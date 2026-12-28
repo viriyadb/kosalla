@@ -124,7 +124,7 @@ export default function MasterProductsPage() {
   async function onDelete(mp: MasterProduct) {
     if (
       !window.confirm(
-        `Hapus ${mp.name}? Tindakan ini tidak bisa dibatalkan. Dokumen AI dan penugasan peninjau artikel untuk produk ini ikut terhapus. Produk ini di daftar organisasi tetap ada, tetapi tiketnya tidak lagi diarahkan ke tim penanggung jawabnya.`
+        `Hapus ${mp.name}? Tindakan ini tidak bisa dibatalkan. Dokumen AI dan penugasan peninjau artikel untuk produk ini ikut terhapus. Produk ini di daftar organisasi tetap ada, tetapi tiketnya tidak lagi diarahkan ke tim penanggung jawabnya. Produk yang masih dipakai artikel atau pengumuman tidak bisa dihapus.`
       )
     )
       return;
