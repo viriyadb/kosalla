@@ -74,7 +74,15 @@ describe("AdminShell: tema dan istilah", () => {
     const current = within(nav).getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
     expect(current.map((a) => a.textContent)).toEqual(["Pengguna"]);
     expect(current[0].className).toContain("bg-white");
-    expect(screen.getByRole("heading", { level: 1, name: "Pengguna" })).toBeTruthy();
+    expect(screen.getByTestId("topbar-title").textContent).toBe("Pengguna");
+  });
+});
+
+describe("AdminShell: satu h1 per halaman", () => {
+  it("judul bilah atas bukan h1; h1 milik isi halaman", () => {
+    open("/admin/users");
+    expect(screen.getByTestId("topbar-title").tagName).toBe("P");
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 });
 

@@ -200,7 +200,7 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
 
           <div className="min-w-0">
             <p className="text-[13px] text-[var(--k-muted)]">Admin</p>
-            <h1 className="truncate text-lg font-bold leading-tight text-[var(--k-ink)]">{title}</h1>
+            <p data-testid="topbar-title" className="truncate text-lg font-bold leading-tight text-[var(--k-ink)]">{title}</p>
           </div>
 
           <div className="ml-auto flex items-center gap-3">

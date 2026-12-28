@@ -101,6 +101,19 @@ describe("PortalShell menu Penilaian SLA", () => {
 });
 
 describe("PortalShell judul halaman", () => {
+  it("judul bilah atas bukan h1; h1 milik isi halaman", () => {
+    session.user = {};
+    route.path = "/portal/sla";
+    render(
+      <PortalShell userName="U" userEmail="u@x" isStaff>
+        <div />
+      </PortalShell>
+    );
+    const title = screen.getByTestId("topbar-title");
+    expect([title.tagName, title.textContent?.trim()]).toEqual(["P", "Penilaian SLA"]);
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  });
+
   it("names the Penilaian SLA page", () => {
     expect(getPageInfo("/portal/sla")).toEqual({ breadcrumb: "Portal", title: "Penilaian SLA" });
   });

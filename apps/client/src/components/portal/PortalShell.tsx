@@ -434,9 +434,9 @@ export function PortalShell({
             <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
               {breadcrumb}
             </p>
-            <h1 className="truncate text-base font-bold leading-tight text-slate-900">
+            <p data-testid="topbar-title" className="truncate text-base font-bold leading-tight text-slate-900">
               {title}
-            </h1>
+            </p>
           </div>
 
           {/* Lonceng notifikasi (fitur 16) */}
