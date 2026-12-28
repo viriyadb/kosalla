@@ -65,6 +65,14 @@ describe("/admin/master-products: daftar dulu", () => {
     expect(within(tibero).getByText("Nonaktif")).toBeTruthy();
   });
 
+  it("jenis kosong: baris Jenis tidak ditampilkan", async () => {
+    api.getMasterProducts.mockResolvedValue({ data: [SATI, { ...TIBERO, product_type: null }] });
+    await bukaHalaman();
+    const [sati, tibero] = screen.getAllByRole("listitem");
+    expect(within(sati).getByText("Jenis: software")).toBeTruthy();
+    expect(tibero.textContent).not.toMatch(/Jenis|null/);
+  });
+
   it("tidak memuat teks Inggris atau istilah teknis, juga saat panel terbuka", async () => {
     await bukaPanel();
     expect(document.body.textContent).not.toMatch(

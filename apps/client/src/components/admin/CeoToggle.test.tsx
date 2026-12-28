@@ -32,10 +32,10 @@ describe("CeoToggle", () => {
     render(<CeoToggle user={{ id: 5, name: "Bambang", is_ceo: true }} onSaved={() => {}} />);
 
     fireEvent.click(screen.getByRole("checkbox", { name: /CEO/ }));
-    expect(screen.getByText("Cabut role CEO dari Bambang?")).toBeTruthy();
+    expect(screen.getByText("Cabut peran CEO dari Bambang?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Batal" }));
 
-    expect(screen.queryByText("Cabut role CEO dari Bambang?")).toBeNull();
+    expect(screen.queryByText("Cabut peran CEO dari Bambang?")).toBeNull();
     expect(mocked).not.toHaveBeenCalled();
     expect((screen.getByRole("checkbox", { name: /CEO/ }) as HTMLInputElement).checked).toBe(true);
   });

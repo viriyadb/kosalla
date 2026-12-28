@@ -68,7 +68,7 @@ describe("/admin/engineers: daftar dulu", () => {
   it("menampilkan daftar tanpa formulir saat dibuka", async () => {
     await bukaHalaman();
     expect(screen.getByRole("heading", { level: 1, name: "Engineer" })).toBeTruthy();
-    expect(screen.getByText("Staf Viriya yang menangani tiket.")).toBeTruthy();
+    expect(screen.getByText("Profil engineer: jabatan, tingkat, dan telepon. Siapa yang menangani tiket diatur di Anggota tim.")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByLabelText("Pengguna")).toBeNull();
 

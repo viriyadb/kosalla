@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { FOLLOWUP_OPTIONS, getContractAttention, saveContractFollowup, type AttentionCounts, type AttentionRow, type FollowupStatus } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
+import { adminGhostBtn, adminInput, adminPrimaryBtn } from "./ui";
 
 const GROUPS: Array<[AttentionRow["group"], string, string]> = [
   ["expired", "Sudah habis", "border-rose-200 bg-rose-50 text-rose-700"],
@@ -47,20 +48,20 @@ function FollowupForm({ row, onSaved }: { row: AttentionRow; onSaved: () => void
   return (
     <div className="mt-2 space-y-2 rounded-lg bg-slate-50 p-2">
       <div className="flex flex-wrap gap-2">
-        <select aria-label="Tindak lanjut" className="rounded-md border border-slate-200 px-2 py-1 text-xs" value={status} onChange={(e) => setStatus(e.target.value as FollowupStatus)}>
+        <select aria-label="Tindak lanjut" className={cn(adminInput, "w-full sm:w-auto")} value={status} onChange={(e) => setStatus(e.target.value as FollowupStatus)}>
           {FOLLOWUP_OPTIONS.map(([k, l]) => (
             <option key={k} value={k}>{l}</option>
           ))}
         </select>
         <input
           aria-label="Catatan"
-          className="min-w-[12rem] flex-1 rounded-md border border-slate-200 px-2 py-1 text-xs"
+          className={cn(adminInput, "w-auto min-w-[12rem] flex-1")}
           placeholder={status === "other" ? "Wajib diisi" : "Opsional"}
           value={note}
           maxLength={1000}
           onChange={(e) => setNote(e.target.value)}
         />
-        <button type="button" disabled={saving} onClick={save} className="rounded-md bg-teal-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-60">
+        <button type="button" disabled={saving} onClick={save} className={adminPrimaryBtn}>
           Simpan
         </button>
       </div>
@@ -126,11 +127,11 @@ export default function ContractAttentionList({
                           : "Belum ada tindak lanjut"}
                       </p>
                     </div>
-                    <div className="flex gap-1.5">
-                      <button type="button" onClick={() => setEditing(editing === r.contract_id ? null : r.contract_id)} className="rounded-md border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => setEditing(editing === r.contract_id ? null : r.contract_id)} className={adminGhostBtn}>
                         Catat tindak lanjut
                       </button>
-                      <button type="button" onClick={() => onRenew(r)} disabled={renewDisabled} className="rounded-md bg-teal-600 px-2 py-1 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60">
+                      <button type="button" onClick={() => onRenew(r)} disabled={renewDisabled} className={adminPrimaryBtn}>
                         Perpanjang
                       </button>
                     </div>

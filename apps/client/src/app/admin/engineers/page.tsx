@@ -152,7 +152,7 @@ export default function EngineersPage() {
       <div className="space-y-6">
         <PageHead
           title="Engineer"
-          subtitle="Staf Viriya yang menangani tiket."
+          subtitle="Profil engineer: jabatan, tingkat, dan telepon. Siapa yang menangani tiket diatur di Anggota tim."
           action={
             <button type="button" className={adminPrimaryBtn} onClick={openPanel}>
               Tambah engineer

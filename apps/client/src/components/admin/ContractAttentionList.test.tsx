@@ -58,6 +58,14 @@ describe("ContractAttentionList", () => {
     expect(onRenew).toHaveBeenCalledWith(rows[1]);
   });
 
+  it("semua tombol dan isian setinggi 44 px; Perpanjang bisa dimatikan", async () => {
+    render(<ContractAttentionList onRenew={() => {}} renewDisabled />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Catat tindak lanjut" }))[0]);
+    for (const button of screen.getAllByRole("button")) expect(button.className).toMatch(/\bmin-h-11\b/);
+    for (const label of ["Tindak lanjut", "Catatan"]) expect(screen.getByLabelText(label).className).toMatch(/\bh-11\b/);
+    for (const button of screen.getAllByRole("button", { name: "Perpanjang" })) expect((button as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("shows an empty state", async () => {
     vi.mocked(getContractAttention).mockResolvedValue({ rows: [], counts: { expired: 0, soon: 0, reminder: 0, total: 0 } });
     render(<ContractAttentionList onRenew={() => {}} />);

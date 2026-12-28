@@ -194,7 +194,9 @@ export default function MasterProductsPage() {
                         {mp.is_active ? "Aktif" : "Nonaktif"}
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-[var(--k-muted)]">{`Jenis: ${mp.product_type}`}</p>
+                    {mp.product_type ? (
+                      <p className="mt-1 text-sm text-[var(--k-muted)]">{`Jenis: ${mp.product_type}`}</p>
+                    ) : null}
                   </div>
                   <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
                     <div className="w-full sm:w-64">

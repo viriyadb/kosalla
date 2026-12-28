@@ -69,7 +69,7 @@ export default function CeoToggle({ user, onSaved }: { user: CeoUser; onSaved: (
 
       {pending !== null && (
         <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-sm">
-          <p className="font-semibold text-slate-900">{pending ? `Jadikan ${who} sebagai CEO?` : `Cabut role CEO dari ${who}?`}</p>
+          <p className="font-semibold text-slate-900">{pending ? `Jadikan ${who} sebagai CEO?` : `Cabut peran CEO dari ${who}?`}</p>
           <p className="text-xs text-slate-600">
             {pending
               ? "Ia akan bisa melihat dan membalas semua tiket di semua organisasi, menerima email semua tiket, dan tidak lagi dipilih sebagai PIC otomatis. Perubahan ini dicatat."

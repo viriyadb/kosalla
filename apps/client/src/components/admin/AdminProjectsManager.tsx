@@ -181,7 +181,7 @@ function ProjectDialog({ project, onClose, onSaved }: { project: AdminProject | 
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{project ? "Ubah proyek" : "Tambah proyek"}</DialogTitle>
-          <DialogDescription>Divisi yang bisa dipilih hanya divisi yang sudah di-attach ke organisasi.</DialogDescription>
+          <DialogDescription>Divisi yang bisa dipilih hanya divisi yang sudah dihubungkan ke organisasi.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 text-sm">
           <label className="grid gap-1 font-semibold text-slate-700">
@@ -232,7 +232,7 @@ function ProjectDialog({ project, onClose, onSaved }: { project: AdminProject | 
           <fieldset className="space-y-1">
             <legend className="font-semibold text-slate-700">Divisi yang terlibat</legend>
             {teams.length === 0 ? (
-              <p className="text-xs text-slate-500">Pilih organisasi dulu, atau attach divisi ke organisasi ini di Tim organisasi.</p>
+              <p className="text-xs text-slate-500">Pilih organisasi dulu, atau hubungkan divisi ke organisasi ini di Tim organisasi.</p>
             ) : (
               teams.map((t) => (
                 <label key={t.id} className="flex items-center gap-2">

@@ -254,7 +254,9 @@ export default function ProductTypesPage() {
                         {it.is_active ? "Aktif" : "Nonaktif"}
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-[var(--k-muted)]">{`Jenis: ${it.product_type}`}</p>
+                    {it.product_type ? (
+                      <p className="mt-1 text-sm text-[var(--k-muted)]">{`Jenis: ${it.product_type}`}</p>
+                    ) : null}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button

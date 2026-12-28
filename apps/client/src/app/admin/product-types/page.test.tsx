@@ -81,6 +81,14 @@ describe("/admin/product-types: daftar dulu", () => {
     expect(within(tibero).getByText("Nonaktif")).toBeTruthy();
   });
 
+  it("jenis kosong: baris Jenis tidak ditampilkan", async () => {
+    api.getInventoryItemsByOrg.mockResolvedValue({ data: [ORACLE, { ...TIBERO, product_type: null }] });
+    await bukaHalaman();
+    const [oracle, tibero] = screen.getAllByRole("listitem");
+    expect(within(oracle).getByText("Jenis: software")).toBeTruthy();
+    expect(tibero.textContent).not.toMatch(/Jenis|null/);
+  });
+
   it("tidak memuat teks Inggris atau ID teknis, juga saat panel terbuka", async () => {
     await bukaPanel();
     expect(document.body.textContent).not.toMatch(
