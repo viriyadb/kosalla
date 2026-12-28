@@ -7,6 +7,7 @@ import { LogOut, Menu, PanelLeft, Search, X } from "lucide-react";
 import type { User } from "@/types";
 import { cn } from "@/lib/utils";
 import { logout } from "@/lib/auth";
+import { onest } from "@/lib/fonts";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 import { adminNav, titleFromPath } from "./admin-modules";
 
@@ -73,33 +74,33 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
 
   return (
     <SearchCtx.Provider value={{ query, setQuery }}>
-      <div className={cn("min-h-screen bg-[#f5f6f8]", collapsed ? "lg:pl-[76px]" : "lg:pl-[260px]")}>
+      <div className={cn("portal-theme min-h-screen bg-[var(--k-paper)]", onest.variable, collapsed ? "lg:pl-[76px]" : "lg:pl-[260px]")}>
         {/* ---------------- Sidebar ---------------- */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col border-r border-slate-200 bg-white text-slate-600",
+            "fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col bg-[var(--k-petrol)] text-white",
             "transition-[transform,width] duration-300 lg:translate-x-0",
             collapsed && "lg:w-[76px]",
             mobileOpen ? "translate-x-0" : "-translate-x-full"
           )}
         >
           {/* brand */}
-          <div className={cn("relative flex items-center justify-center border-b border-slate-100 px-5 pt-6 pb-5", collapsed && "lg:px-3")}>
+          <div className={cn("relative flex items-center justify-center border-b border-white/15 px-5 pt-6 pb-5", collapsed && "lg:px-3")}>
             <Link href="/admin" className="block min-w-0" onClick={() => setMobileOpen(false)}>
               {/* full brand */}
               <span className={cn("block text-center", collapsed && "lg:hidden")}>
-                <span className="block [&_img]:!h-12 [&_img]:!w-auto [&_img]:!mx-auto">
+                <span className="inline-block rounded-[10px] bg-white px-3 py-2 [&_img]:!h-9 [&_img]:!w-auto">
                   <ViriyaLogo size="md" />
                 </span>
-                <span className="mt-3 block text-xl font-extrabold tracking-tight text-slate-900">Kosalla</span>
-                <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.22em] text-teal-600">
+                <span className="mt-3 block text-xl font-extrabold tracking-tight text-white">Kosalla</span>
+                <span className="mt-0.5 block text-[13px] font-semibold text-white/70">
                   Admin Console
                 </span>
               </span>
               {/* compact mark (collapsed, desktop only) */}
               <span
                 className={cn(
-                  "mx-auto hidden size-9 items-center justify-center rounded-lg bg-teal-600 text-base font-extrabold text-white",
+                  "mx-auto hidden size-9 items-center justify-center rounded-[10px] bg-white text-base font-extrabold text-[var(--k-petrol)]",
                   collapsed && "lg:flex"
                 )}
               >
@@ -107,7 +108,7 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
               </span>
             </Link>
             <button
-              className="absolute right-4 top-6 rounded-md p-1.5 text-slate-400 hover:bg-slate-100 lg:hidden"
+              className="absolute right-2 top-3 inline-flex size-11 items-center justify-center rounded-[10px] text-white/85 hover:bg-white/10 lg:hidden"
               onClick={() => setMobileOpen(false)}
               aria-label="Tutup menu"
             >
@@ -116,12 +117,12 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
           </div>
 
           {/* nav */}
-          <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
+          <nav aria-label="Menu admin" className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
             {adminNav.map((section) => (
               <div key={section.label}>
                 <p
                   className={cn(
-                    "px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400",
+                    "px-3 pb-2 text-[13px] font-semibold text-white/70",
                     collapsed && "lg:hidden"
                   )}
                 >
@@ -137,20 +138,16 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
                         href={item.href}
                         onClick={() => setMobileOpen(false)}
                         title={collapsed ? item.label : undefined}
+                        aria-current={active ? "page" : undefined}
                         className={cn(
-                          "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                          "flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
                           collapsed && "lg:justify-center lg:px-0",
                           active
-                            ? "bg-teal-50 text-teal-700"
-                            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                            ? "bg-white font-semibold text-[var(--k-petrol)]"
+                            : "font-medium text-white/85 hover:bg-white/10 hover:text-white"
                         )}
                       >
-                        <Icon
-                          className={cn(
-                            "size-[18px] shrink-0",
-                            active ? "text-teal-600" : "text-slate-400 group-hover:text-slate-600"
-                          )}
-                        />
+                        <Icon className="size-[18px] shrink-0" />
                         <span className={cn(collapsed && "lg:hidden")}>{item.label}</span>
                       </Link>
                     );
@@ -161,13 +158,13 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
           </nav>
 
           {/* user footer */}
-          <div className={cn("flex items-center gap-3 border-t border-slate-100 px-4 py-4", collapsed && "lg:justify-center lg:px-0")}>
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">
+          <div className={cn("flex items-center gap-3 border-t border-white/15 px-4 py-4", collapsed && "lg:justify-center lg:px-0")}>
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold text-white">
               {initials(name)}
             </div>
             <div className={cn("min-w-0", collapsed && "lg:hidden")}>
-              <p className="truncate text-sm font-semibold text-slate-900">{name}</p>
-              <p className="truncate text-xs text-teal-600">{role}</p>
+              <p className="truncate text-sm font-semibold text-white">{name}</p>
+              <p className="truncate text-[13px] text-white/70">{role}</p>
             </div>
           </div>
         </aside>
@@ -182,10 +179,10 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
         )}
 
         {/* ---------------- Topbar ---------------- */}
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[var(--k-line)] bg-white px-4 sm:px-6">
           {/* mobile: open drawer */}
           <button
-            className="rounded-md p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] text-[var(--k-muted)] hover:bg-[var(--k-petrol-2)] lg:hidden"
             onClick={() => setMobileOpen(true)}
             aria-label="Buka menu"
           >
@@ -193,7 +190,7 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
           </button>
           {/* desktop: collapse/expand rail */}
           <button
-            className="hidden rounded-md p-2 text-slate-600 hover:bg-slate-100 lg:inline-flex"
+            className="hidden size-11 shrink-0 items-center justify-center rounded-[10px] text-[var(--k-muted)] hover:bg-[var(--k-petrol-2)] lg:inline-flex"
             onClick={toggleCollapsed}
             aria-label={collapsed ? "Buka sidebar" : "Tutup sidebar"}
             title={collapsed ? "Buka sidebar" : "Tutup sidebar"}
@@ -202,26 +199,27 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
           </button>
 
           <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Admin</p>
-            <h1 className="truncate text-lg font-bold leading-tight text-slate-900">{title}</h1>
+            <p className="text-[13px] text-[var(--k-muted)]">Admin</p>
+            <h1 className="truncate text-lg font-bold leading-tight text-[var(--k-ink)]">{title}</h1>
           </div>
 
           <div className="ml-auto flex items-center gap-3">
             <div className="relative hidden sm:block">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--k-muted)]" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Cari modul..."
-                className="h-9 w-44 rounded-lg border border-slate-200 bg-slate-50/60 pl-9 pr-3 text-sm text-slate-700 outline-none transition-colors placeholder:text-slate-400 focus:border-teal-400 focus:bg-white focus:ring-2 focus:ring-teal-100 md:w-64"
+                className="h-11 w-44 rounded-[10px] border border-[var(--k-line)] bg-white pl-9 pr-3 text-sm text-[var(--k-ink)] outline-none transition-colors placeholder:text-[var(--k-muted)] focus:border-[var(--k-petrol)] focus:ring-2 focus:ring-[var(--k-petrol)]/30 md:w-64"
               />
             </div>
             <button
               onClick={handleLogout}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              aria-label="Keluar"
+              className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-[var(--k-line)] bg-white px-3 text-sm font-semibold text-[var(--k-ink)] transition-colors hover:bg-[var(--k-petrol-2)]"
             >
               <LogOut className="size-4" />
-              <span className="hidden sm:inline">Logout</span>
+              <span className="hidden sm:inline">Keluar</span>
             </button>
           </div>
         </header>

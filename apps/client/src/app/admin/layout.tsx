@@ -21,8 +21,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f5f6f8] text-slate-500">
-        Loading...
+      <div className="flex min-h-screen items-center justify-center bg-[#f5f7f7] text-[#5a6b6e]">
+        Memuat…
       </div>
     );
   }
