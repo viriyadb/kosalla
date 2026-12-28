@@ -15,6 +15,7 @@ import {
   type TicketStats,
 } from "@/lib/ticket-stats";
 import { cn } from "@/lib/utils";
+import { StatCard, adminGhostBtn, adminInput, adminPrimaryBtn } from "./ui";
 
 const RANGES: Array<[StatsRange, string]> = [
   ["d30", "30 hari"],
@@ -26,31 +27,10 @@ const UNIT = { d: "Tanggal", w: "Minggu", m: "Bulan" } as const;
 const IN_CLR = "#0d9488"; // teal-600
 const OUT_CLR = "#6366f1"; // indigo-500
 
-// Gaya sama dengan DashboardOverview (kartu angka berikon).
-const TONES: Record<string, string> = {
-  slate: "bg-slate-100 text-slate-600",
-  emerald: "bg-emerald-50 text-emerald-600",
-  teal: "bg-teal-50 text-teal-600",
-  indigo: "bg-indigo-50 text-indigo-600",
-  amber: "bg-amber-50 text-amber-600",
-};
-
-function StatCard({ icon, tone, value, label }: { icon: React.ReactNode; tone: string; value: React.ReactNode; label: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
-      <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", TONES[tone] ?? TONES.slate)}>{icon}</div>
-      <div className="min-w-0">
-        <p className="text-xl font-extrabold leading-tight text-slate-900">{value}</p>
-        <p className="truncate text-xs text-slate-500">{label}</p>
-      </div>
-    </div>
-  );
-}
-
 const pill = (on: boolean) =>
   cn(
-    "inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition-colors",
-    on ? "border-teal-200 bg-teal-50 text-teal-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+    adminGhostBtn,
+    on ? "bg-[var(--k-petrol)] text-white hover:bg-[var(--k-petrol)]" : "border-[var(--k-line)] text-[var(--k-ink)]",
   );
 
 /** Grafik garis: masuk (teal) dan selesai (indigo) per hari/minggu/bulan. */
@@ -141,21 +121,21 @@ export default function TicketStatsPanel() {
       {/* Header: judul + filter, gaya sama dengan bagian dashboard di atasnya */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-teal-50 text-teal-600">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-[var(--k-petrol-2)] text-[var(--k-petrol)]">
             <BarChart3 className="size-5" aria-hidden />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900">Statistik tiket</h2>
-            <p className="text-xs text-slate-500">Hari dihitung WIB. Tiket selesai = tiket yang ditutup di rentang itu.</p>
+            <h2 className="text-base font-bold text-[var(--k-ink)]">Statistik tiket</h2>
+            <p className="text-xs text-[var(--k-muted)]">Hari dihitung WIB. Tiket selesai = tiket yang ditutup di rentang itu.</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Building2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+            <Building2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--k-muted)]" aria-hidden />
             <label className="sr-only" htmlFor="stats-org">Organisasi</label>
             <select
               id="stats-org"
-              className="h-8 appearance-none rounded-lg border border-slate-200 bg-white pl-9 pr-6 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-50 focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
+              className={cn(adminInput, "w-auto max-w-full pl-9 font-semibold")}
               value={filter.organizationId ?? ""}
               onChange={(e) => update({ organizationId: e.target.value ? Number(e.target.value) : undefined })}
             >
@@ -186,32 +166,32 @@ export default function TicketStatsPanel() {
       </div>
 
       {askDates && (
-        <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm">
-          <label className="text-xs text-slate-600">
+        <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-[var(--k-line)] bg-white p-3 text-sm">
+          <label className="text-xs text-[var(--k-muted)]">
             Dari
-            <input type="date" aria-label="Dari" className="ml-1 h-8 rounded-lg border border-slate-200 px-2 text-xs" value={dates.from} onChange={(e) => setDates((d) => ({ ...d, from: e.target.value }))} />
+            <input type="date" aria-label="Dari" className={cn(adminInput, "ml-1 w-auto")} value={dates.from} onChange={(e) => setDates((d) => ({ ...d, from: e.target.value }))} />
           </label>
-          <label className="text-xs text-slate-600">
+          <label className="text-xs text-[var(--k-muted)]">
             Sampai
-            <input type="date" aria-label="Sampai" className="ml-1 h-8 rounded-lg border border-slate-200 px-2 text-xs" value={dates.to} onChange={(e) => setDates((d) => ({ ...d, to: e.target.value }))} />
+            <input type="date" aria-label="Sampai" className={cn(adminInput, "ml-1 w-auto")} value={dates.to} onChange={(e) => setDates((d) => ({ ...d, to: e.target.value }))} />
           </label>
           <button
             type="button"
             disabled={!dates.from || !dates.to}
             onClick={() => update({ range: "custom", from: dates.from, to: dates.to })}
-            className="inline-flex h-8 items-center rounded-lg bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+            className={adminPrimaryBtn}
           >
             Terapkan
           </button>
-          <span className="text-xs text-slate-500">Sampai 45 hari tampil per hari, sampai sekitar 6 bulan per minggu, selebihnya per bulan.</span>
+          <span className="text-xs text-[var(--k-muted)]">Sampai 45 hari tampil per hari, sampai sekitar 6 bulan per minggu, selebihnya per bulan.</span>
         </div>
       )}
 
       {product && (
-        <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs text-teal-800">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--k-petrol-2)] pl-4 text-sm text-[var(--k-petrol)]">
           Produk: <b>{product.name}</b>
-          <button type="button" aria-label="Hapus filter produk" onClick={() => update({ productId: undefined })} className="rounded-full p-0.5 hover:bg-teal-100">
-            <X className="size-3" />
+          <button type="button" aria-label="Hapus filter produk" onClick={() => update({ productId: undefined })} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-white/60">
+            <X className="size-4" />
           </button>
         </span>
       )}
@@ -219,31 +199,31 @@ export default function TicketStatsPanel() {
       {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
 
       {!data ? (
-        !error && <Loader2 className="size-5 animate-spin text-slate-400" />
+        !error && <Loader2 className="size-5 animate-spin text-[var(--k-muted)]" />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <StatCard icon={<Inbox className="size-5" />} tone="teal" value={data.summary.in} label={`Tiket masuk, ${rangeName}`} />
-            <StatCard icon={<CheckCircle2 className="size-5" />} tone="indigo" value={data.summary.out} label={`Tiket selesai, ${rangeName}`} />
-            <StatCard icon={<TicketIcon className="size-5" />} tone="emerald" value={data.summary.open_now} label="Masih open sekarang" />
+            <StatCard icon={<CheckCircle2 className="size-5" />} tone="blue" value={data.summary.out} label={`Tiket selesai, ${rangeName}`} />
+            <StatCard icon={<TicketIcon className="size-5" />} tone="emerald" value={data.summary.open_now} label="Masih terbuka sekarang" />
             <StatCard icon={<Clock className="size-5" />} tone="amber" value={durationHours(data.summary.avg_resolution_hours)} label="Rata-rata penyelesaian" />
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             {/* Tren */}
-            <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-2">
+            <div className="min-w-0 rounded-2xl border border-[var(--k-line)] bg-white p-5 lg:col-span-2">
               <div className="mb-1 flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Tiket masuk dan selesai</h3>
-                  <p className="text-xs text-slate-500">
+                  <h3 className="text-sm font-bold text-[var(--k-ink)]">Tiket masuk dan selesai</h3>
+                  <p className="text-xs text-[var(--k-muted)]">
                     {rangeLabel(data.from, data.to)}: masuk <b>{data.summary.in}</b>, selesai <b>{data.summary.out}</b>. {openTrendSentence(data.summary.in, data.summary.out)}
                   </p>
                 </div>
-                <button type="button" onClick={() => setTrendTable((v) => !v)} className="text-xs font-medium text-teal-600 hover:underline">
+                <button type="button" onClick={() => setTrendTable((v) => !v)} className="min-h-11 text-left text-sm font-semibold text-[var(--k-petrol)] hover:underline">
                   {trendTable ? "Lihat tren sebagai grafik" : "Lihat tren sebagai tabel"}
                 </button>
               </div>
-              <div className="mb-2 flex gap-4 text-[11px] text-slate-500">
+              <div className="mb-2 flex gap-4 text-[11px] text-[var(--k-muted)]">
                 <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3 rounded-full" style={{ background: IN_CLR }} /> Masuk</span>
                 <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3 rounded-full" style={{ background: OUT_CLR }} /> Selesai</span>
               </div>
@@ -251,7 +231,7 @@ export default function TicketStatsPanel() {
                 <div className="max-h-72 overflow-y-auto">
                   <table aria-label="Tiket masuk dan selesai" className="w-full text-sm">
                     <thead>
-                      <tr className="text-left text-xs text-slate-500">
+                      <tr className="text-left text-xs text-[var(--k-muted)]">
                         <th className="py-1 font-medium">{UNIT[data.granularity]}</th>
                         <th className="py-1 text-right font-medium">Masuk</th>
                         <th className="py-1 text-right font-medium">Selesai</th>
@@ -260,7 +240,7 @@ export default function TicketStatsPanel() {
                     </thead>
                     <tbody>
                       {data.buckets.map((b) => (
-                        <tr key={b.start} className="border-t border-slate-100">
+                        <tr key={b.start} className="border-t border-[var(--k-line)]">
                           <td className="py-1">{b.start === b.end ? b.label : rangeLabel(b.start, b.end)}{b.partial ? " (sebagian)" : ""}</td>
                           <td className="py-1 text-right tabular-nums">{b.in}</td>
                           <td className="py-1 text-right tabular-nums">{b.out}</td>
@@ -274,33 +254,33 @@ export default function TicketStatsPanel() {
                 <TrendChart buckets={data.buckets} />
               )}
               {data.buckets.some((b) => b.partial) && (
-                <p className="mt-2 text-xs text-slate-500">{data.granularity === "w" ? "Minggu" : "Bulan"} pertama atau terakhir hanya sebagian, jadi angkanya lebih kecil. Rinciannya ada di tabel.</p>
+                <p className="mt-2 text-xs text-[var(--k-muted)]">{data.granularity === "w" ? "Minggu" : "Bulan"} pertama atau terakhir hanya sebagian, jadi angkanya lebih kecil. Rinciannya ada di tabel.</p>
               )}
             </div>
 
             {/* Per produk */}
-            <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-5">
+            <div className="min-w-0 rounded-2xl border border-[var(--k-line)] bg-white p-5">
               <div className="mb-1 flex items-start justify-between gap-2">
-                <h3 className="text-sm font-bold text-slate-900">Tiket per produk</h3>
-                <button type="button" onClick={() => setProdTable((v) => !v)} className="text-xs font-medium text-teal-600 hover:underline">
+                <h3 className="text-sm font-bold text-[var(--k-ink)]">Tiket per produk</h3>
+                <button type="button" onClick={() => setProdTable((v) => !v)} className="min-h-11 text-left text-sm font-semibold text-[var(--k-petrol)] hover:underline">
                   {prodTable ? "Lihat produk sebagai grafik" : "Lihat produk sebagai tabel"}
                 </button>
               </div>
-              <p className="mb-3 text-xs text-slate-500">Tiket masuk di rentang ini. Klik produk untuk melihat trennya saja.</p>
+              <p className="mb-3 text-xs text-[var(--k-muted)]">Tiket masuk di rentang ini. Klik produk untuk melihat trennya saja.</p>
               {data.products.length === 0 ? (
-                <p className="text-sm text-slate-400">Belum ada tiket di rentang ini.</p>
+                <p className="text-sm text-[var(--k-muted)]">Belum ada tiket di rentang ini.</p>
               ) : prodTable ? (
                 <table aria-label="Tiket per produk" className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-xs text-slate-500">
+                    <tr className="text-left text-xs text-[var(--k-muted)]">
                       <th className="py-1 font-medium">Produk</th>
                       <th className="py-1 text-right font-medium">Masuk</th>
-                      <th className="py-1 text-right font-medium">Open</th>
+                      <th className="py-1 text-right font-medium">Terbuka</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.products.map((p) => (
-                      <tr key={p.id ?? "none"} className="border-t border-slate-100">
+                      <tr key={p.id ?? "none"} className="border-t border-[var(--k-line)]">
                         <td className="py-1">{p.name}</td>
                         <td className="py-1 text-right tabular-nums">{p.in}</td>
                         <td className="py-1 text-right tabular-nums">{p.open}</td>
@@ -318,16 +298,16 @@ export default function TicketStatsPanel() {
                         <button
                           type="button"
                           aria-pressed={sel}
-                          aria-label={`${p.name}: ${p.in} tiket masuk, ${p.open} masih open`}
+                          aria-label={`${p.name}: ${p.in} tiket masuk, ${p.open} masih terbuka`}
                           onClick={() => update({ productId: sel ? undefined : id })}
-                          className={cn("w-full rounded-lg px-2 py-1.5 text-left hover:bg-slate-50", sel && "bg-teal-50")}
+                          className={cn("min-h-11 w-full rounded-lg px-2 py-1.5 text-left hover:bg-slate-50", sel && "bg-[var(--k-petrol-2)]")}
                         >
                           <span className="flex items-center justify-between text-sm">
-                            <span className="truncate text-slate-700">{p.name}</span>
-                            <span className="ml-2 tabular-nums text-xs font-semibold text-slate-600">{p.in}</span>
+                            <span className="truncate text-[var(--k-ink)]">{p.name}</span>
+                            <span className="ml-2 tabular-nums text-xs font-semibold text-[var(--k-muted)]">{p.in}</span>
                           </span>
                           <span className="mt-1 block h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                            <span className="block h-full rounded-full bg-teal-500" style={{ width: `${(p.in / maxProd) * 100}%` }} />
+                            <span className="block h-full rounded-full bg-[var(--k-petrol)]" style={{ width: `${(p.in / maxProd) * 100}%` }} />
                           </span>
                         </button>
                       </li>

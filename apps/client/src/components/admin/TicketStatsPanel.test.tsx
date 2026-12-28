@@ -33,11 +33,21 @@ describe("TicketStatsPanel", () => {
   it("shows tiles, the open-trend sentence and a partial-period note", async () => {
     render(<TicketStatsPanel />);
 
-    await waitFor(() => expect(screen.getByText("Masih open sekarang")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Masih terbuka sekarang")).toBeTruthy());
     expect(mocked).toHaveBeenCalledWith({ range: "d30", from: undefined, to: undefined, organizationId: undefined, productId: undefined });
     expect(screen.getByText("23 jam")).toBeTruthy();
-    expect(screen.getByText(/tiket open bertambah 4/)).toBeTruthy();
+    expect(screen.getByText(/tiket terbuka bertambah 4/)).toBeTruthy();
     expect(screen.getByText(/hanya sebagian/)).toBeTruthy();
+  });
+
+  it("semua kontrol setinggi 44 px dan tidak ada kata Open", async () => {
+    render(<TicketStatsPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Lihat produk sebagai tabel" }));
+    expect(screen.getByRole("columnheader", { name: "Terbuka" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bopen\b/i);
+    fireEvent.click(screen.getByRole("button", { name: "Pilih tanggal" }));
+    for (const label of ["Organisasi", "Dari", "Sampai"]) expect(screen.getByLabelText(label).className).toMatch(/\bh-11\b/);
+    for (const button of screen.getAllByRole("button")) expect(button.className).toMatch(/\bmin-h-11\b/);
   });
 
   it("switches range and organisation", async () => {
@@ -54,9 +64,9 @@ describe("TicketStatsPanel", () => {
 
   it("filters by product from the bar list and clears the chip", async () => {
     render(<TicketStatsPanel />);
-    await waitFor(() => expect(screen.getByRole("button", { name: "PostgreSQL: 6 tiket masuk, 2 masih open" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: "PostgreSQL: 6 tiket masuk, 2 masih terbuka" })).toBeTruthy());
 
-    fireEvent.click(screen.getByRole("button", { name: "PostgreSQL: 6 tiket masuk, 2 masih open" }));
+    fireEvent.click(screen.getByRole("button", { name: "PostgreSQL: 6 tiket masuk, 2 masih terbuka" }));
     await waitFor(() => expect(mocked).toHaveBeenLastCalledWith(expect.objectContaining({ productId: 3 })));
     expect(screen.getByText("Produk:")).toBeTruthy();
 

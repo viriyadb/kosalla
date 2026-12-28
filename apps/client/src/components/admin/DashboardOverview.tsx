@@ -27,6 +27,7 @@ import {
 import { getOrganizations } from "@/lib/organizations";
 import { downloadPdf, reportFallbackName, reportPdfUrl } from "@/lib/ticket-pdf";
 import { cn } from "@/lib/utils";
+import { StatCard, adminGhostBtn, adminInput } from "./ui";
 import { StatusDonut } from "./StatusDonut";
 import ResolutionTimeCard from "@/components/admin/ResolutionTimeCard";
 
@@ -80,7 +81,7 @@ export function DashboardOverview() {
         `report-tiket-${orgId}-${today}.xlsx`
       );
     } catch (e: any) {
-      setExportError(e?.message ?? "Gagal export report.");
+      setExportError(e?.message ?? "Gagal mengunduh Excel. Coba lagi.");
     } finally {
       setExporting(false);
     }
@@ -140,13 +141,14 @@ export function DashboardOverview() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {/* organization selector */}
-          <div className="relative">
-            <Building2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <div className="relative min-w-0">
+            <Building2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--k-muted)]" />
             <select
               value={orgId ?? ""}
               onChange={(e) => chooseOrg(Number(e.target.value))}
               disabled={orgsQuery.isLoading || orgs.length === 0}
-              className="h-9 appearance-none rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-sm font-semibold text-slate-700 outline-none transition-colors hover:bg-slate-50 focus:border-teal-400 focus:ring-2 focus:ring-teal-100 disabled:opacity-60"
+              aria-label="Organisasi"
+              className={cn(adminInput, "appearance-none pl-9 pr-8 font-semibold")}
             >
               {orgsQuery.isLoading && <option value="">Memuat organisasi…</option>}
               {!orgsQuery.isLoading && orgs.length === 0 && <option value="">Belum ada organisasi</option>}
@@ -156,17 +158,17 @@ export function DashboardOverview() {
                 </option>
               ))}
             </select>
-            <svg className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="currentColor">
+            <svg className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[var(--k-muted)]" viewBox="0 0 20 20" fill="currentColor">
               <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" />
             </svg>
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-500">
+          <div className="flex items-center gap-2 text-xs text-[var(--k-muted)]">
             <span className="relative flex size-2">
               <span className="absolute inline-flex size-2 animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
             </span>
-            <span className="font-medium text-slate-600">Real-time</span>
-            <span className="hidden text-slate-400 sm:inline">· diperbarui {updatedLabel}</span>
+            <span className="font-medium text-[var(--k-muted)]">Langsung</span>
+            <span className="hidden text-[var(--k-muted)] sm:inline">· diperbarui {updatedLabel}</span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -177,50 +179,50 @@ export function DashboardOverview() {
             max={to || undefined}
             onChange={(e) => setFrom(e.target.value)}
             aria-label="Dari tanggal"
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
+            className={cn(adminInput, "w-auto")}
           />
-          <span className="text-xs text-slate-400">s/d</span>
+          <span className="text-xs text-[var(--k-muted)]">s/d</span>
           <input
             type="date"
             value={to}
             min={from || undefined}
             onChange={(e) => setTo(e.target.value)}
             aria-label="Sampai tanggal"
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
+            className={cn(adminInput, "w-auto")}
           />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            aria-label="Filter status"
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
+            aria-label="Status"
+            className={cn(adminInput, "w-auto")}
           >
             <option value="">Semua status</option>
-            <option value="open">Open</option>
-            <option value="closed">Closed</option>
+            <option value="open">Terbuka</option>
+            <option value="closed">Ditutup</option>
           </select>
           <button
             onClick={handleExport}
             disabled={orgId == null || exporting || dateError}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 text-xs font-semibold text-teal-700 transition-colors hover:bg-teal-100 disabled:opacity-50"
+            className={adminGhostBtn}
           >
             <Download className={cn("size-3.5", exporting && "animate-pulse")} />
-            {exporting ? "Menyiapkan…" : "Export Excel"}
+            {exporting ? "Menyiapkan…" : "Unduh Excel"}
           </button>
           <button
             onClick={handleExportPdf}
             disabled={orgId == null || exportingPdf || dateError}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 text-xs font-semibold text-teal-700 transition-colors hover:bg-teal-100 disabled:opacity-50"
+            className={adminGhostBtn}
           >
             <FileDown className={cn("size-3.5", exportingPdf && "animate-pulse")} />
-            {exportingPdf ? "Menyiapkan…" : "Export PDF"}
+            {exportingPdf ? "Menyiapkan…" : "Unduh PDF"}
           </button>
           <button
             onClick={() => refetch()}
             disabled={orgId == null}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
+            className={adminGhostBtn}
           >
             <RefreshCw className={cn("size-3.5", isFetching && "animate-spin")} />
-            Refresh
+            Muat ulang
           </button>
         </div>
       </div>
@@ -233,37 +235,36 @@ export function DashboardOverview() {
 
       {isError && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          Gagal memuat data tiket: {(error as Error)?.message ?? "unknown error"}
+          Gagal memuat data tiket: {(error as Error)?.message ?? "coba muat ulang halaman."}
         </div>
       )}
       {orgsQuery.isError && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          Gagal memuat daftar organisasi: {(orgsQuery.error as Error)?.message ?? "unknown error"}
+          Gagal memuat daftar organisasi: {(orgsQuery.error as Error)?.message ?? "coba muat ulang halaman."}
         </div>
       )}
 
       {/* stat cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard icon={<TicketIcon className="size-5" />} tone="slate" value={metrics.total} label="Total Tiket" loading={busy} />
-        <StatCard icon={<Inbox className="size-5" />} tone="emerald" value={metrics.open} label="Open" loading={busy} />
-        <StatCard icon={<CheckCircle2 className="size-5" />} tone="rose" value={metrics.closed} label="Closed" loading={busy} />
+        <StatCard icon={<TicketIcon className="size-5" />} tone="slate" value={busy ? "…" : metrics.total} label="Total tiket" />
+        <StatCard icon={<Inbox className="size-5" />} tone="emerald" value={busy ? "…" : metrics.open} label="Terbuka" />
+        <StatCard icon={<CheckCircle2 className="size-5" />} tone="rose" value={busy ? "…" : metrics.closed} label="Ditutup" />
         <StatCard
           icon={<Timer className="size-5" />}
           tone="teal"
-          value={formatDurationShort(metrics.avgResolutionMs)}
-          label="Avg. Penyelesaian"
-          loading={busy}
+          value={busy ? "…" : formatDurationShort(metrics.avgResolutionMs)}
+          label="Rata-rata penyelesaian"
         />
       </div>
 
       {/* main grid */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* donut */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="rounded-2xl border border-[var(--k-line)] bg-white p-5">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">Status Tiket</h3>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-500">
-              Real-time
+            <h3 className="text-sm font-bold text-[var(--k-ink)]">Status tiket</h3>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-[var(--k-muted)]">
+              Langsung
             </span>
           </div>
           <StatusDonut slices={metrics.slices} total={metrics.total} />
@@ -275,7 +276,7 @@ export function DashboardOverview() {
         </div>
 
         {/* SLA + activity */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-2">
+        <div className="rounded-2xl border border-[var(--k-line)] bg-white p-5 lg:col-span-2">
           {/* Revisi B11: tanpa kata SLA (SLA dua arah ada di Penilaian SLA). */}
           <ResolutionTimeCard
             avgLabel={formatHours(metrics.avgResolutionMs)}
@@ -284,14 +285,14 @@ export function DashboardOverview() {
             late={metrics.breachedCount}
           />
 
-          {/* real-time activity */}
-          <h4 className="mt-5 mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-            Aktivitas Real-time
+          {/* tiket terbaru */}
+          <h4 className="mt-5 mb-2 text-sm font-bold text-[var(--k-ink)]">
+            Tiket terbaru
           </h4>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[480px] text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <tr className="border-b border-[var(--k-line)] text-[13px] font-semibold text-[var(--k-muted)]">
                   <th className="py-2 pr-3 font-semibold">Tiket</th>
                   <th className="py-2 pr-3 font-semibold">Dibuat</th>
                   <th className="py-2 pr-3 font-semibold">Ditutup</th>
@@ -302,52 +303,52 @@ export function DashboardOverview() {
               <tbody>
                 {busy && (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-400">
+                    <td colSpan={5} className="py-6 text-center text-[var(--k-muted)]">
                       Memuat…
                     </td>
                   </tr>
                 )}
                 {!busy && metrics.activity.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-400">
+                    <td colSpan={5} className="py-6 text-center text-[var(--k-muted)]">
                       Belum ada tiket di organisasi ini.
                     </td>
                   </tr>
                 )}
                 {!busy &&
                   pageRows.map((row) => (
-                    <tr key={row.id} className="border-b border-slate-100 align-top last:border-0">
+                    <tr key={row.id} className="border-b border-[var(--k-line)] align-top last:border-0">
                       <td className="py-3 pr-3">
-                        <p className="font-semibold text-slate-700">{row.code}</p>
-                        <p className="max-w-[180px] truncate text-xs text-slate-400">{row.subject}</p>
+                        <p className="font-semibold text-[var(--k-ink)]">{row.code}</p>
+                        <p className="max-w-[180px] truncate text-xs text-[var(--k-muted)]">{row.subject}</p>
                       </td>
                       <td className="py-3 pr-3">
-                        <span className="inline-flex items-center gap-1.5 text-slate-600">
-                          <PlusCircle className="size-3.5 text-slate-400" />
+                        <span className="inline-flex items-center gap-1.5 text-[var(--k-muted)]">
+                          <PlusCircle className="size-3.5 text-[var(--k-muted)]" />
                           {formatClock(row.createdAt)}
                         </span>
                         {row.createdBy && (
-                          <p className="mt-0.5 max-w-[130px] truncate text-xs text-slate-400">{row.createdBy}</p>
+                          <p className="mt-0.5 max-w-[130px] truncate text-xs text-[var(--k-muted)]">{row.createdBy}</p>
                         )}
                       </td>
                       <td className="py-3 pr-3">
                         {row.closedAt ? (
                           <>
-                            <span className="inline-flex items-center gap-1.5 text-slate-600">
-                              <CheckCircle2 className="size-3.5 text-slate-400" />
+                            <span className="inline-flex items-center gap-1.5 text-[var(--k-muted)]">
+                              <CheckCircle2 className="size-3.5 text-[var(--k-muted)]" />
                               {formatClock(row.closedAt)}
                             </span>
-                            <p className="mt-0.5 max-w-[130px] truncate text-xs text-slate-400">
+                            <p className="mt-0.5 max-w-[130px] truncate text-xs text-[var(--k-muted)]">
                               {row.closedBy ?? "—"}
                             </p>
                           </>
                         ) : (
-                          <span className="text-slate-300">—</span>
+                          <span className="text-[var(--k-muted)]">—</span>
                         )}
                       </td>
-                      <td className="py-3 pr-3 text-slate-600">
+                      <td className="py-3 pr-3 text-[var(--k-muted)]">
                         {formatDurationShort(row.durationMs)}
-                        {row.durationManual && <p className="mt-0.5 text-xs text-slate-400">diisi manual</p>}
+                        {row.durationManual && <p className="mt-0.5 text-xs text-[var(--k-muted)]">diisi manual</p>}
                       </td>
                       <td className="py-3">
                         <SlaBadge pending={row.pending} breached={row.breached} />
@@ -360,7 +361,7 @@ export function DashboardOverview() {
 
           {/* pagination */}
           {!busy && totalRows > 0 && (
-            <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+            <div className="mt-3 flex items-center justify-between text-xs text-[var(--k-muted)]">
               <span>
                 {rangeStart}–{rangeEnd} dari {totalRows} tiket
               </span>
@@ -368,7 +369,7 @@ export function DashboardOverview() {
                 <button
                   onClick={() => setPage(safePage - 1)}
                   disabled={safePage <= 0}
-                  className="inline-flex size-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent"
+                  className="inline-flex size-11 items-center justify-center rounded-[10px] border border-[var(--k-line)] text-[var(--k-muted)] transition-colors hover:bg-[var(--k-petrol-2)] disabled:opacity-40 disabled:hover:bg-transparent"
                   aria-label="Sebelumnya"
                 >
                   <ChevronLeft className="size-4" />
@@ -379,7 +380,7 @@ export function DashboardOverview() {
                 <button
                   onClick={() => setPage(safePage + 1)}
                   disabled={safePage >= totalPages - 1}
-                  className="inline-flex size-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent"
+                  className="inline-flex size-11 items-center justify-center rounded-[10px] border border-[var(--k-line)] text-[var(--k-muted)] transition-colors hover:bg-[var(--k-petrol-2)] disabled:opacity-40 disabled:hover:bg-transparent"
                   aria-label="Berikutnya"
                 >
                   <ChevronRight className="size-4" />
@@ -395,48 +396,14 @@ export function DashboardOverview() {
 
 /* ---------------- small pieces ---------------- */
 
-const TONES: Record<string, string> = {
-  slate: "bg-slate-100 text-slate-600",
-  emerald: "bg-emerald-50 text-emerald-600",
-  rose: "bg-rose-50 text-rose-600",
-  amber: "bg-amber-50 text-amber-600",
-  teal: "bg-teal-50 text-teal-600",
-};
-
-function StatCard({
-  icon,
-  tone,
-  value,
-  label,
-  loading,
-}: {
-  icon: React.ReactNode;
-  tone: keyof typeof TONES | string;
-  value: React.ReactNode;
-  label: string;
-  loading?: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
-      <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", TONES[tone] ?? TONES.slate)}>
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <p className="text-xl font-extrabold leading-tight text-slate-900">{loading ? "…" : value}</p>
-        <p className="truncate text-xs text-slate-500">{label}</p>
-      </div>
-    </div>
-  );
-}
-
 function LegendRow({ slice, total }: { slice: StatusSlice; total: number }) {
   const pct = total > 0 ? Math.round((slice.count / total) * 100) : 0;
   return (
     <li className="flex items-center gap-2 text-sm">
       <span className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: slice.color }} />
-      <span className="flex-1 text-slate-600">{slice.label}</span>
-      <span className="font-semibold text-slate-800">{slice.count}</span>
-      <span className="w-9 text-right text-xs text-slate-400">{pct}%</span>
+      <span className="flex-1 text-[var(--k-muted)]">{slice.label}</span>
+      <span className="font-semibold text-[var(--k-ink)]">{slice.count}</span>
+      <span className="w-9 text-right text-xs text-[var(--k-muted)]">{pct}%</span>
     </li>
   );
 }

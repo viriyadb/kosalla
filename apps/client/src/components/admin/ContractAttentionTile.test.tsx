@@ -23,6 +23,8 @@ describe("ContractAttentionTile", () => {
     await waitFor(() => expect(screen.getByText(/kontrak perlu ditindaklanjuti/)).toBeTruthy());
     expect(screen.getByRole("link").getAttribute("href")).toBe("/admin/contracts");
     expect(screen.getByText(/Sudah habis 1/)).toBeTruthy();
+    expect(screen.getByText("Buka Kontrak")).toBeTruthy();
+    expect(screen.queryByText(/Contracts/)).toBeNull();
   });
 
   it("stays hidden when nothing needs attention", async () => {

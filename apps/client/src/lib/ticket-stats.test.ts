@@ -22,9 +22,9 @@ describe("lib/ticket-stats", () => {
   });
 
   it("explains whether open tickets grew or shrank", () => {
-    expect(openTrendSentence(10, 7)).toBe("Yang masuk lebih banyak 3, jadi tiket open bertambah 3.");
-    expect(openTrendSentence(4, 9)).toBe("Yang selesai lebih banyak 5, jadi tiket open berkurang 5.");
-    expect(openTrendSentence(3, 3)).toBe("Sama banyak, jadi jumlah tiket open tetap.");
+    expect(openTrendSentence(10, 7)).toBe("Yang masuk lebih banyak 3, jadi tiket terbuka bertambah 3.");
+    expect(openTrendSentence(4, 9)).toBe("Yang selesai lebih banyak 5, jadi tiket terbuka berkurang 5.");
+    expect(openTrendSentence(3, 3)).toBe("Sama banyak, jadi jumlah tiket terbuka tetap.");
   });
 
   it("formats hours and picks a nice axis", () => {

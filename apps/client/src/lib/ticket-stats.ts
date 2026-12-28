@@ -32,11 +32,11 @@ export async function getTicketStats(f: StatsFilter): Promise<TicketStats> {
   return apiFetch<TicketStats>(`/admin/ticket-stats?${qs.toString()}`);
 }
 
-/** Kalimat di atas grafik: tiket open bertambah/berkurang berapa di rentang itu. */
+/** Kalimat di atas grafik: tiket terbuka bertambah/berkurang berapa di rentang itu. */
 export function openTrendSentence(inCount: number, outCount: number): string {
-  if (inCount > outCount) return `Yang masuk lebih banyak ${inCount - outCount}, jadi tiket open bertambah ${inCount - outCount}.`;
-  if (inCount < outCount) return `Yang selesai lebih banyak ${outCount - inCount}, jadi tiket open berkurang ${outCount - inCount}.`;
-  return "Sama banyak, jadi jumlah tiket open tetap.";
+  if (inCount > outCount) return `Yang masuk lebih banyak ${inCount - outCount}, jadi tiket terbuka bertambah ${inCount - outCount}.`;
+  if (inCount < outCount) return `Yang selesai lebih banyak ${outCount - inCount}, jadi tiket terbuka berkurang ${outCount - inCount}.`;
+  return "Sama banyak, jadi jumlah tiket terbuka tetap.";
 }
 
 /** "5 jam", "2 hari", "2 hari 2 jam" (24 jam per hari). */

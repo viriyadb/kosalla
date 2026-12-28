@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { logout } from "@/lib/auth";
+import { fetchAllPages } from "@/lib/fetch-all-pages";
+import { adminPrimaryBtn } from "@/components/admin/ui";
 
 type Product = { id: number; name: string };
 type Organization = { id: number; name: string };
@@ -22,10 +24,10 @@ type ReviewerAssignment = {
   product_id: number;
   reviewer_user_id: number;
 
-  // optional (kalau backend return relasi)
-  organization?: { id: number; name: string } | null;
-  product?: { id: number; name: string } | null;
-  reviewer?: { id: number; email: string; name?: string | null } | null;
+  // nama dari server (kolom datar)
+  organization_name?: string | null;
+  product_name?: string | null;
+  reviewer_email?: string | null;
 };
 
 type Paginated<T> = {
@@ -36,7 +38,6 @@ type Paginated<T> = {
   last_page?: number;
 };
 
-type AdminProductsResponse = Product[] | { data?: Product[] };
 type AdminOrgsResponse = Paginated<Organization> | Organization[] | { data?: Organization[] };
 type AdminUsersResponse = Paginated<User> | User[] | { data?: User[] };
 type ReviewerAssignmentsResponse = ReviewerAssignment[] | { data?: ReviewerAssignment[] };
@@ -94,10 +95,10 @@ export default function AdminUserArticleReviewersPage() {
 
   async function loadRef() {
     const [p, o] = await Promise.all([
-      apiFetch<AdminProductsResponse>("/admin/master-products"),
+      fetchAllPages<Product>("/admin/master-products"),
       apiFetch<AdminOrgsResponse>("/admin/organizations?per_page=200"),
     ]);
-    setProducts(parseArray<Product>(p));
+    setProducts(p);
     setOrgs(parseArray<Organization>(o));
   }
 
@@ -128,7 +129,7 @@ export default function AdminUserArticleReviewersPage() {
         })}`
       );
     } catch (e: any) {
-      setErr(e?.message || "Gagal load reviewer assignment");
+      setErr(e?.message || "Gagal memuat peninjau artikel.");
     } finally {
       setLoading(false);
     }
@@ -160,7 +161,7 @@ export default function AdminUserArticleReviewersPage() {
       setUserResults(internal);
     } catch (e: any) {
       setUserResults([]);
-      setErr(e?.message || "Gagal cari user");
+      setErr(e?.message || "Gagal mencari pengguna.");
     } finally {
       setSearching(false);
     }
@@ -197,21 +198,26 @@ export default function AdminUserArticleReviewersPage() {
 
       await loadAssignments();
     } catch (e: any) {
-      setErr(e?.message || "Gagal simpan reviewer");
+      setErr(e?.message || "Gagal menyimpan peninjau.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function onDelete(id: number) {
-    if (!confirm("Hapus reviewer assignment ini?")) return;
+  async function onDelete(a: ReviewerAssignment) {
+    if (
+      !window.confirm(
+        `Hapus ${a.reviewer_email ?? "pengguna ini"} sebagai peninjau ${a.product_name ?? "produk ini"}? Tindakan ini tidak bisa dibatalkan.`
+      )
+    )
+      return;
     setSaving(true);
     setErr("");
     try {
-      await apiFetch(`/admin/user-article-reviewers/${id}`, { method: "DELETE" });
+      await apiFetch(`/admin/user-article-reviewers/${a.id}`, { method: "DELETE" });
       await loadAssignments();
     } catch (e: any) {
-      setErr(e?.message || "Gagal hapus");
+      setErr(e?.message || "Gagal menghapus peninjau.");
     } finally {
       setSaving(false);
     }
@@ -222,9 +228,9 @@ export default function AdminUserArticleReviewersPage() {
       <div className="mx-auto max-w-6xl space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900">User Article Reviewers</h1>
+            <h1 className="text-3xl font-bold text-slate-900">Peninjau artikel</h1>
             <div className="text-sm text-slate-600">
-              Admin Module • Assign reviewer per product (global atau per organization)
+              Siapa yang meninjau artikel tiap produk, untuk semua organisasi atau satu organisasi saja.
             </div>
           </div>
 
@@ -233,13 +239,13 @@ export default function AdminUserArticleReviewersPage() {
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50"
               href="/admin/user-articles"
             >
-              ← Back
+              ← Kembali
             </Link>
             <button
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50"
               onClick={doLogout}
             >
-              🚪 Logout
+              Keluar
             </button>
           </div>
         </div>
@@ -252,7 +258,7 @@ export default function AdminUserArticleReviewersPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label htmlFor="reviewer-scope" className="text-xs font-semibold text-slate-600">Scope</label>
+              <label htmlFor="reviewer-scope" className="text-xs font-semibold text-slate-600">Berlaku untuk</label>
               <select
                 id="reviewer-scope"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -263,13 +269,13 @@ export default function AdminUserArticleReviewersPage() {
                   if (v === "global") setOrganizationId("");
                 }}
               >
-                <option value="global">Global</option>
-                <option value="org">Per Organization</option>
+                <option value="global">Semua organisasi</option>
+                <option value="org">Satu organisasi</option>
               </select>
             </div>
 
             <div>
-              <label htmlFor="reviewer-organization" className="text-xs font-semibold text-slate-600">Organization</label>
+              <label htmlFor="reviewer-organization" className="text-xs font-semibold text-slate-600">Organisasi</label>
               <select
                 id="reviewer-organization"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -277,7 +283,7 @@ export default function AdminUserArticleReviewersPage() {
                 onChange={(e) => setOrganizationId(e.target.value)}
                 disabled={scope === "global"}
               >
-                <option value="">{scope === "global" ? "Global (disabled)" : "Pilih organization"}</option>
+                <option value="">{scope === "global" ? "Semua organisasi" : "Pilih organisasi"}</option>
                 {orgs.map((o) => (
                   <option key={o.id} value={String(o.id)}>
                     {o.name}
@@ -287,14 +293,14 @@ export default function AdminUserArticleReviewersPage() {
             </div>
 
             <div>
-              <label htmlFor="reviewer-product" className="text-xs font-semibold text-slate-600">Product</label>
+              <label htmlFor="reviewer-product" className="text-xs font-semibold text-slate-600">Produk</label>
               <select
                 id="reviewer-product"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                 value={productId}
                 onChange={(e) => setProductId(e.target.value)}
               >
-                <option value="">Pilih product</option>
+                <option value="">Pilih produk</option>
                 {products.map((p) => (
                   <option key={p.id} value={String(p.id)}>
                     {p.name}
@@ -304,12 +310,12 @@ export default function AdminUserArticleReviewersPage() {
             </div>
 
             <div>
-              <label htmlFor="reviewer-email" className="text-xs font-semibold text-slate-600">Reviewer Email (internal)</label>
+              <label htmlFor="reviewer-email" className="text-xs font-semibold text-slate-600">Email peninjau</label>
               <div className="mt-1 flex gap-2">
                 <input
                   id="reviewer-email"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  placeholder="contoh: staff@viriya..."
+                  placeholder="contoh: staf@viriya..."
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
@@ -321,18 +327,18 @@ export default function AdminUserArticleReviewersPage() {
                   disabled={searching || !email.trim()}
                   onClick={searchUser}
                 >
-                  {searching ? "..." : "Search"}
+                  {searching ? "Mencari…" : "Cari"}
                 </button>
               </div>
               <div className="mt-1 text-[11px] text-slate-500">
-                *Picker hanya tampilkan user role 1/2 (internal).
+                Hanya staf Viriya dan superadmin yang bisa dipilih.
               </div>
             </div>
           </div>
 
           {picked ? (
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-              Picked Reviewer: <b>{picked.email}</b> <span className="text-slate-600">({picked.name ?? "-"})</span>
+              Peninjau terpilih: <b>{picked.email}</b> <span className="text-slate-600">({picked.name ?? "-"})</span>
             </div>
           ) : null}
 
@@ -356,11 +362,11 @@ export default function AdminUserArticleReviewersPage() {
 
           <div className="flex justify-end">
             <button
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+              className={adminPrimaryBtn}
               disabled={!canSave || saving}
               onClick={onSave}
             >
-              {saving ? "Saving..." : "Save Assignment"}
+              {saving ? "Menyimpan…" : "Simpan"}
             </button>
           </div>
         </div>
@@ -370,28 +376,28 @@ export default function AdminUserArticleReviewersPage() {
           <div className="flex flex-col md:flex-row md:items-end gap-3 justify-between">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 w-full">
               <div>
-                <label htmlFor="reviewer-filter-scope" className="text-xs font-semibold text-slate-600">Filter Scope</label>
+                <label htmlFor="reviewer-filter-scope" className="text-xs font-semibold text-slate-600">Saring berlaku untuk</label>
                 <select
                   id="reviewer-filter-scope"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                   value={scopeFilter}
                   onChange={(e) => setScopeFilter(e.target.value)}
                 >
-                  <option value="">All</option>
-                  <option value="global">Global</option>
-                  <option value="org">Per Org</option>
+                  <option value="">Semua</option>
+                  <option value="global">Semua organisasi</option>
+                  <option value="org">Satu organisasi</option>
                 </select>
               </div>
 
               <div>
-                <label htmlFor="reviewer-filter-product" className="text-xs font-semibold text-slate-600">Filter Product</label>
+                <label htmlFor="reviewer-filter-product" className="text-xs font-semibold text-slate-600">Saring produk</label>
                 <select
                   id="reviewer-filter-product"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                   value={productFilter}
                   onChange={(e) => setProductFilter(e.target.value)}
                 >
-                  <option value="">All</option>
+                  <option value="">Semua</option>
                   {products.map((p) => (
                     <option key={p.id} value={String(p.id)}>
                       {p.name}
@@ -401,14 +407,14 @@ export default function AdminUserArticleReviewersPage() {
               </div>
 
               <div>
-                <label htmlFor="reviewer-filter-org" className="text-xs font-semibold text-slate-600">Filter Org</label>
+                <label htmlFor="reviewer-filter-org" className="text-xs font-semibold text-slate-600">Saring organisasi</label>
                 <select
                   id="reviewer-filter-org"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                   value={orgFilter}
                   onChange={(e) => setOrgFilter(e.target.value)}
                 >
-                  <option value="">All</option>
+                  <option value="">Semua</option>
                   {orgs.map((o) => (
                     <option key={o.id} value={String(o.id)}>
                       {o.name}
@@ -423,7 +429,7 @@ export default function AdminUserArticleReviewersPage() {
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50"
                 onClick={() => loadAssignments().catch(() => {})}
               >
-                Refresh
+                Muat ulang
               </button>
             </div>
           </div>
@@ -432,24 +438,24 @@ export default function AdminUserArticleReviewersPage() {
             <table className="min-w-[980px] w-full text-sm">
               <thead className="bg-slate-50">
                 <tr className="text-left text-slate-600">
-                  <th className="px-4 py-3">Scope</th>
-                  <th className="px-4 py-3">Organization</th>
-                  <th className="px-4 py-3">Product</th>
-                  <th className="px-4 py-3">Reviewer</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                  <th className="px-4 py-3">Berlaku untuk</th>
+                  <th className="px-4 py-3">Organisasi</th>
+                  <th className="px-4 py-3">Produk</th>
+                  <th className="px-4 py-3">Peninjau</th>
+                  <th className="px-4 py-3 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
                   <tr>
                     <td className="px-4 py-6 text-slate-500" colSpan={5}>
-                      Loading...
+                      Memuat…
                     </td>
                   </tr>
                 ) : assignments.length === 0 ? (
                   <tr>
                     <td className="px-4 py-6 text-slate-500" colSpan={5}>
-                      Tidak ada assignment.
+                      Belum ada peninjau.
                     </td>
                   </tr>
                 ) : (
@@ -458,30 +464,31 @@ export default function AdminUserArticleReviewersPage() {
                       <td className="px-4 py-3">
                         {a.organization_id ? (
                           <span className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                            Org
+                            Satu organisasi
                           </span>
                         ) : (
                           <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                            Global
+                            Semua organisasi
                           </span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-slate-700">
-                        {a.organization?.name ?? (a.organization_id ? `Org #${a.organization_id}` : "-")}
+                        {a.organization_name ?? "-"}
                       </td>
                       <td className="px-4 py-3 text-slate-700">
-                        {a.product?.name ?? `Product #${a.product_id}`}
+                        {a.product_name ?? "-"}
                       </td>
                       <td className="px-4 py-3 text-slate-900 font-medium">
-                        {a.reviewer?.email ?? `User #${a.reviewer_user_id}`}
+                        {a.reviewer_email ?? "-"}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <button
                           className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs text-red-700 hover:bg-red-50 disabled:opacity-60"
                           disabled={saving}
-                          onClick={() => onDelete(a.id)}
+                          aria-label={`Hapus ${a.reviewer_email ?? "peninjau"}`}
+                          onClick={() => onDelete(a)}
                         >
-                          Delete
+                          Hapus
                         </button>
                       </td>
                     </tr>

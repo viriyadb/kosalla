@@ -181,8 +181,8 @@ export function buildMetrics(data: DashboardData): DashboardMetrics {
 
   // Hanya dua status: Open & Closed
   const slices: StatusSlice[] = [
-    { key: "open", label: "Open", color: STATUS_META.open.color, count: openCount },
-    { key: "closed", label: "Closed", color: STATUS_META.closed.color, count: closedCount },
+    { key: "open", label: "Terbuka", color: STATUS_META.open.color, count: openCount },
+    { key: "closed", label: "Ditutup", color: STATUS_META.closed.color, count: closedCount },
   ];
 
   return {
