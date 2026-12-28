@@ -21,11 +21,30 @@ describe("/portal/tickets", () => {
     expect(screen.getByText("daftar customer")).toBeTruthy();
   });
 
-  it("staf melihat daftar tiket staf", async () => {
-    session.value = { loading: false, user: { master_role_id: 2 } };
+  it.each([1, 2])("peran %i melihat daftar tiket staf", async (master_role_id) => {
+    session.value = { loading: false, user: { master_role_id } };
     render(<TicketHistoryPage />);
     expect(screen.queryByText("daftar customer")).toBeNull();
     expect(await screen.findByPlaceholderText("Cari nomor atau judul tiket")).toBeTruthy();
+  });
+
+  it.each([{ user: null }, { user: { master_role_id: 9 } }])("sesi tidak dikenali (%o): pesan dan Muat ulang, tanpa daftar apa pun", ({ user }) => {
+    vi.mocked(apiFetch).mockClear();
+    session.value = { loading: false, user };
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    try {
+      render(<TicketHistoryPage />);
+      expect(screen.getByRole("alert").textContent).toContain("Sesi tidak bisa dimuat. Muat ulang halaman ini.");
+      expect(document.body.textContent).not.toMatch(/SLA|PIC/);
+      expect(screen.queryByText("daftar customer")).toBeNull();
+      expect(screen.queryByPlaceholderText("Cari nomor atau judul tiket")).toBeNull();
+      expect(apiFetch).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Muat ulang" }));
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

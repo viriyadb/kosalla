@@ -35,7 +35,22 @@ function canExportPdf(me: MeUser | null): boolean {
 export default function TicketHistoryPage() {
   const { loading, user } = useClientSession();
   if (loading) return <p className="text-sm text-[var(--k-muted)]">Memuat…</p>;
-  return Number(user?.master_role_id) === 3 ? <CustomerTicketList /> : <StaffTickets />;
+  const role = Number(user?.master_role_id);
+  if (role === 3) return <CustomerTicketList />;
+  if (role === 1 || role === 2) return <StaffTickets />;
+  // Sesi gagal dimuat atau peran tak dikenal: jangan jatuh ke tampilan staf (SLA/PIC bukan untuk customer).
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-4 py-6">
+      <p className="text-sm text-[var(--k-signal)]">Sesi tidak bisa dimuat. Muat ulang halaman ini.</p>
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        className="inline-flex min-h-11 items-center rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-petrol)]"
+      >
+        Muat ulang
+      </button>
+    </div>
+  );
 }
 
 /** Data dan saringan daftar tiket staf; tampilannya di StaffTicketList. */
