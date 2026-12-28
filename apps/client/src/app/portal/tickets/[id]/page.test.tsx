@@ -24,6 +24,9 @@ const api = vi.hoisted(() => ({
   /** Bila diisi, GET komentar menunggu janji ini (muat ulang yang lambat). */
   commentsGate: null as Promise<void> | null,
   upload: vi.fn(),
+  /** Id lampiran terunggah per antrean, dan antrean yang dibuat halaman. */
+  uploadIds: [] as number[][],
+  queues: [] as { uploadIds: number[]; clear: ReturnType<typeof vi.fn> }[],
 }));
 const ticket = {
   id: 5,
@@ -65,15 +68,28 @@ vi.mock("@/lib/inbox", () => ({ markTicketRead: () => Promise.resolve(0) }));
 vi.mock("@/lib/ticket-ai", () => ({
   getTicketAi: () => Promise.resolve({ summary: true, draft: api.aiDraft, latest_summary: null }),
 }));
-vi.mock("@/hooks/useUploadQueue", () => ({
-  useUploadQueue: () => ({ ready: true, pending: 0, uploadIds: [], hold: vi.fn(), clear: vi.fn(), markMissing: vi.fn() }),
-}));
+// Tiap pemanggilan hook punya antrean sendiri, seperti aslinya: [0] balasan, [1] catatan internal.
+vi.mock("@/hooks/useUploadQueue", async () => {
+  const { useState } = await import("react");
+  return {
+    useUploadQueue: () => {
+      const [queue] = useState(() => {
+        const q = { ready: true, pending: 0, uploadIds: api.uploadIds[api.queues.length] ?? [], hold: vi.fn(), clear: vi.fn(), markMissing: vi.fn() };
+        api.queues.push(q);
+        return q;
+      });
+      return queue;
+    },
+  };
+});
 vi.mock("@/components/portal/RichTextEditor", () => ({
   default: ({ compact, value, onChange }: { compact?: boolean; value: string; onChange: (v: string) => void }) => (
     <textarea aria-label="Balasan" data-compact={String(!!compact)} value={value} onChange={(e) => onChange(e.target.value)} />
   ),
 }));
-vi.mock("@/components/portal/AttachmentPicker", () => ({ default: () => <div data-testid="pilih-lampiran" /> }));
+vi.mock("@/components/portal/AttachmentPicker", () => ({
+  default: ({ queue }: { queue: { uploadIds: number[] } }) => <div data-testid="pilih-lampiran" data-ids={queue.uploadIds.join()} />,
+}));
 vi.mock("@/components/portal/TicketPdfButton", () => ({ TicketPdfButton: () => <button type="button">Unduh PDF</button> }));
 vi.mock("@/components/portal/TicketAssignmentCard", () => ({
   default: ({ canChangePic }: { canChangePic: boolean }) => <h3 data-ganti-pic={String(canChangePic)}>Penugasan</h3>,
@@ -93,7 +109,13 @@ vi.mock("@/components/portal/TicketHistory", () => ({
   ),
 }));
 vi.mock("@/components/ticket-ai/TicketAiSummaryCard", () => ({ default: () => <h3>Ringkasan AI</h3> }));
-vi.mock("@/components/ticket-ai/TicketAiDraft", () => ({ default: () => <div data-testid="draf-ai" /> }));
+vi.mock("@/components/ticket-ai/TicketAiDraft", () => ({
+  default: ({ onUse }: { onUse: (html: string) => void }) => (
+    <button type="button" data-testid="draf-ai" onClick={() => onUse("<p>isi draf</p>")}>
+      Pakai draf
+    </button>
+  ),
+}));
 vi.mock("@/components/assistant/PreTicketConversation", () => ({ default: () => <div data-testid="pra-tiket" /> }));
 vi.mock("@/components/portal/KbInsertPicker", () => ({ default: () => <div data-testid="sisip-artikel" /> }));
 vi.mock("@/components/portal/MentionPicker", () => ({ default: () => <div data-testid="sebut-rekan" /> }));
@@ -117,6 +139,8 @@ beforeEach(() => {
   api.comments = [];
   api.missing = false;
   api.commentsGate = null;
+  api.uploadIds = [];
+  api.queues = [];
   api.upload.mockReset().mockResolvedValue({});
 });
 afterEach(() => cleanup());
@@ -547,6 +571,124 @@ describe("/portal/tickets/[id] urutan pesan dan setelah kirim", () => {
     api.commentsGate = new Promise<void>(() => {});
     render(<TicketDetailPage />);
     expect(await screen.findByText("Memuat percakapan…")).toBeTruthy();
+  });
+});
+
+describe("/portal/tickets/[id] draf per tab dan keterangan mode", () => {
+  const editor = () => screen.getByLabelText("Balasan") as HTMLTextAreaElement;
+  const type = (html: string) => fireEvent.change(editor(), { target: { value: html } });
+  const sendButton = () => screen.getByRole("button", { name: "Kirim" }) as HTMLButtonElement;
+  const openTab = (name: RegExp) => fireEvent.click(screen.getByRole("tab", { name }));
+  const NOTE = /Catatan internal/;
+  const PUBLIC = /Percakapan dengan customer/;
+  const sent = (n = 0) => api.upload.mock.calls[n][1] as FormData;
+
+  it("catatan internal yang belum dikirim tidak ikut ke tab customer", async () => {
+    render(<TicketDetailPage />);
+    await screen.findByRole("tablist");
+
+    openTab(NOTE);
+    type("<p>customer ini rewel</p>");
+    const noteEditor = editor();
+    openTab(PUBLIC);
+
+    expect(editor().value).toBe("<p></p>");
+    expect(sendButton().disabled).toBe(true);
+    // Editor baru per tab: riwayat Urungkan (Ctrl+Z) tidak membawa isi tab lain.
+    expect(editor()).not.toBe(noteEditor);
+
+    type("<p>Kami cek dulu</p>");
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
+    expect(sent().get("body")).toBe("<p>Kami cek dulu</p>");
+    expect(sent().has("is_internal")).toBe(false);
+
+    // Hanya draf tab aktif yang dikosongkan.
+    await waitFor(() => expect(editor().value).toBe("<p></p>"));
+    openTab(NOTE);
+    expect(editor().value).toBe("<p>customer ini rewel</p>");
+  });
+
+  it("mengirim catatan tidak menghapus draf balasan customer", async () => {
+    render(<TicketDetailPage />);
+    await screen.findByRole("tablist");
+
+    type("<p>balasan setengah jadi</p>");
+    openTab(NOTE);
+    expect(editor().value).toBe("<p></p>");
+    type("<p>cek besok</p>");
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
+    expect(sent().get("body")).toBe("<p>cek besok</p>");
+    expect(sent().get("is_internal")).toBe("1");
+
+    await waitFor(() => expect(editor().value).toBe("<p></p>"));
+    openTab(PUBLIC);
+    expect(editor().value).toBe("<p>balasan setengah jadi</p>");
+  });
+
+  it("lampiran ikut terpisah: tiap tab mengirim dan mengosongkan antreannya sendiri", async () => {
+    api.uploadIds = [[11], [22]];
+    render(<TicketDetailPage />);
+    await screen.findByRole("tablist");
+    const ids = () => screen.getByTestId("pilih-lampiran").dataset.ids;
+
+    expect(ids()).toBe("11");
+    openTab(NOTE);
+    expect(ids()).toBe("22");
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
+    expect(sent().getAll("upload_ids[]")).toEqual(["22"]);
+    await waitFor(() => expect(api.queues[1].clear).toHaveBeenCalledTimes(1));
+    expect(api.queues[0].clear).not.toHaveBeenCalled();
+  });
+
+  it("Draf AI mengisi balasan customer saja", async () => {
+    api.aiDraft = true;
+    render(<TicketDetailPage />);
+
+    fireEvent.click(await screen.findByTestId("draf-ai"));
+    expect(editor().value).toBe("<p>isi draf</p>");
+    openTab(NOTE);
+    expect(editor().value).toBe("<p></p>");
+  });
+
+  it("pesan gagal kirim tidak terbawa ke tab lain, drafnya tetap ada", async () => {
+    api.upload.mockRejectedValue(new Error("Server sibuk"));
+    render(<TicketDetailPage />);
+    await screen.findByRole("tablist");
+
+    type("<p>halo</p>");
+    fireEvent.click(sendButton());
+    expect(await screen.findByText("Server sibuk")).toBeTruthy();
+    expect(editor().value).toBe("<p>halo</p>");
+    openTab(NOTE);
+    expect(screen.queryByText("Server sibuk")).toBeNull();
+  });
+
+  it("keterangan mode tepat di atas kotak tulis berganti sesuai tab", async () => {
+    render(<TicketDetailPage />);
+    await screen.findByRole("tablist");
+
+    const reply = screen.getByText("Balasan untuk customer");
+    expect(reply.className).toContain("text-[var(--k-ink)]");
+    expect(before(reply, editor())).toBe(true);
+
+    openTab(NOTE);
+    const note = screen.getByText("Catatan internal, tidak terlihat customer");
+    expect(note.className).toContain("bg-[var(--k-marigold-2)]");
+    expect(note.className).toContain("text-[#7a4a06]");
+    expect(before(note, editor())).toBe(true);
+    expect(before(screen.getByTestId("sebut-rekan"), note)).toBe(true);
+    expect(screen.queryByText("Balasan untuk customer")).toBeNull();
+  });
+
+  it("customer hanya melihat Balasan Anda", async () => {
+    asCustomer();
+    render(<TicketDetailPage />);
+
+    expect(before(await screen.findByText("Balasan Anda"), editor())).toBe(true);
+    expect(document.body.textContent).not.toMatch(/Catatan internal|Balasan untuk customer/);
   });
 });
 

@@ -361,6 +361,8 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+const EMPTY_BODY = "<p></p>";
+
 /* ─── Main page ──────────────────────────────────────────────────────────── */
 
 export default function TicketDetailPage() {
@@ -379,9 +381,12 @@ export default function TicketDetailPage() {
   const [comments, setComments] = useState<Comment[]>([]);
   // Tab percakapan untuk staf (fitur 13a): balasan ke customer vs catatan internal.
   const [tab, setTab] = useState<CommentTab>("public");
-  const [chatBody, setChatBody] = useState<string>("<p></p>");
+  // Draf dan lampiran terpisah per tab, supaya catatan internal tidak ikut terkirim ke customer.
+  const [drafts, setDrafts] = useState<Record<CommentTab, string>>({ public: EMPTY_BODY, internal: EMPTY_BODY });
+  const setDraft = (which: CommentTab, html: string) => setDrafts((d) => ({ ...d, [which]: html }));
   // Lampiran balasan diunggah begitu dipilih (fitur 8 Persentase upload).
-  const chatUploads = useUploadQueue();
+  const replyUploads = useUploadQueue();
+  const noteUploads = useUploadQueue();
   // Mention rekan (fitur 14): hanya dikirim dari tab Catatan internal.
   const [mentions, setMentions] = useState<MentionUser[]>([]);
   // Sisipkan artikel KB (fitur 21): hanya balasan ke customer dari staf.
@@ -421,6 +426,9 @@ export default function TicketDetailPage() {
 
   const internal = useMemo(() => isInternal(meUser), [meUser]);
   const internalTab = internal && tab === "internal";
+  const composerTab: CommentTab = internalTab ? "internal" : "public";
+  const chatBody = drafts[composerTab];
+  const chatUploads = internalTab ? noteUploads : replyUploads;
   const shownComments = useMemo(() => visibleComments(comments, tab, internal), [comments, tab, internal]);
 
   // AI staf: tombol tampil hanya bila fitur + organisasi tiket nyala (G4 §3.1).
@@ -633,7 +641,7 @@ export default function TicketDetailPage() {
       await apiUpload<Comment>(`/tickets/${ticketId}/comments`, fd);
       chatUploads.clear();
       await loadComments();
-      setChatBody("<p></p>");
+      setDraft(composerTab, EMPTY_BODY);
       if (internalTab) setMentions([]);
       else {
         setKbArticles([]);
@@ -955,7 +963,14 @@ export default function TicketDetailPage() {
             >
               <div className="space-y-5">
                 {internal && (
-                  <ConversationTabs tab={tab} onChange={setTab} internalCount={countInternal(comments)} />
+                  <ConversationTabs
+                    tab={tab}
+                    onChange={(t) => {
+                      setTab(t);
+                      setChatError("");
+                    }}
+                    internalCount={countInternal(comments)}
+                  />
                 )}
                 {/* Comment bubbles */}
                 {commentsLoading && comments.length === 0 ? (
@@ -1129,12 +1144,21 @@ export default function TicketDetailPage() {
                     <TicketAiDraft
                       ticketId={Number(ticketId)}
                       onUse={(html) => {
-                        setChatBody(html);
+                        setDraft("public", html);
                         setAiAssisted(true);
                       }}
                       onDiscard={() => setAiAssisted(false)}
                     />
                   )}
+
+                  {/* Keterangan mode: siapa yang akan membaca tulisan ini. */}
+                  {internalTab ? (
+                    <p className="rounded-lg bg-[var(--k-marigold-2)] px-3 py-2 text-sm font-semibold text-[#7a4a06]">
+                      Catatan internal, tidak terlihat customer
+                    </p>
+                  ) : internal || customer ? (
+                    <p className="text-sm font-semibold text-[var(--k-ink)]">{internal ? "Balasan untuk customer" : "Balasan Anda"}</p>
+                  ) : null}
 
                   <div
                     className={cn(
@@ -1144,9 +1168,11 @@ export default function TicketDetailPage() {
                     )}
                   >
                     <RichTextEditor
+                      // Editor baru per tab: riwayat Urungkan dan gambar yang masih diproses tidak pindah tab.
+                      key={composerTab}
                       compact
                       value={chatBody}
-                      onChange={setChatBody}
+                      onChange={(html) => setDraft(composerTab, html)}
                       // Mention dengan mengetik "@" (fitur 14): hanya di tab Catatan internal.
                       mention={
                         internalTab && ticketId
