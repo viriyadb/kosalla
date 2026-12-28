@@ -130,6 +130,7 @@ class PortalSlaController extends Controller
         return response()->json(['data' => [
             'turns'   => $this->report->ticketTurns($ticket, $set),
             'targets' => ['viriya' => $set->targetLabel('viriya'), 'customer' => $set->targetLabel('customer')],
+            'target_minutes' => ['viriya' => $set->targetMinutes('viriya'), 'customer' => $set->targetMinutes('customer')],
         ]]);
     }
 

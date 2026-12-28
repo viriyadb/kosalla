@@ -55,18 +55,39 @@ class SlaReportService
         return $out;
     }
 
-    /** Giliran satu tiket. */
+    /**
+     * Tiket dinilai dari jam pengerjaan: sudah ditutup, bukan internal, dan jamnya diisi.
+     * Selama masih terbuka, jam hanya tersimpan dan SLA tetap berjalan per giliran.
+     */
+    public function usesWorkHours(Ticket $t): bool
+    {
+        return $t->work_minutes !== null && !$t->is_internal && $this->closedAt($t) !== null;
+    }
+
+    /**
+     * Giliran satu tiket. Bila dinilai dari jam pengerjaan: giliran manual di urutan
+     * pertama, giliran aslinya tetap ikut tetapi tidak dinilai (replaced).
+     */
     public function ticketTurns(Ticket $ticket, ?SlaSetting $set = null, ?Carbon $now = null): array
     {
         $set ??= SlaSetting::current();
         $msgs = $this->messages([$ticket->id])[$ticket->id] ?? [];
 
-        return $this->turns->turns($ticket->created_at, $this->closedAt($ticket), $msgs, $set, $now ?? now());
+        $turns = $this->turns->turns($ticket->created_at, $this->closedAt($ticket), $msgs, $set, $now ?? now());
+        if (!$this->usesWorkHours($ticket)) {
+            return $turns;
+        }
+
+        return [
+            $this->workHoursTurn($ticket, $set),
+            ...array_map(fn ($turn) => ['status' => 'not_scored', 'replaced' => true] + $turn, $turns),
+        ];
     }
 
     /**
      * Per organisasi: giliran yang selesai di rentang $days hari terakhir,
-     * plus giliran berjalan yang sudah lewat target.
+     * plus giliran berjalan yang sudah lewat target. Tiket yang dinilai dari jam
+     * pengerjaan hanya menyumbang satu giliran Viriya, pada waktu tutupnya.
      *
      * @return array<int, array<string,mixed>>
      */
@@ -80,13 +101,16 @@ class SlaReportService
             ->where('created_at', '<=', $now)
             ->where(fn ($q) => $q->whereNull('closed_at')->orWhere('closed_at', '>=', $from))
             ->with('organization:id,name')
-            ->get(['id', 'organization_id', 'created_at', 'closed_at', 'status']);
+            ->get(['id', 'organization_id', 'created_at', 'updated_at', 'closed_at', 'status', 'is_internal', 'work_minutes']);
 
         $msgs = $this->messages($tickets->pluck('id')->all());
         $byOrg = [];
 
         foreach ($tickets as $t) {
-            foreach ($this->turns->turns($t->created_at, $this->closedAt($t), $msgs[$t->id] ?? [], $set, $now) as $turn) {
+            $turns = $this->usesWorkHours($t)
+                ? [$this->workHoursTurn($t, $set)]
+                : $this->turns->turns($t->created_at, $this->closedAt($t), $msgs[$t->id] ?? [], $set, $now);
+            foreach ($turns as $turn) {
                 if (!in_array($turn['side'], ['viriya', 'customer'], true) || !in_array($turn['status'], ['on_time', 'late'], true)) {
                     continue;
                 }
@@ -157,6 +181,24 @@ class SlaReportService
         return $rows;
     }
 
+    /** Satu giliran Viriya dari jam pengerjaan, apa adanya (tidak dipotong jam kerja). */
+    private function workHoursTurn(Ticket $t, SlaSetting $set): array
+    {
+        $closedAt = $this->closedAt($t)->toISOString();
+        $target = $set->targetMinutes('viriya');
+
+        return [
+            'side'           => 'viriya',
+            'start'          => $closedAt,
+            'end'            => $closedAt,
+            'running'        => false,
+            'minutes'        => $t->work_minutes,
+            'target_minutes' => $target,
+            'status'         => $t->work_minutes <= $target ? 'on_time' : 'late',
+            'manual'         => true,
+        ];
+    }
+
     private function summary(array $turns): array
     {
         $n = count($turns);
@@ -167,6 +209,8 @@ class SlaReportService
             'on_time'     => $ok,
             'pct'         => $n ? (int) round($ok / $n * 100) : null,
             'avg_minutes' => $n ? (int) round(array_sum(array_column($turns, 'minutes')) / $n) : null,
+            // Banyaknya giliran yang berasal dari jam pengerjaan.
+            'manual'      => count(array_filter($turns, fn ($t) => $t['manual'] ?? false)),
         ];
     }
 
