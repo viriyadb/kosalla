@@ -51,7 +51,7 @@ export const externalModules: AdminModule[] = [
 
 /** Tim internal: struktur tim, engineer, dan proyek */
 export const internalModules: AdminModule[] = [
-  { title: "Engineer", description: "Kelola engineer dan skill", href: "/admin/engineers", icon: Wrench },
+  { title: "Engineer", description: "Profil engineer: jabatan, tingkat, dan telepon", href: "/admin/engineers", icon: Wrench },
   { title: "Grup tim", description: "Buat dan kelola grup tim", href: "/admin/team-groups", icon: UsersRound },
   { title: "Anggota tim", description: "Kelola anggota dan peran di tim", href: "/admin/team-members", icon: IdCard },
   { title: "Tim organisasi", description: "Atur tim yang menangani tiap organisasi", href: "/admin/organization-teams", icon: Building2 },
