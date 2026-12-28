@@ -31,6 +31,25 @@ describe("SlaAssessmentTable", () => {
     expect(within(arta).getByText("Belum ada giliran")).toBeTruthy();
   });
 
+  it("menandai giliran Viriya yang berasal dari jam pengerjaan, hanya bila ada", () => {
+    const customer = { turns: 1, on_time: 1, pct: 100, avg_minutes: 5, manual: 0 };
+    render(
+      <SlaAssessmentTable
+        rows={[
+          { organization_id: 1, organization: "PT Isi", viriya: { turns: 3, on_time: 3, pct: 100, avg_minutes: 9, manual: 2 }, customer },
+          { organization_id: 2, organization: "PT Nol", viriya: { turns: 1, on_time: 1, pct: 100, avg_minutes: 9, manual: 0 }, customer },
+          { organization_id: 3, organization: "PT Lama", viriya: { turns: 1, on_time: 1, pct: 100, avg_minutes: 9 }, customer },
+        ]}
+      />
+    );
+
+    const [, isi, nol, lama] = screen.getAllByRole("row");
+    expect(within(within(isi).getAllByRole("cell")[1]).getByText("2 dari jam pengerjaan")).toBeTruthy();
+    expect(within(isi).getAllByText(/dari jam pengerjaan/)).toHaveLength(1);
+    expect(within(nol).queryByText(/dari jam pengerjaan/)).toBeNull();
+    expect(within(lama).queryByText(/dari jam pengerjaan/)).toBeNull();
+  });
+
   it("has an empty state", () => {
     render(<SlaAssessmentTable rows={[]} />);
     expect(screen.getByText("Belum ada giliran yang dinilai di rentang ini.")).toBeTruthy();

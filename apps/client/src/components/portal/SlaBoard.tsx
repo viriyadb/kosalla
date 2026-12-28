@@ -20,6 +20,7 @@ function SideCell({ s }: { s: SlaSideSummary }) {
       <span className="block text-xs text-slate-500">
         {s.on_time}/{s.turns} giliran · rata-rata {durationLabel(s.avg_minutes)}
       </span>
+      {(s.manual ?? 0) > 0 && <span className="block text-xs text-slate-500">{`${s.manual} dari jam pengerjaan`}</span>}
     </div>
   );
 }

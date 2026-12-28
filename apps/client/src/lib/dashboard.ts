@@ -15,6 +15,8 @@ export type RawTicket = Ticket & {
   closed_by_name?: string | null;
   /** durasi SLA (ms) — dihitung backend (TicketSlaService) */
   duration_ms?: number | null;
+  /** true = durasi berasal dari jam pengerjaan yang diisi staf */
+  duration_manual?: boolean | null;
   /** status SLA per tiket — dihitung backend: within | breached | pending */
   sla_status?: "within" | "breached" | "pending" | null;
 };
@@ -117,6 +119,7 @@ export type ActivityRow = {
   closedAt: string | null; // waktu tiket di-close (null bila belum)
   closedBy: string | null; // siapa yang menutup (null bila belum/data lama)
   durationMs: number | null; // closed−created, atau elapsed (now−created) bila belum closed
+  durationManual: boolean; // true = durasi dari jam pengerjaan yang diisi staf
   pending: boolean; // true = belum closed
   breached: boolean;
 };
@@ -164,6 +167,7 @@ export function buildMetrics(data: DashboardData): DashboardMetrics {
       closedAt: t.closed_at ?? null,
       closedBy: t.closed_by_name ?? null,
       durationMs: t.duration_ms ?? null,
+      durationManual: t.duration_manual ?? false,
       pending: status === "pending",
       breached: status === "breached",
     };

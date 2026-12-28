@@ -345,7 +345,10 @@ export function DashboardOverview() {
                           <span className="text-slate-300">—</span>
                         )}
                       </td>
-                      <td className="py-3 pr-3 text-slate-600">{formatDurationShort(row.durationMs)}</td>
+                      <td className="py-3 pr-3 text-slate-600">
+                        {formatDurationShort(row.durationMs)}
+                        {row.durationManual && <p className="mt-0.5 text-xs text-slate-400">diisi manual</p>}
+                      </td>
                       <td className="py-3">
                         <SlaBadge pending={row.pending} breached={row.breached} />
                       </td>
