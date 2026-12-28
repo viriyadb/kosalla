@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { UsersRound, Building2, Plus, List, Trash2, CircleCheck, CircleSlash } from "lucide-react";
-import { PageHead, StatCard, SectionCard, Field, adminInput, adminPrimaryBtn, RowIcon } from "@/components/admin/ui";
+import { UsersRound, CircleCheck, CircleSlash } from "lucide-react";
+import { PageHead, StatCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
+import { SlideOver } from "@/components/admin/SlideOver";
+import { cn } from "@/lib/utils";
 import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
+import { categoryLabel } from "@/lib/ticket-labels";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -73,296 +76,349 @@ async function deleteTeamGroup(id: number) {
   return apiFetch(`/api/admin/team-groups/${id}`, { method: "DELETE" });
 }
 
+const badgeCls = "inline-block rounded-full px-3 py-1 text-[13px] font-bold";
+const activeCls = (on: boolean) => (on ? "bg-[var(--k-petrol-2)] text-[var(--k-petrol)]" : "bg-slate-100 text-slate-700");
+
 export default function TeamGroupsPage() {
-  const [orgs, setOrgs]                   = useState<Org[]>([]);
+  const [orgs, setOrgs] = useState<Org[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<number | null>(null);
-  const [items, setItems]                 = useState<TeamGroup[]>([]);
-  const [loading, setLoading]             = useState(true);
-  const [submitting, setSubmitting]       = useState(false);
-  const [error, setError]                 = useState("");
+  const [loadingOrgs, setLoadingOrgs] = useState(true);
 
-  // form fields
-  const [name, setName]                     = useState("");
-  const [code, setCode]                     = useState("");
+  const [items, setItems] = useState<TeamGroup[]>([]);
+  const [listStatus, setListStatus] = useState<"loading" | "ready" | "failed">("loading");
+  // Organisasi yang sedang ditampilkan: jawaban lama yang datang terlambat diabaikan.
+  const shownOrgId = useRef<number | null>(null);
+
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState(""); // pesan berhasil di halaman
+
+  // panel "Tambah grup tim": isian disimpan di sini, jadi tetap ada walau panel ditutup
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
   const [handlesCategory, setHandlesCategory] = useState("");
-  const [active, setActive]               = useState(true);
-
-  const cancelledRef = useRef(false);
+  const [active, setActive] = useState(true);
 
   const selectedOrg = useMemo(
     () => orgs.find((o) => o.id === selectedOrgId) ?? null,
     [orgs, selectedOrgId]
   );
 
-  async function refreshAll(orgId: number | null) {
-    setError("");
-    setLoading(true);
-    try {
-      const orgList = await getOrganizations();
-      if (cancelledRef.current) return;
-      setOrgs(orgList);
-
-      const effectiveOrgId = orgId ?? (orgList.length > 0 ? orgList[0].id : null);
-      setSelectedOrgId(effectiveOrgId);
-
-      const list = effectiveOrgId ? await getTeamGroups(effectiveOrgId) : [];
-      if (cancelledRef.current) return;
-      setItems(list);
-    } catch (e: unknown) {
-      if (cancelledRef.current) return;
-      setError((e as Error)?.message ?? "Gagal load data");
-    } finally {
-      if (!cancelledRef.current) setLoading(false);
-    }
+  async function loadTeamGroups(orgId: number | null) {
+    const list = await getTeamGroups(orgId);
+    if (shownOrgId.current !== orgId) return;
+    setItems(list);
+    setListStatus("ready");
   }
 
   useEffect(() => {
-    cancelledRef.current = false;
-    refreshAll(null);
-    return () => { cancelledRef.current = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    (async () => {
+      try {
+        const list = await getOrganizations();
+        setOrgs(list);
+        if (list.length > 0) setSelectedOrgId(list[0].id);
+        else setListStatus("ready");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Gagal memuat data.");
+        setListStatus("failed");
+      } finally {
+        setLoadingOrgs(false);
+      }
+    })();
   }, []);
 
-  async function onChangeOrg(id: number) {
-    setSelectedOrgId(id);
+  useEffect(() => {
+    if (!selectedOrgId) return;
+    shownOrgId.current = selectedOrgId;
+    setItems([]);
+    setListStatus("loading");
     setError("");
-    setLoading(true);
+    setNotice("");
+    loadTeamGroups(selectedOrgId).catch((e: unknown) => {
+      if (shownOrgId.current !== selectedOrgId) return;
+      setError(e instanceof Error ? e.message : "Gagal memuat daftar grup tim.");
+      setListStatus("failed");
+    });
+  }, [selectedOrgId]);
+
+  async function reloadAfterChange() {
     try {
-      const list = await getTeamGroups(id);
-      setItems(list);
-    } catch (e: unknown) {
-      setError((e as Error)?.message ?? "Gagal load team groups");
-    } finally {
-      setLoading(false);
+      await loadTeamGroups(selectedOrgId);
+    } catch (e) {
+      if (shownOrgId.current === selectedOrgId) setError(e instanceof Error ? e.message : "Gagal memuat ulang daftar grup tim.");
     }
   }
 
-  async function onCreate() {
-    if (!name.trim()) { setError("Name wajib diisi."); return; }
-    if (!code.trim()) { setError("Code wajib diisi."); return; }
+  function openPanel() {
+    setFormError("");
+    setNotice("");
+    setPanelOpen(true);
+  }
 
-    setSubmitting(true);
-    setError("");
+  // Selama menyimpan panel tetap terbuka, supaya pesan galatnya tidak luput.
+  function closePanel() {
+    if (!creating) setPanelOpen(false);
+  }
+
+  async function onCreate() {
+    setFormError("");
+    if (!name.trim()) return setFormError("Nama grup tim wajib diisi.");
+    if (!code.trim()) return setFormError("Kode wajib diisi.");
+
     try {
+      setCreating(true);
       await createTeamGroup({
-        organization_id:  selectedOrgId,
-        name:             name.trim(),
-        code:             code.trim(),
+        organization_id: selectedOrgId,
+        name: name.trim(),
+        code: code.trim(),
         handles_category: handlesCategory.trim() || null,
-        is_active:        active,
+        is_active: active,
       });
-      setName(""); setCode(""); setHandlesCategory(""); setActive(true);
-      const list = await getTeamGroups(selectedOrgId);
-      setItems(list);
-    } catch (e: unknown) {
-      setError((e as Error)?.message ?? "Gagal create team group");
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : "Gagal menambahkan grup tim.");
+      return;
     } finally {
-      setSubmitting(false);
+      setCreating(false);
     }
+
+    // Sudah tersimpan: tutup panel dulu, supaya gagal memuat daftar tidak mengundang simpan dua kali.
+    setPanelOpen(false);
+    setError("");
+    setNotice(`${name.trim()} berhasil ditambahkan.`);
+    setName("");
+    setCode("");
+    setHandlesCategory("");
+    setActive(true);
+    await reloadAfterChange();
   }
 
   // Tim tujuan Tiket Internal (mis. RND): hanya satu; server melepas tim lain.
   async function onToggleInternalTarget(tg: TeamGroup, checked: boolean) {
     setError("");
+    setNotice("");
     try {
       await apiFetch(`/api/admin/team-groups/${tg.id}`, {
         method: "PUT",
         body: JSON.stringify({ is_internal_target: checked }),
       });
-      setItems(await getTeamGroups(selectedOrgId));
-    } catch (e: unknown) {
-      setError((e as Error)?.message ?? "Gagal menyimpan tim tujuan tiket internal");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menyimpan tim tujuan tiket internal.");
+      return;
+    }
+    await reloadAfterChange();
+  }
+
+  async function onDelete(tg: TeamGroup) {
+    if (
+      !window.confirm(
+        `Hapus ${tg.name}? Tindakan ini tidak bisa dibatalkan. Semua anggota dan organisasi terlepas dari grup tim ini, ` +
+          "tiketnya tidak lagi punya grup tim, dan tiket baru untuk produk yang ditanganinya tidak lagi mendapat PIC otomatis."
+      )
+    )
+      return;
+    setError("");
+    setNotice("");
+    try {
+      await deleteTeamGroup(tg.id);
+      setItems((prev) => prev.filter((x) => x.id !== tg.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menghapus grup tim.");
     }
   }
 
-  async function onDelete(id: number) {
-    if (!confirm("Yakin mau delete team group ini?")) return;
-    setError("");
-    try {
-      await deleteTeamGroup(id);
-      setItems((prev) => prev.filter((x) => x.id !== id));
-    } catch (e: unknown) {
-      setError((e as Error)?.message ?? "Gagal delete");
-    }
-  }
+  const count = (n: number) => (listStatus === "ready" ? n : "–");
 
   return (
-    <div className="space-y-6">
-      <PageHead
-        icon={<UsersRound className="size-5" />}
-        title="Team Groups"
-        subtitle="Setup divisi/tim beserta kategori tiket yang ditangani"
-      />
+    <>
+      <div className="space-y-6">
+        <PageHead
+          title="Grup tim"
+          subtitle="Divisi dan kategori tiket yang ditanganinya."
+          action={
+            <button type="button" className={adminPrimaryBtn} onClick={openPanel} disabled={loadingOrgs}>
+              Tambah grup tim
+            </button>
+          }
+        />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard icon={<UsersRound className="size-5" />} tone="teal" value={items.length} label="Total team groups" />
-        <StatCard
-          icon={<CircleCheck className="size-5" />}
-          tone="emerald"
-          value={items.filter((t) => t.is_active).length}
-          label="Active"
-        />
-        <StatCard
-          icon={<CircleSlash className="size-5" />}
-          tone="slate"
-          value={items.filter((t) => !t.is_active).length}
-          label="Inactive"
-        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatCard icon={<UsersRound className="size-5" />} tone="teal" value={count(items.length)} label="Total grup tim" />
+          <StatCard
+            icon={<CircleCheck className="size-5" />}
+            tone="emerald"
+            value={count(items.filter((t) => t.is_active).length)}
+            label="Aktif"
+          />
+          <StatCard
+            icon={<CircleSlash className="size-5" />}
+            tone="slate"
+            value={count(items.filter((t) => !t.is_active).length)}
+            label="Nonaktif"
+          />
+        </div>
+
+        {notice ? (
+          <div role="status" className="rounded-[10px] bg-[var(--k-petrol-2)] px-4 py-3 text-sm font-semibold text-[var(--k-petrol)]">
+            {notice}
+          </div>
+        ) : null}
+        {error ? (
+          <div role="alert" className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        {/* Saringan */}
+        {orgs.length > 0 ? (
+          <div className="sm:w-72">
+            <Field label="Organisasi" htmlFor="team-groups-org">
+              <select
+                id="team-groups-org"
+                className={adminInput}
+                value={selectedOrgId ?? ""}
+                onChange={(e) => setSelectedOrgId(Number(e.target.value))}
+              >
+                {orgs.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        ) : null}
+
+        {/* Daftar */}
+        <div className="border-t-2 border-[var(--k-ink)]">
+          {items.length === 0 ? (
+            <p className="border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
+              {listStatus === "failed"
+                ? "Daftar grup tim belum bisa ditampilkan."
+                : listStatus === "loading"
+                ? "Memuat…"
+                : orgs.length === 0
+                ? "Belum ada organisasi. Tambah dulu di halaman Organisasi."
+                : "Belum ada grup tim. Tambah grup tim pertama."}
+            </p>
+          ) : (
+            <ul>
+              {items.map((tg) => (
+                <li key={tg.id} className="border-b border-[var(--k-line)] py-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+                    <div className="min-w-0 sm:flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="min-w-0 break-words text-[15px] font-bold text-[var(--k-ink)]">{tg.name}</span>
+                        <span className={cn(badgeCls, "border border-[var(--k-line)] bg-white text-[var(--k-ink)]")}>{tg.code}</span>
+                        <span className={cn(badgeCls, activeCls(tg.is_active))}>{tg.is_active ? "Aktif" : "Nonaktif"}</span>
+                      </div>
+                      <p className="mt-1 break-words text-sm text-[var(--k-muted)]">
+                        {tg.handles_category ? `Menangani kategori ${categoryLabel(tg.handles_category)}` : "Tanpa kategori tiket"}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+                      <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--k-ink)]">
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-[var(--k-petrol)]"
+                          checked={Boolean(tg.is_internal_target)}
+                          onChange={(e) => onToggleInternalTarget(tg, e.target.checked)}
+                        />
+                        Tim tujuan tiket internal
+                      </label>
+                      <button
+                        type="button"
+                        className={cn(adminGhostBtn, "border-[var(--k-line)] text-[var(--k-signal)] hover:bg-red-50")}
+                        aria-label={`Hapus ${tg.name}`}
+                        onClick={() => onDelete(tg)}
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
 
-      {error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
-      ) : null}
-
-      {/* Select Organization */}
-      <SectionCard icon={<Building2 className="size-4" />} title="Select Organization">
-        <div className="flex flex-wrap items-center gap-4">
-          <select
-            className={`${adminInput} sm:max-w-xs`}
-            value={selectedOrgId ?? ""}
-            onChange={(e) => onChangeOrg(Number(e.target.value))}
-            disabled={loading || orgs.length === 0}
-          >
-            {orgs.length === 0 ? (
-              <option value="">(No organizations)</option>
+      <SlideOver
+        open={panelOpen}
+        title="Tambah grup tim"
+        onClose={closePanel}
+        footer={
+          <>
+            {formError ? (
+              <p role="alert" className="w-full rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {formError}
+              </p>
+            ) : null}
+            <button type="button" className={adminGhostBtn} onClick={closePanel} disabled={creating}>
+              Batal
+            </button>
+            <button type="button" className={adminPrimaryBtn} onClick={onCreate} disabled={creating}>
+              {creating ? "Menyimpan…" : "Simpan"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--k-muted)]">
+            {selectedOrg ? (
+              <>
+                Untuk organisasi <b className="text-[var(--k-ink)]">{selectedOrg.name}</b>
+              </>
             ) : (
-              orgs.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name} (ID: {o.id})
-                </option>
-              ))
+              "Belum ada organisasi yang dipilih, jadi grup tim ini disimpan tanpa organisasi."
             )}
-          </select>
-          <p className="text-sm text-slate-500">
-            Terpilih: <span className="font-semibold text-teal-700">{selectedOrg?.name ?? "-"}</span>
           </p>
-        </div>
-      </SectionCard>
-
-      {/* Create Team Group */}
-      <SectionCard icon={<Plus className="size-4" />} title="Create Team Group">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Name" required>
+          <Field label="Nama grup tim" required htmlFor="team-group-name">
             <input
+              id="team-group-name"
               className={adminInput}
-              placeholder="contoh: Apps Team"
+              placeholder="mis. Tim Aplikasi"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              disabled={submitting}
+              disabled={creating}
             />
           </Field>
-
-          <Field label="Code" required>
+          <Field label="Kode" required htmlFor="team-group-code">
             <input
+              id="team-group-code"
               className={adminInput}
-              placeholder="contoh: apps-team"
+              placeholder="mis. tim-aplikasi"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              disabled={submitting}
+              disabled={creating}
             />
           </Field>
-        </div>
-
-        <div className="mt-4">
-          <Field label="Handles Category">
-            <input
-              className={adminInput}
-              placeholder="contoh: Application (harus sama persis dengan nilai Category di form tiket)"
-              value={handlesCategory}
-              onChange={(e) => setHandlesCategory(e.target.value)}
-              disabled={submitting}
-            />
-          </Field>
-          <p className="mt-1 text-xs text-slate-500">
-            Isi ini agar tiket dengan category tersebut otomatis dirouting ke tim ini. Kosongkan jika tidak ingin
-            routing otomatis.
-          </p>
-        </div>
-
-        <label className="mt-4 flex items-center gap-2 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            checked={active}
-            onChange={(e) => setActive(e.target.checked)}
-            disabled={submitting}
-            className="size-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-          />{" "}
-          Active
-        </label>
-
-        <button onClick={onCreate} disabled={submitting} className={`${adminPrimaryBtn} mt-4`}>
-          <Plus className="size-4" />
-          {submitting ? "Creating…" : "Create"}
-        </button>
-      </SectionCard>
-
-      {/* List */}
-      <SectionCard icon={<List className="size-4" />} title="List" subtitle={`${items.length} entri`}>
-        {loading ? (
-          <p className="py-6 text-center text-sm text-slate-400">Loading…</p>
-        ) : items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-400">No team groups found.</p>
-        ) : (
-          <div className="space-y-2">
-            {items.map((tg) => (
-              <div
-                key={tg.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <RowIcon icon={<UsersRound className="size-4" />} />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-slate-900">{tg.name}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
-                        {tg.code}
-                      </span>
-                      {tg.is_active ? (
-                        <span className="rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-green-700">
-                          Active
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-600">
-                          Inactive
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 truncate text-xs text-slate-500">
-                      ID: {tg.id}
-                      {tg.handles_category ? (
-                        <>
-                          {" "}· <span className="font-medium text-teal-700">Handles: &ldquo;{tg.handles_category}&rdquo;</span>
-                        </>
-                      ) : (
-                        <> · <span className="text-slate-400">No routing category</span></>
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                <label className="flex items-center gap-1.5 text-xs text-slate-500">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-teal-600"
-                    checked={Boolean(tg.is_internal_target)}
-                    onChange={(e) => onToggleInternalTarget(tg, e.target.checked)}
-                  />
-                  Tim tujuan tiket internal
-                </label>
-                <button
-                  onClick={() => onDelete(tg.id)}
-                  className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                  aria-label="Delete"
-                >
-                  <Trash2 className="size-4" />
-                </button>
-                </div>
-              </div>
-            ))}
+          <div>
+            <Field label="Kategori tiket yang ditangani" htmlFor="team-group-category">
+              <input
+                id="team-group-category"
+                className={adminInput}
+                placeholder="mis. Bug"
+                value={handlesCategory}
+                onChange={(e) => setHandlesCategory(e.target.value)}
+                disabled={creating}
+              />
+            </Field>
+            <p className="mt-1.5 text-sm text-[var(--k-muted)]">Keterangan untuk grup tim ini. Boleh dikosongkan.</p>
           </div>
-        )}
-      </SectionCard>
-    </div>
+          <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--k-ink)]">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--k-petrol)]"
+              checked={active}
+              onChange={(e) => setActive(e.target.checked)}
+              disabled={creating}
+            />
+            Aktif
+          </label>
+        </div>
+      </SlideOver>
+    </>
   );
 }

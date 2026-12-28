@@ -232,7 +232,7 @@ function ProjectDialog({ project, onClose, onSaved }: { project: AdminProject | 
           <fieldset className="space-y-1">
             <legend className="font-semibold text-slate-700">Divisi yang terlibat</legend>
             {teams.length === 0 ? (
-              <p className="text-xs text-slate-500">Pilih organisasi dulu, atau attach divisi ke organisasi ini di Organization Teams.</p>
+              <p className="text-xs text-slate-500">Pilih organisasi dulu, atau attach divisi ke organisasi ini di Tim organisasi.</p>
             ) : (
               teams.map((t) => (
                 <label key={t.id} className="flex items-center gap-2">
