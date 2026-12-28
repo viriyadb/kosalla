@@ -115,17 +115,20 @@ export function Field({
   label,
   required,
   error,
+  htmlFor,
   children,
 }: {
   label: string;
   required?: boolean;
   /** Pesan error kolom ini (mis. dari 422 server), tampil tepat di bawah isian. */
   error?: string;
+  /** id isian di dalamnya, supaya label terbaca pembaca layar dan bisa diklik. */
+  htmlFor?: string;
   children: React.ReactNode;
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-semibold text-[var(--k-ink,#17262a)]">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold text-[var(--k-ink,#17262a)]">
         {label}
         {required && <span className="text-red-500"> *</span>}
       </label>
