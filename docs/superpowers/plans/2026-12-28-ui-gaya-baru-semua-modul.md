@@ -65,7 +65,7 @@ Nomor tugas tetap; urutan pengerjaan: 3, 4, 5 (tiket staf, dipakai tiap hari) â†
 
 ### Task 5: Detail tiket, kolom "Tentang tiket ini"
 **Files:** Modify `src/app/portal/tickets/[id]/page.tsx`, `src/components/portal/TicketFacts.tsx`, `src/components/portal/ticket/CustomerTicketAside.tsx`, `src/components/portal/TicketSlaCard.tsx` + test.
-- [ ] Test gagal dulu: staf melihat daftar keterangan (`dl`) berisi Organisasi, Produk, PIC, Prioritas, Balasan pertama + kartu SLA + kotak jam pengerjaan di kolom kanan; customer melihat Nomor tiket, Produk, Prioritas, Ditangani oleh, Lampiran dan TIDAK melihat teks "SLA", "jam pengerjaan", "Catatan internal"; "286j 59m" diganti satuan hari ("11 hari 23 jam").
+- [ ] Test gagal dulu: staf melihat daftar keterangan (`dl`) berisi Organisasi, Produk, PIC, Prioritas, Balasan pertama + kartu SLA + kotak jam pengerjaan di kolom kanan; customer melihat Nomor tiket, Produk, Prioritas, Ditangani oleh, Lampiran dan TIDAK melihat teks "SLA", "jam pengerjaan", "Catatan internal"; "286j 59m" diganti satuan hari ("11 hari 22 jam").
 - [ ] Commit `feat(web): keterangan tiket di kolom kanan`.
 
 ### Task 6: Pengetahuan customer dan halaman artikel
