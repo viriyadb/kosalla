@@ -142,6 +142,7 @@ class TicketController extends Controller
             $row = $sla->forTicket($t, $now);
             $t->setAttribute('duration_ms', $row['duration_ms']);
             $t->setAttribute('sla_status', $row['sla_status']);
+            $t->setAttribute('duration_manual', $row['duration_manual']);
             return $t;
         });
 

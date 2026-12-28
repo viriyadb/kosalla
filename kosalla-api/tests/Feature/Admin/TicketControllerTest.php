@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Exports\TicketReportExport;
 use App\Models\Organization;
 use App\Models\Ticket;
 use Illuminate\Support\Facades\Notification;
@@ -160,5 +161,69 @@ class TicketControllerTest extends ApiTestCase
             ->assertStatus(401);
 
         $this->assertDatabaseHas('tickets', ['id' => $ticket->id]);
+    }
+
+    /** Satu tiket ditutup dalam 7 menit dengan jam pengerjaan 300 menit, satu tanpa. */
+    private function tiketManualDanBiasa(Organization $org): array
+    {
+        config(['sla.target_hours' => 4]);
+        $closedAt = now()->startOfSecond();
+        $base = [
+            'organization_id' => $org->id,
+            'status'          => 'closed',
+            'created_at'      => $closedAt->copy()->subMinutes(7),
+            'closed_at'       => $closedAt,
+        ];
+
+        return [
+            Ticket::factory()->create($base + ['work_minutes' => 300, 'work_note' => 'Catatan rahasia staf.']),
+            Ticket::factory()->create($base),
+        ];
+    }
+
+    public function test_admin_index_membawa_duration_manual(): void
+    {
+        $this->actingAsRole('superadmin');
+        $org = Organization::factory()->create();
+        [$manual, $biasa] = $this->tiketManualDanBiasa($org);
+
+        $res = $this->getJson("/api/admin/organizations/{$org->id}/tickets")->assertOk();
+        $rows = collect($res->json('data'))->keyBy('id');
+
+        $this->assertSame(18_000_000, $rows[$manual->id]['duration_ms']);
+        $this->assertSame('breached', $rows[$manual->id]['sla_status']);
+        $this->assertTrue($rows[$manual->id]['duration_manual']);
+
+        $this->assertSame(420_000, $rows[$biasa->id]['duration_ms']);
+        $this->assertSame('within', $rows[$biasa->id]['sla_status']);
+        $this->assertFalse($rows[$biasa->id]['duration_manual']);
+
+        $this->assertSame(1, $res->json('sla_summary.within_sla'));
+        $this->assertSame(1, $res->json('sla_summary.breached_sla'));
+        $this->assertEquals((18_000_000 + 420_000) / 2, $res->json('sla_summary.avg_ms'));
+
+        foreach (['work_note', 'work_minutes', 'work_date', 'work_by', 'work_at', 'Catatan rahasia staf.'] as $terlarang) {
+            $this->assertStringNotContainsString($terlarang, $res->getContent());
+        }
+    }
+
+    public function test_export_report_memakai_jam_pengerjaan(): void
+    {
+        Excel::fake();
+        $this->travelTo(now()->startOfSecond());
+        $this->actingAsRole('superadmin');
+        $org = Organization::factory()->create(['name' => 'Org Jam']);
+        [$manual] = $this->tiketManualDanBiasa($org);
+
+        $this->getJson("/api/admin/organizations/{$org->id}/tickets/export")->assertOk();
+
+        Excel::assertDownloaded(
+            'report-tiket-org-jam-'.now()->format('Ymd-His').'.xlsx',
+            function (TicketReportExport $export) use ($manual) {
+                $row = collect($export->sheets()[1]->array())->firstWhere(0, $manual->ticket_number);
+
+                return $row[6] === '5 jam' && $row[7] === 'Lewat SLA' && $row[10] === 'Ya';
+            }
+        );
     }
 }
