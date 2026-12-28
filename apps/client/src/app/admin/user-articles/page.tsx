@@ -24,12 +24,26 @@ function parseArray<T>(json: any): T[] {
 }
 
 function roleLabel(roleId?: number | null) {
-  if (roleId === 1) return "superadmin";
-  if (roleId === 2) return "viriyastaff";
-  return String(roleId ?? "-");
+  if (roleId === 1) return "Superadmin";
+  if (roleId === 2) return "Staf Viriya";
+  return "Peran tidak dikenal";
+}
+
+/** Izin yang benar-benar dimiliki, mis. "Menulis, menerbitkan". */
+function accessLabel(u: User) {
+  const parts = [u.can_create && "menulis", u.can_review && "meninjau", u.can_publish && "menerbitkan"].filter(Boolean).join(", ");
+  return parts ? parts[0].toUpperCase() + parts.slice(1) : "Tanpa akses";
 }
 
 type Mode = "none" | "review_only" | "create_publish"  |"create_review_publish";
+
+/** Label pilihan akses; nilai yang dikirim ke server tetap aslinya. */
+const MODE_LABEL: Record<Mode, string> = {
+  create_publish: "Menulis dan menerbitkan",
+  review_only: "Meninjau saja",
+  none: "Tanpa akses",
+  create_review_publish: "Menulis, meninjau, dan menerbitkan",
+};
 
 function guessMode(u: User): Mode {
   const c = !!u.can_create;
@@ -68,7 +82,7 @@ export default function AdminUserArticlesAccessPage() {
       setUsers(internal);
       return internal;
     } catch (e: any) {
-      setErr(e?.message || "Gagal load user access");
+      setErr(e?.message || "Gagal memuat daftar akses.");
       setUsers([]);
       return [];
     } finally {
@@ -106,8 +120,6 @@ export default function AdminUserArticlesAccessPage() {
         }),
       });
 
-      setOkMsg(`OK: akses ${pickedUser.email} di-set ke mode "${mode}".`);
-
       // reload biar update
       const fresh = await loadUsers();
       const refreshedPicked = fresh.find((u) => u.id === pickedUser.id) ?? null;
@@ -115,8 +127,11 @@ export default function AdminUserArticlesAccessPage() {
 
       // kalau user masih ada, mode drop-down diset sesuai flag terbaru
       if (refreshedPicked) setMode(guessMode(refreshedPicked));
+
+      // setelah loadUsers, karena loadUsers mengosongkan pesan
+      setOkMsg(`Akses ${pickedUser.email} sekarang: ${MODE_LABEL[mode]}.`);
     } catch (e: any) {
-      setErr(e?.message || "Gagal simpan akses");
+      setErr(e?.message || "Gagal menyimpan akses.");
     } finally {
       setSaving(false);
     }
@@ -125,64 +140,66 @@ export default function AdminUserArticlesAccessPage() {
   return (
     <>
       {/* INFO */}
-      <SectionCard icon={<Info className="size-4" />} iconTone="sky" title="Tentang Akses">
+      <SectionCard icon={<Info className="size-4" />} iconTone="sky" title="Tentang akses">
         <div className="text-sm text-slate-700">
-          Halaman ini untuk mengatur akses user internal terkait User Articles:
+          Atur siapa di tim internal yang boleh mengerjakan artikel:
           <ul className="mt-2 list-disc pl-5 text-slate-600">
             <li>
-              <b>create_publish</b>: boleh create + publish, review off
+              <b>{MODE_LABEL.create_publish}</b>: menulis artikel dan menerbitkannya, tetapi tidak meninjau.
             </li>
             <li>
-              <b>review_only</b>: hanya reviewer
+              <b>{MODE_LABEL.review_only}</b>: menyetujui atau menolak artikel orang lain.
             </li>
             <li>
-              <b>none</b>: disable semua
+              <b>{MODE_LABEL.create_review_publish}</b>: semua langkah.
+            </li>
+            <li>
+              <b>{MODE_LABEL.none}</b>: tidak bisa mengerjakan artikel.
             </li>
           </ul>
-          <div className="mt-2 text-xs text-slate-500">
-            Catatan: modul ini tidak butuh organization_id, karena hanya mengatur akses user internal (role 1/2).
-          </div>
+          <div className="mt-2 text-xs text-slate-500">Hanya superadmin dan staf Viriya yang tampil di sini.</div>
         </div>
       </SectionCard>
 
       {/* PICK USER + MODE */}
       <SectionCard
         icon={<Users className="size-4" />}
-        title="Atur Akses User"
+        title="Atur akses"
         action={
           <button className={adminGhostBtn} onClick={() => loadUsers().catch(() => {})} disabled={loading}>
             <RefreshCw className="size-3.5" />
-            Refresh
+            Muat ulang
           </button>
         }
       >
-        <Field label="Search user (email / name)">
+        <Field label="Cari orang" htmlFor="access-search">
           <input
+            id="access-search"
             className={adminInput}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="contoh: lung@ / khulung / superadmin@..."
+            placeholder="Nama atau email"
           />
         </Field>
 
         {err ? (
-          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{err}</div>
+          <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{err}</div>
         ) : null}
         {okMsg ? (
-          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+          <div role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
             {okMsg}
           </div>
         ) : null}
 
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="md:col-span-2">
-            <label className="mb-1.5 block text-sm font-semibold text-slate-700">Pick user (internal role 1/2)</label>
+            <span className="mb-1.5 block text-sm font-semibold text-slate-700">Pilih orang</span>
 
             <div className="overflow-hidden rounded-xl border border-slate-200">
               {loading ? (
-                <div className="p-4 text-sm text-slate-400">Loading...</div>
+                <div className="p-4 text-sm text-slate-400">Memuat…</div>
               ) : filtered.length === 0 ? (
-                <div className="p-4 text-sm text-slate-400">Tidak ada user.</div>
+                <div className="p-4 text-sm text-slate-400">Tidak ada yang cocok.</div>
               ) : (
                 filtered.map((u) => {
                   const active = pickedUser?.id === u.id;
@@ -205,13 +222,11 @@ export default function AdminUserArticlesAccessPage() {
                         <div>
                           <div className="font-semibold text-slate-900">{u.email}</div>
                           <div className="text-xs text-slate-500">
-                            {u.name ?? "-"} · role: {roleLabel(u.master_role_id)}
+                            {[u.name, roleLabel(u.master_role_id)].filter(Boolean).join(" · ")}
                           </div>
                         </div>
 
-                        <div className="text-xs text-slate-500">
-                          mode: <b className="text-slate-700">{m}</b>
-                        </div>
+                        <div className="text-right text-xs font-semibold text-slate-700">{accessLabel(u)}</div>
                       </div>
                     </button>
                   );
@@ -221,30 +236,24 @@ export default function AdminUserArticlesAccessPage() {
           </div>
 
           <div>
-            <Field label="Access mode">
+            <Field label="Akses" htmlFor="access-mode">
               <select
+                id="access-mode"
                 className={adminInput}
                 value={mode}
                 onChange={(e) => setMode(e.target.value as Mode)}
                 disabled={!pickedUser}
               >
-                <option value="create_publish">create_publish (Create + Publish)</option>
-                <option value="review_only">review_only (Reviewer saja)</option>
-                <option value="none">none (Disable)</option>
-                <option value="create_review_publish">create_review_publish (Create + Review + Publish)</option>
+                <option value="create_publish">{MODE_LABEL.create_publish}</option>
+                <option value="review_only">{MODE_LABEL.review_only}</option>
+                <option value="none">{MODE_LABEL.none}</option>
+                <option value="create_review_publish">{MODE_LABEL.create_review_publish}</option>
               </select>
             </Field>
 
             <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
-              User terpilih: <b>{pickedUser ? pickedUser.email : "-"}</b>
-              <div className="mt-2 text-slate-600">
-                Flag sekarang:
-                <ul className="mt-1 list-disc pl-5">
-                  <li>can_create: {String(!!pickedUser?.can_create)}</li>
-                  <li>can_review: {String(!!pickedUser?.can_review)}</li>
-                  <li>can_publish: {String(!!pickedUser?.can_publish)}</li>
-                </ul>
-              </div>
+              Dipilih: <b>{pickedUser ? pickedUser.email : "belum ada"}</b>
+              {pickedUser && <div className="mt-1 text-slate-600">Akses saat ini: {accessLabel(pickedUser)}</div>}
             </div>
 
             <button
@@ -252,14 +261,14 @@ export default function AdminUserArticlesAccessPage() {
               disabled={!pickedUser || saving}
               onClick={() => save().catch(() => {})}
             >
-              {saving ? "Saving..." : "Save Access"}
+              {saving ? "Menyimpan…" : "Simpan akses"}
             </button>
           </div>
         </div>
       </SectionCard>
 
       <div className="text-xs text-slate-500">
-        Tips: set minimal 1 user internal menjadi <b>review_only</b> (can_review=true) supaya bisa membuka reviewer queue.
+        Pastikan ada minimal satu orang yang boleh meninjau, supaya artikel yang diajukan tidak menumpuk di antrean tinjauan.
       </div>
     </>
   );
