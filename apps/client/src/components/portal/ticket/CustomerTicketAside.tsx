@@ -40,7 +40,7 @@ export default function CustomerTicketAside({
   return (
     <aside className="flex flex-col gap-7">
       <section>
-        <h3 className="border-b-2 border-[var(--k-ink)] pb-2 text-[15px] font-bold">Tentang tiket ini</h3>
+        <h2 className="border-b-2 border-[var(--k-ink)] pb-2 text-[15px] font-bold">Tentang tiket ini</h2>
         <dl className="mt-1">
           {facts.map(([label, value]) => (
             <div key={label} className="flex flex-col gap-0.5 border-b border-[var(--k-line)] py-2.5">
@@ -52,7 +52,7 @@ export default function CustomerTicketAside({
       </section>
       {unique.length > 0 && (
         <section>
-          <h3 className="border-b-2 border-[var(--k-ink)] pb-2 text-[15px] font-bold">Artikel terkait</h3>
+          <h2 className="border-b-2 border-[var(--k-ink)] pb-2 text-[15px] font-bold">Artikel terkait</h2>
           <div className="mt-3 flex flex-col gap-3 font-semibold leading-snug text-[var(--k-petrol)]">
             {unique.map((a) => (
               <Link key={a.id} href={`/portal/tutorial/${a.slug}`} className="hover:underline">

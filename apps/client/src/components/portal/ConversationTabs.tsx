@@ -12,7 +12,7 @@ export function ConversationTabs({
   onChange: (t: CommentTab) => void;
   internalCount: number;
 }) {
-  const base = "border-b-2 px-3 py-2 text-sm font-medium transition-colors";
+  const base = "min-h-11 border-b-2 px-3 py-2 text-sm font-medium transition-colors";
   return (
     <div role="tablist" className="flex gap-1 border-b border-slate-200">
       <button

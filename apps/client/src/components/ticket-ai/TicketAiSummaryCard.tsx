@@ -67,7 +67,7 @@ export default function TicketAiSummaryCard({ ticketId, initial, refreshKey = 0 
           <Sparkles className="size-4" />
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="text-base font-bold text-[var(--k-ink)]">Ringkasan AI</h3>
+          <h2 className="text-base font-bold text-[var(--k-ink)]">Ringkasan AI</h2>
           <p className="mt-0.5 text-xs text-slate-500">Hanya terlihat staf</p>
         </div>
         {!summary && button("✦ Ringkas")}

@@ -72,25 +72,25 @@ export default function TicketHistory({
         <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
           <History className="size-4" />
         </div>
-        <h3 className="text-base font-bold text-[var(--k-ink)]">Riwayat</h3>
+        <h2 className="text-base font-bold text-[var(--k-ink)]">Riwayat</h2>
         {!loading && !error && items.length > 0 && (
-          <span className="text-xs text-slate-400">{items.length} kejadian</span>
+          <span className="text-xs text-[var(--k-muted)]">{items.length} kejadian</span>
         )}
       </div>
       <div className="p-5">
         {loading ? (
-          <p className="text-sm text-slate-400">Memuat riwayat…</p>
+          <p className="text-sm text-[var(--k-muted)]">Memuat riwayat…</p>
         ) : error ? (
           <p className="text-sm text-red-600">Gagal memuat riwayat: {error}</p>
         ) : items.length === 0 ? (
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-[var(--k-muted)]">
             Belum ada riwayat. Tiket yang dibuat sebelum fitur ini tidak punya riwayat.
           </p>
         ) : (
           <ol className="space-y-4">
             {items.map((it) => (
               <li key={it.id} className="flex gap-3">
-                <span className="w-32 shrink-0 pt-0.5 text-xs text-slate-400">{fmtWhen(it.at)}</span>
+                <span className="w-32 shrink-0 pt-0.5 text-xs text-[var(--k-muted)]">{fmtWhen(it.at)}</span>
                 <span className="relative flex w-3 shrink-0 justify-center pt-1.5">
                   <i className={cn("block size-2.5 rounded-full", DOT[it.type] ?? "bg-slate-300")} />
                 </span>

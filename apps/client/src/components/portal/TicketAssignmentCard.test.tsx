@@ -39,7 +39,10 @@ describe("TicketAssignmentCard", () => {
     expect(screen.getByText("Otomatis")).toBeTruthy();
     expect(screen.getByText("PIC · Divisi Database")).toBeTruthy();
     expect(screen.getByText(auto.reason!)).toBeTruthy();
-    expect(screen.getByText("Alasan pemilihan PIC")).toBeTruthy();
+    const reasons = screen.getByText("Alasan pemilihan PIC");
+    expect(reasons.className).toContain("text-sm font-semibold text-[var(--k-ink)]");
+    expect(reasons.className).not.toMatch(/uppercase|tracking-widest/);
+    expect(screen.getByRole("heading", { level: 2, name: "Penugasan" })).toBeTruthy();
     expect(screen.getByText("Budi Santoso (Team Lead)")).toBeTruthy();
     expect(screen.getByText("Seri, lebih baru dapat tiket")).toBeTruthy();
     expect(screen.getByText("Belum pernah")).toBeTruthy();

@@ -27,7 +27,7 @@ describe("TicketSlaCard", () => {
     render(<TicketSlaCard ticketId={7} refreshKey={0} />);
 
     await waitFor(() => expect(screen.getByText("Tepat waktu")).toBeTruthy());
-    expect(screen.getByText("Tidak dinilai")).toBeTruthy();
+    expect(screen.getByText("Tidak dinilai").className).toContain("text-[var(--k-muted)]");
     expect(screen.getByText("Lewat target (berjalan)")).toBeTruthy();
     expect(screen.getByText(/SLA Viriya 4 jam kerja · SLA customer 3 hari kerja/)).toBeTruthy();
     expect(mocked).toHaveBeenCalledWith(7);

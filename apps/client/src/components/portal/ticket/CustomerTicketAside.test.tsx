@@ -29,13 +29,13 @@ describe("CustomerTicketAside", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Tentang tiket ini" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Tentang tiket ini" })).toBeTruthy();
     expect(screen.getByText("Oracle DB")).toBeTruthy();
     expect(screen.getByText("Gudang Tahap 2")).toBeTruthy();
     expect(screen.getByText("Andi Engineer")).toBeTruthy();
     expect(screen.getByText("Tinggi")).toBeTruthy();
     expect(screen.getByText("1j 30m setelah tiket dibuat")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Artikel terkait" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Artikel terkait" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "Reset password user database" })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Cek tablespace" }).getAttribute("href")).toBe("/portal/tutorial/a-2");
     expect(document.body.textContent).not.toMatch(/SLA/);

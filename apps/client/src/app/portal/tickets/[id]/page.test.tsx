@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   extra: {} as Record<string, unknown>,
   calls: [] as string[],
   slaFails: false,
+  meFails: false,
   comments: [] as Record<string, unknown>[],
   missing: false,
   /** Bila diisi, GET komentar menunggu janji ini (muat ulang yang lambat). */
@@ -49,6 +50,7 @@ const ticket = {
 vi.mock("@/lib/api", () => ({
   apiFetch: (path: string, options?: { method?: string }) => {
     api.calls.push(`${options?.method ?? "GET"} ${path}`);
+    if (path === "/auth/me" && api.meFails) return Promise.reject(new Error("gagal"));
     if (path === "/auth/me") return Promise.resolve({ user: api.me });
     if (path === "/portal/tickets/5" && api.missing) return Promise.resolve({ data: null });
     if (path === "/portal/tickets/5") return Promise.resolve({ data: { ...ticket, status: api.status, ...api.extra } });
@@ -92,7 +94,7 @@ vi.mock("@/components/portal/AttachmentPicker", () => ({
 }));
 vi.mock("@/components/portal/TicketPdfButton", () => ({ TicketPdfButton: () => <button type="button">Unduh PDF</button> }));
 vi.mock("@/components/portal/TicketAssignmentCard", () => ({
-  default: ({ canChangePic }: { canChangePic: boolean }) => <h3 data-ganti-pic={String(canChangePic)}>Penugasan</h3>,
+  default: ({ canChangePic }: { canChangePic: boolean }) => <h2 data-ganti-pic={String(canChangePic)}>Penugasan</h2>,
 }));
 vi.mock("@/components/portal/TicketSlaCard", () => ({
   default: ({ refreshKey, work }: { refreshKey: number; work?: { minutes: number } | null }) => (
@@ -103,12 +105,12 @@ vi.mock("@/components/portal/TicketSlaCard", () => ({
 }));
 vi.mock("@/components/portal/TicketHistory", () => ({
   default: ({ refreshKey }: { refreshKey: number }) => (
-    <h3 data-testid="riwayat" data-key={refreshKey}>
+    <h2 data-testid="riwayat" data-key={refreshKey}>
       Riwayat
-    </h3>
+    </h2>
   ),
 }));
-vi.mock("@/components/ticket-ai/TicketAiSummaryCard", () => ({ default: () => <h3>Ringkasan AI</h3> }));
+vi.mock("@/components/ticket-ai/TicketAiSummaryCard", () => ({ default: () => <h2>Ringkasan AI</h2> }));
 vi.mock("@/components/ticket-ai/TicketAiDraft", () => ({
   default: ({ onUse }: { onUse: (html: string) => void }) => (
     <button type="button" data-testid="draf-ai" onClick={() => onUse("<p>isi draf</p>")}>
@@ -136,6 +138,7 @@ beforeEach(() => {
   api.extra = {};
   api.calls = [];
   api.slaFails = false;
+  api.meFails = false;
   api.comments = [];
   api.missing = false;
   api.commentsGate = null;
@@ -186,16 +189,58 @@ describe("/portal/tickets/[id] staf", () => {
     expect(value("PIC").textContent).toBe("Andi Engineer");
     expect(value("Customer").textContent).toBe("Rudi Hartono");
     expect(value("Versi").textContent).toBe("19c");
-    // Semua isian dari dua kartu lama ikut pindah.
-    expect(Array.from(aside.querySelectorAll("dt")).map((dt) => dt.textContent).sort()).toEqual(
-      [
-        "Nomor tiket", "Status", "Prioritas", "Kategori", "Produk", "Pelapor", "PIC", "Organisasi", "Kata kunci",
-        "Tanggal diminta", "Tanggal perkiraan (PS)", "Dibuat", "Versi", "No. build", "No. patch", "Modul", "Kode error",
-        "Tingkat keparahan", "Proyek", "Customer", "Selesai (PS)", "Catatan jadwal (PS)",
-      ].sort(),
+    // Hanya yang terisi menjadi baris; sisanya tinggal namanya di dalam lipatan.
+    expect(Array.from(aside.querySelectorAll("dt")).map((dt) => dt.textContent)).toEqual([
+      "Organisasi", "Produk", "PIC", "Prioritas", "Pelapor", "Nomor tiket", "Status", "Dibuat", "Versi", "Customer",
+    ]);
+    const folded = aside.querySelector("details") as HTMLDetailsElement;
+    expect(folded.open).toBe(false);
+    const summary = folded.querySelector("summary") as HTMLElement;
+    expect(summary.textContent).toBe("12 isian belum diisi");
+    expect(summary.className).toContain("min-h-11");
+    expect(folded.querySelector("p")?.textContent).toBe(
+      "Kategori, Kata kunci, Tanggal diminta, Tanggal perkiraan (PS), No. build, No. patch, Modul, Kode error, Tingkat keparahan, Proyek, Selesai (PS), Catatan jadwal (PS)",
     );
+    expect(within(aside).queryByText("Belum diisi")).toBeNull();
     expect(aside.querySelector("dl .rounded-xl")).toBeNull();
     for (const name of ["Informasi dasar", "Informasi tambahan"]) expect(screen.queryByRole("heading", { name })).toBeNull();
+  });
+
+  it("N/A dan spasi dianggap kosong; Organisasi, Nomor tiket, Status, Prioritas selalu tampil", async () => {
+    api.extra = { organization: null, priority: null, version: "N/A", module: "  ", complete_ps: false };
+    render(<TicketDetailPage />);
+
+    const aside = await screen.findByTestId("staff-aside");
+    const labels = Array.from(aside.querySelectorAll("dt")).map((dt) => dt.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["Organisasi", "Nomor tiket", "Status", "Prioritas", "Selesai (PS)"]));
+    expect(labels).not.toContain("Versi");
+    expect(labels).not.toContain("Modul");
+    expect(within(aside).getAllByText("Belum diisi")).toHaveLength(2);
+    const names = aside.querySelector("details p")?.textContent ?? "";
+    expect(names).toMatch(/Versi/);
+    expect(names).toMatch(/Modul/);
+    expect(names).not.toMatch(/Organisasi|Prioritas/);
+  });
+
+  it("semua isian terisi: tanpa lipatan", async () => {
+    api.extra = {
+      organization: { id: 1, name: "PT Lintas Data" }, category: "Bug", tagging_word: "listener", requested_resolution_date: "2026-12-20",
+      expected_date: "2026-12-21", version: "19c", build_no: "1", patch_no: "2", module: "Net", error_code: "ORA-12541", severity: "2",
+      project: "Gudang", customer: "Rudi", complete_ps: true, schedule_comment: "Sabtu",
+    };
+    render(<TicketDetailPage />);
+
+    const aside = await screen.findByTestId("staff-aside");
+    expect(aside.querySelectorAll("dt")).toHaveLength(22);
+    expect(aside.querySelector("details")).toBeNull();
+  });
+
+  it("judul kartu h2, langsung di bawah judul halaman h1", async () => {
+    render(<TicketDetailPage />);
+    await screen.findByTestId("staff-aside");
+    for (const name of ["Uraian masalah", "Lampiran", "Percakapan", "SLA tiket ini", "Tentang tiket ini"]) {
+      expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy();
+    }
   });
 
   it("label berbahasa Indonesia: tombol, judul kartu, status, dan nama isian", async () => {
@@ -208,9 +253,10 @@ describe("/portal/tickets/[id] staf", () => {
     for (const name of ["Uraian masalah", "Lampiran", "Tentang tiket ini"]) {
       expect(screen.getByRole("heading", { name })).toBeTruthy();
     }
-    for (const label of ["Nomor tiket", "Prioritas", "Kategori", "Pelapor", "Organisasi", "Dibuat", "Versi", "Kode error"]) {
+    for (const label of ["Nomor tiket", "Prioritas", "Pelapor", "Organisasi", "Dibuat"]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
+    expect(screen.getByText(/^Kategori, .*Versi, .*Kode error/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Close Ticket|Refresh|Back|Issue Details|Attachments|Basic Information|Additional Information|Not specified|Ticket Number/);
   });
 
@@ -433,6 +479,20 @@ describe("/portal/tickets/[id] susunan percakapan", () => {
     expect(path).toBe("/tickets/5/comments");
     expect(body.get("body")).toBe("<p>cek besok</p>");
     expect(body.get("is_internal")).toBe("1");
+  });
+
+  it("balasan publik staf: terkirim tanpa is_internal dan tanpa sla_hold", async () => {
+    render(<TicketDetailPage />);
+    await screen.findByRole("tablist");
+
+    fireEvent.change(screen.getByLabelText("Balasan"), { target: { value: "<p>sudah kami perbaiki</p>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
+    await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
+    const [path, body] = api.upload.mock.calls[0] as [string, FormData];
+    expect(path).toBe("/tickets/5/comments");
+    expect(body.get("body")).toBe("<p>sudah kami perbaiki</p>");
+    expect(body.has("is_internal")).toBe(false);
+    expect(body.has("sla_hold")).toBe(false);
   });
 
   it("customer: balasan terkirim tanpa tanda internal; catatan internal, SLA, dan Draf AI tidak tampil", async () => {
@@ -720,7 +780,7 @@ describe("/portal/tickets/[id] kepala halaman staf", () => {
     expect(screen.queryByRole("heading", { name: "SLA tiket ini" })).toBeNull();
   });
 
-  it("hanya Tutup tiket yang berwarna penuh; semua aksi tetap ada dan bekerja", async () => {
+  it("hanya Tutup tiket yang berwarna penuh; Kembali, Muat ulang, Tutup tiket, dan Lempar bekerja; Unduh PDF dan Ganti PIC tampil", async () => {
     api.extra = { can_transfer: true, can_change_pic: true };
     render(<TicketDetailPage />);
     const actions = await screen.findByTestId("ticket-actions");
@@ -750,6 +810,27 @@ describe("/portal/tickets/[id] kepala halaman staf", () => {
     fireEvent.click(await within(actions).findByRole("button", { name: "Lempar ke Divisi Lain" }));
     expect(await screen.findByRole("dialog", { name: "Lempar Tiket ke Divisi Lain" })).toBeTruthy();
     expect(api.calls).toContain("GET /portal/transfer-targets/5");
+  });
+
+  it("akun gagal dimuat: pesan dan tombol Muat ulang; tanpa baris fakta dan kolom staf", async () => {
+    api.meFails = true;
+    api.extra = { work: null, can_set_work_hours: true };
+    api.comments = [comment(1, "Balasan publik"), comment(2, "Catatan rahasia", { is_internal: true })];
+    render(<TicketDetailPage />);
+
+    const header = screen.getByTestId("ticket-header");
+    const alert = await within(header).findByRole("alert");
+    expect(alert.textContent).toContain("Akun tidak bisa dimuat. Muat ulang halaman ini.");
+    await screen.findByText("Balasan publik");
+    expect(screen.queryByLabelText("Ringkasan tiket")).toBeNull();
+    expect(screen.queryByTestId("staff-aside")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/SLA|jam pengerjaan|catatan/i);
+
+    api.meFails = false;
+    fireEvent.click(screen.getByRole("button", { name: "Muat ulang" }));
+    expect(await screen.findByTestId("staff-aside")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("Ringkasan tiket")).toBeTruthy();
   });
 
   it("tanpa izin: Tutup tiket dan Lempar tidak tampil, Ganti PIC tidak diizinkan", async () => {

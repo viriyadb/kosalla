@@ -38,7 +38,7 @@ describe("PreTicketConversation", () => {
     });
     render(<PreTicketConversation ticketId={5} />);
 
-    expect(await screen.findByText("Sebelum tiket dibuat")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Sebelum tiket dibuat" })).toBeTruthy();
     expect(screen.getByText("Percakapan customer dengan Asisten AI. Hanya terlihat staf.")).toBeTruthy();
     expect(screen.getByText("DB lambat")).toBeTruthy();
     expect(screen.getByText("Coba restart.")).toBeTruthy();

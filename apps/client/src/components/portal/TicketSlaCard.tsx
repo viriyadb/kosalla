@@ -9,7 +9,7 @@ const STATUS: Record<SlaTurn["status"], [string, string]> = {
   on_time: ["Tepat waktu", "text-emerald-700"],
   late: ["Lewat target", "text-rose-700"],
   pending: ["Berjalan", "text-slate-500"],
-  not_scored: ["Tidak dinilai", "text-slate-400"],
+  not_scored: ["Tidak dinilai", "text-[var(--k-muted)]"],
 };
 
 function fmt(iso: string | null): string {

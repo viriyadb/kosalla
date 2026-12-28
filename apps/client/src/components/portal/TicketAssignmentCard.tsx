@@ -128,7 +128,7 @@ export default function TicketAssignmentCard({
         <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-100 text-teal-600">
           <UserCheck className="size-4" />
         </div>
-        <h3 className="text-base font-bold text-[var(--k-ink)]">Penugasan</h3>
+        <h2 className="text-base font-bold text-[var(--k-ink)]">Penugasan</h2>
         <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-semibold", STATE_CLS[assignment.state])}>
           {assignmentStateLabel(assignment.state)}
         </span>
@@ -168,7 +168,7 @@ export default function TicketAssignmentCard({
 
         {cands.length > 0 && (
           <div>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+            <p className="mb-2 text-sm font-semibold text-[var(--k-ink)]">
               Alasan pemilihan PIC
             </p>
             <div className="overflow-x-auto rounded-xl border border-slate-200">

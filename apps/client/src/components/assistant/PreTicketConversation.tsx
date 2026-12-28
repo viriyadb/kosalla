@@ -31,7 +31,7 @@ export default function PreTicketConversation({ ticketId }: { ticketId: number }
           <Sparkles className="size-4" />
         </div>
         <div>
-          <h3 className="text-base font-bold text-[var(--k-ink)]">Sebelum tiket dibuat</h3>
+          <h2 className="text-base font-bold text-[var(--k-ink)]">Sebelum tiket dibuat</h2>
           <p className="mt-0.5 text-xs text-slate-500">Percakapan customer dengan Asisten AI. Hanya terlihat staf.</p>
         </div>
       </div>

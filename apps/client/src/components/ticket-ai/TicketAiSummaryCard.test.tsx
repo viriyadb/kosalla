@@ -41,6 +41,7 @@ describe("TicketAiSummaryCard", () => {
   it("shows three rows and author", () => {
     render(<TicketAiSummaryCard ticketId={5} initial={row} />);
 
+    expect(screen.getByRole("heading", { level: 2, name: "Ringkasan AI" })).toBeTruthy();
     expect(screen.getByText("Masalah")).toBeTruthy();
     expect(screen.getByText("Sudah dicoba")).toBeTruthy();
     expect(screen.getByText("Posisi sekarang")).toBeTruthy();

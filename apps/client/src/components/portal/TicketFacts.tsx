@@ -27,7 +27,7 @@ export function TicketFacts({ facts, onWorkHours }: { facts: TicketFact[]; onWor
               {f.action && onWorkHours && (
                 <>
                   {" "}
-                  <button type="button" onClick={onWorkHours} className="font-semibold text-[var(--k-petrol)] hover:underline">
+                  <button type="button" onClick={onWorkHours} className="inline-flex min-h-11 items-center font-semibold text-[var(--k-petrol)] hover:underline">
                     {f.action === "isi" ? "Isi jam pengerjaan" : "Ubah"}
                   </button>
                 </>

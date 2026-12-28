@@ -85,7 +85,9 @@ describe("TicketFacts jam pengerjaan", () => {
     render(<TicketFacts facts={box(action)} onWorkHours={onWorkHours} />);
 
     expect(screen.getByText(/Dikerjakan di luar tiket\?/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name }));
+    const button = screen.getByRole("button", { name });
+    for (const cls of ["inline-flex", "min-h-11", "items-center"]) expect(button.className).toContain(cls);
+    fireEvent.click(button);
     expect(onWorkHours).toHaveBeenCalledTimes(1);
   });
 

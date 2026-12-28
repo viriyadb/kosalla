@@ -40,7 +40,9 @@ describe("TicketHistory", () => {
     expect(await screen.findByText("PIC otomatis: Sari Wulandari")).toBeTruthy();
     expect(screen.getByText("Tiket dibuat oleh Hendra Gunawan")).toBeTruthy();
     expect(screen.getByText("Tiket aktif paling sedikit (2).")).toBeTruthy();
-    expect(screen.getByText("2 kejadian")).toBeTruthy();
+    expect(screen.getByText("2 kejadian").className).toContain("text-[var(--k-muted)]");
+    expect(document.body.innerHTML).not.toContain("text-slate-400");
+    expect(screen.getByRole("heading", { level: 2, name: "Riwayat" })).toBeTruthy();
     expect(stub.calls).toEqual([7]);
   });
 

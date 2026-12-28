@@ -12,6 +12,7 @@ describe("ConversationTabs", () => {
     const internal = screen.getByRole("tab", { name: "Catatan internal (2)" });
     expect(pub.getAttribute("aria-selected")).toBe("true");
     expect(internal.getAttribute("aria-selected")).toBe("false");
+    for (const t of [pub, internal]) expect(t.className).toContain("min-h-11");
   });
 
   it("switches to the internal tab on click", () => {

@@ -39,6 +39,8 @@ describe("ReplySendButtons (pengganti centang 'Masih kami kerjakan')", () => {
     render(<ReplySendButtons mode="choice" disabled busyLabel="Mengirim…" onSend={onSend} />);
 
     const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(2);
+    for (const b of buttons) expect(b.className).toContain("min-h-11");
     expect(buttons.every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
     expect(screen.getAllByText("Mengirim…").length).toBeGreaterThan(0);
   });

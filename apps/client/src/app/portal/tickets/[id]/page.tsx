@@ -315,9 +315,9 @@ function SectionCard({
         >
           {icon}
         </div>
-        <h3 className="text-base font-bold text-[var(--k-ink)]">
+        <h2 className="text-base font-bold text-[var(--k-ink)]">
           {title}
-        </h3>
+        </h2>
         {subtitle && (
           <span className="text-[13px] text-[var(--k-muted)]">{subtitle}</span>
         )}
@@ -327,9 +327,16 @@ function SectionCard({
   );
 }
 
+/** Isian yang selalu tampil di "Tentang tiket ini" walau kosong. */
+const ALWAYS_SHOWN = ["Organisasi", "Nomor tiket", "Status", "Prioritas"];
+
+function isEmptyValue(value?: string | null) {
+  return ["", "-", "n/a", "belum diisi"].includes(String(value ?? "").trim().toLowerCase());
+}
+
 /** Satu baris keterangan di dalam <dl>; gaya label dan nilai sama dengan CustomerTicketAside. */
 function InfoRow({ label, value }: { label: string; value: string }) {
-  const empty = !value || value === "-";
+  const empty = isEmptyValue(value);
   return (
     <div className="flex flex-col gap-0.5 border-b border-[var(--k-line)] py-2.5 first:pt-0 last:border-b-0 last:pb-0">
       <dt className="text-[13px] text-[var(--k-muted)]">{label}</dt>
@@ -474,6 +481,7 @@ export default function TicketDetailPage() {
   // Tampilan "Lacak tiket" (redesign §6.5): jalur status besar untuk staf dan customer,
   // panel kanan customer memakai hitungan yang sama.
   const customer = !meLoading && !!meUser && !internal;
+  const meFailed = !meLoading && !meUser;
   const trackView = useMemo(() => {
     if (!ticket || (!customer && !internal)) return null;
     const now = new Date();
@@ -603,6 +611,11 @@ export default function TicketDetailPage() {
       { label: "Catatan jadwal (PS)", value: ticket.schedule_comment ?? "-" },
     ];
   }, [ticket]);
+
+  // Kolom staf: baris terisi saja; yang kosong cukup namanya, di dalam lipatan.
+  const about = [...meta, ...additional];
+  const filledRows = about.filter((m) => ALWAYS_SHOWN.includes(m.label) || !isEmptyValue(m.value));
+  const emptyLabels = about.filter((m) => !filledRows.includes(m)).map((m) => m.label);
 
   /** hold = "Kirim kabar sementara" (sla_hold): hanya untuk balasan publik staf. */
   async function submitChat(hold = false) {
@@ -795,6 +808,15 @@ export default function TicketDetailPage() {
                 )}
               </>
             ) : null}
+            {meFailed && (
+              <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <span>Akun tidak bisa dimuat. Muat ulang halaman ini.</span>
+                <button type="button" onClick={loadAll} disabled={busy || loading || commentsLoading} className={HEADER_BTN}>
+                  <RotateCcw className="size-4" />
+                  Muat ulang
+                </button>
+              </div>
+            )}
           </div>
 
           <div data-testid="ticket-actions" className="flex min-w-0 max-w-full flex-wrap items-start gap-2 sm:justify-end">
@@ -807,15 +829,18 @@ export default function TicketDetailPage() {
               />
             )}
 
-            <button
-              type="button"
-              onClick={loadAll}
-              disabled={busy || loading || commentsLoading}
-              className={HEADER_BTN}
-            >
-              <RotateCcw className="size-4" />
-              Muat ulang
-            </button>
+            {/* Saat akun gagal dimuat, tombol ini pindah ke pesannya. */}
+            {!meFailed && (
+              <button
+                type="button"
+                onClick={loadAll}
+                disabled={busy || loading || commentsLoading}
+                className={HEADER_BTN}
+              >
+                <RotateCcw className="size-4" />
+                Muat ulang
+              </button>
+            )}
 
             {!loading && ticket?.can_transfer && !closed && (
               <button
@@ -863,7 +888,7 @@ export default function TicketDetailPage() {
             className="max-w-2xl py-2"
           />
         )}
-        {!loading && ticket && !customer && <TicketFacts facts={facts} onWorkHours={internal ? openWorkHours : undefined} />}
+        {!loading && ticket && internal && <TicketFacts facts={facts} onWorkHours={openWorkHours} />}
 
         {/* Alerts */}
         {(error || closeError) && (
@@ -1260,10 +1285,16 @@ export default function TicketDetailPage() {
                   title="Tentang tiket ini"
                 >
                   <dl className="text-sm">
-                    {[...meta, ...additional].map((m) => (
+                    {filledRows.map((m) => (
                       <InfoRow key={m.label} label={m.label} value={m.value} />
                     ))}
                   </dl>
+                  {emptyLabels.length > 0 && (
+                    <details className="mt-2 text-sm text-[var(--k-muted)]">
+                      <summary className="min-h-11 cursor-pointer py-3 font-semibold">{emptyLabels.length} isian belum diisi</summary>
+                      <p className="pb-1 leading-relaxed">{emptyLabels.join(", ")}</p>
+                    </details>
+                  )}
                 </SectionCard>
 
                 <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
