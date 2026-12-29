@@ -1,0 +1,149 @@
+name: Build images (GHCR)
+
+# Build & push image Docker Kosalla ke GitHub Container Registry, lalu deploy
+# otomatis ke server dev (Dokploy):
+#   push/merge ke main -> build api/web/backup (:latest + :<sha pendek>)
+#   -> SSH ke server dengan kunci "forced command" -> /root/kosalla-deploy.sh
+#      (pull image dgn login GHCR terpisah + picu webhook Dokploy)
+#   -> cek https://api.kosalla.viriyadb.com/up
+# Pemasangan sekali (kunci SSH, skrip, secrets): docs/migrasi/RUNBOOK.md
+# bagian "Deploy otomatis".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Tidak membatalkan run yang sedang jalan: run berisi job deploy ke produksi
+# (SSH di tengah jalan tidak boleh diputus). Run baru menunggu giliran.
+concurrency:
+  group: build-images-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/viriyadb/kosalla
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            context: kosalla-api
+            dockerfile: kosalla-api/Dockerfile
+          - name: web
+            context: .
+            dockerfile: apps/client/Dockerfile
+          - name: backup
+            context: deploy/backup
+            dockerfile: deploy/backup/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag sha pendek
+        id: vars
+        run: echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Login GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push ${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}:latest
+            ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}:${{ steps.vars.outputs.short_sha }}
+          # Menghubungkan package GHCR ke repo agar hak akses mengikuti repo
+          # (tanpa label ini hanya admin organisasi yang bisa docker pull).
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          # Nilai publik (sama dengan deploy.yml lama); hanya dipakai image web.
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.kosalla.viriyadb.com
+            NEXT_PUBLIC_API_BASE_URL=https://api.kosalla.viriyadb.com/api
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    name: Deploy ke server dev (SSH -> Dokploy)
+    needs: build
+    # Hanya dari main (workflow_dispatch di branch lain cukup build saja).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Jangan batalkan deploy yang sedang jalan; deploy berikutnya menunggu.
+    concurrency:
+      group: deploy-kosalla-dokploy
+      cancel-in-progress: false
+    env:
+      DEPLOY_SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+      DEPLOY_SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
+      DEPLOY_SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      HEALTH_URL: https://api.kosalla.viriyadb.com/up
+    steps:
+      - name: Cek secrets deploy
+        id: cfg
+        run: |
+          if [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "Secret DEPLOY_SSH_KEY belum diisi - deploy otomatis dilewati (lihat RUNBOOK bagian Deploy otomatis)."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$DEPLOY_SSH_HOST" ] || [ -z "$DEPLOY_SSH_USER" ]; then
+            echo "::error::DEPLOY_SSH_KEY terisi tetapi DEPLOY_SSH_HOST/DEPLOY_SSH_USER kosong."
+            exit 1
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      # Kunci di server dipasang dengan command="/root/kosalla-deploy.sh":
+      # perintah remote ("deploy") diabaikan, yang jalan selalu skrip itu.
+      - name: SSH ke server -> kosalla-deploy.sh
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          key="$RUNNER_TEMP/deploy_key"
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
+          chmod 600 "$key"
+          ssh -i "$key" -p "${DEPLOY_SSH_PORT:-22}" \
+            -o StrictHostKeyChecking=accept-new \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -o BatchMode=yes \
+            -o ConnectTimeout=30 \
+            -o ServerAliveInterval=30 \
+            "$DEPLOY_SSH_USER@$DEPLOY_SSH_HOST" deploy
+
+      # Dokploy men-deploy secara asinkron setelah webhook; beri jeda lalu cek.
+      # Catatan: /up juga 200 dari versi lama bila deploy belum selesai; cek ini
+      # memastikan aplikasi hidup, bukan versi barunya.
+      - name: Cek kesehatan API
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          sleep 90
+          for n in $(seq 1 10); do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$HEALTH_URL" || true)"
+            echo "Percobaan $n: $HEALTH_URL -> HTTP $code"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::$HEALTH_URL tidak 200 setelah deploy. Cek tab Deployments Dokploy & /var/log/kosalla-deploy.log."
+          exit 1

@@ -1,0 +1,184 @@
+# Kosalla di Dokploy - versi image (Provider: Raw). Tempel isi file ini ke Dokploy.
+# Image dibangun GitHub Actions (.github/workflows/build-images.yml) ke GHCR:
+#   ghcr.io/viriyadb/kosalla/{api,web,backup}:latest
+# Deploy OTOMATIS: merge ke main -> Actions build image -> SSH (kunci forced
+# command) -> /root/kosalla-deploy.sh (deploy/server/kosalla-deploy.sh) menarik
+# image dengan login GHCR terpisah lalu memicu webhook Dokploy.
+# Lihat docs/migrasi/RUNBOOK.md bagian "Deploy otomatis".
+# Tarik manual (bila perlu, sebelum klik Deploy):
+#   for i in api web backup; do DOCKER_CONFIG=/root/.docker-kosalla docker pull ghcr.io/viriyadb/kosalla/$i:latest; done
+# pull_policy: never -> Dokploy memakai image lokal (login global root dipakai Cakrawala).
+# Nilai ${VAR} dari tab Environment Dokploy (contoh: .env.dokploy.example).
+# NEXT_PUBLIC_* sudah di-bake saat build di Actions (domain asli).
+# Domain & HTTPS diatur di tab Domains (web -> port 3000, api -> port 80);
+# JANGAN tambah "ports:" atau label Traefik manual.
+# Sumber yang sama untuk build/uji lokal: docker-compose.yml di root repo.
+
+x-api-env: &api-env
+  APP_NAME: ${APP_NAME:-Laravel}
+  APP_ENV: ${APP_ENV:-production}
+  APP_KEY: ${APP_KEY:?APP_KEY wajib diisi}
+  APP_DEBUG: ${APP_DEBUG:-false}
+  APP_URL: ${APP_URL:?APP_URL wajib diisi}
+  FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL wajib diisi}
+  APP_LOCALE: ${APP_LOCALE:-en}
+  APP_FALLBACK_LOCALE: ${APP_FALLBACK_LOCALE:-en}
+  APP_MAINTENANCE_DRIVER: ${APP_MAINTENANCE_DRIVER:-file}
+  BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
+  LOG_CHANNEL: ${LOG_CHANNEL:-stack}
+  LOG_STACK: ${LOG_STACK:-single}
+  LOG_LEVEL: ${LOG_LEVEL:-warning}
+  DB_CONNECTION: pgsql
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_DATABASE: ${DB_DATABASE:-kosalla}
+  DB_USERNAME: ${DB_USERNAME:-kosalla}
+  DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
+  SESSION_DRIVER: ${SESSION_DRIVER:-file}
+  SESSION_LIFETIME: ${SESSION_LIFETIME:-120}
+  SESSION_DOMAIN: ${SESSION_DOMAIN:-}
+  SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+  SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+  FILESYSTEM_DISK: ${FILESYSTEM_DISK:-public}
+  QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
+  CACHE_STORE: ${CACHE_STORE:-database}
+  BROADCAST_CONNECTION: ${BROADCAST_CONNECTION:-log}
+  MAIL_MAILER: ${MAIL_MAILER:-smtp}
+  MAIL_SCHEME: ${MAIL_SCHEME:-smtp}
+  MAIL_HOST: ${MAIL_HOST:-arzano.id.rapidplex.com}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-support@viriyadb.com}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Kosalla}
+  SLA_TARGET_HOURS: ${SLA_TARGET_HOURS:-4}
+  # Captcha login. Kosong = pemeriksaan captcha di API dilewati.
+  RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY:-}
+  # AI (Gelombang 4). AI_DRIVER=fake = jawaban palsu tanpa server AI; "http" = server AI sungguhan.
+  AI_DRIVER: ${AI_DRIVER:-fake}
+  AI_PROVIDER: ${AI_PROVIDER:-vllm}
+  AI_BASE_URL: ${AI_BASE_URL:-}
+  AI_API_KEY: ${AI_API_KEY:-}
+  AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
+  AI_EMBED_BASE_URL: ${AI_EMBED_BASE_URL:-}
+  AI_EMBED_MODEL: ${AI_EMBED_MODEL:-}
+  AI_EMBED_DIM: ${AI_EMBED_DIM:-1024}
+  AI_DOCLING_URL: ${AI_DOCLING_URL:-}
+  AI_DOCLING_API_KEY: ${AI_DOCLING_API_KEY:-}
+  # Antrean yang diambil worker (lihat kosalla-api/docker/entrypoint.sh).
+  WORKER_QUEUES: ${WORKER_QUEUES:-default,ai}
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-kosalla}
+      POSTGRES_USER: ${DB_USERNAME:-kosalla}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
+    volumes:
+      - kosalla_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    mem_limit: 512m
+    # Tanpa "ports": database tidak dibuka ke luar server.
+
+  api:
+    image: ghcr.io/viriyadb/kosalla/api:latest
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      ROLE: api
+    volumes:
+      - kosalla_storage:/var/www/html/storage
+    expose:
+      - "80"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/up >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    mem_limit: 512m
+
+  worker:
+    image: ghcr.io/viriyadb/kosalla/api:latest
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      ROLE: worker
+    volumes:
+      - kosalla_storage:/var/www/html/storage
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 256m
+
+  scheduler:
+    image: ghcr.io/viriyadb/kosalla/api:latest
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      ROLE: scheduler
+    volumes:
+      - kosalla_storage:/var/www/html/storage
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 256m
+
+  web:
+    image: ghcr.io/viriyadb/kosalla/web:latest
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-https://api.kosalla.viriyadb.com/api}
+    expose:
+      - "3000"
+    mem_limit: 768m
+
+  backup:
+    image: ghcr.io/viriyadb/kosalla/backup:latest
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Jakarta
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: ${DB_DATABASE:-kosalla}
+      DB_USERNAME: ${DB_USERNAME:-kosalla}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
+      BACKUP_CRON: ${BACKUP_CRON:-0 1 * * *}
+      BACKUP_LOCAL_KEEP: ${BACKUP_LOCAL_KEEP:-3}
+      BACKUP_REMOTE_KEEP: ${BACKUP_REMOTE_KEEP:-14}
+      BACKUP_SSH_HOST: ${BACKUP_SSH_HOST:-}
+      BACKUP_SSH_PORT: ${BACKUP_SSH_PORT:-64000}
+      BACKUP_SSH_USER: ${BACKUP_SSH_USER:-}
+      BACKUP_SSH_KEY_B64: ${BACKUP_SSH_KEY_B64:-}
+      BACKUP_REMOTE_DIR: ${BACKUP_REMOTE_DIR:-}
+    volumes:
+      - kosalla_storage:/data/storage:ro
+      - kosalla_backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 256m
+
+volumes:
+  kosalla_pgdata:
+  kosalla_storage:
+  kosalla_backups:

@@ -1,0 +1,6 @@
+# Skrip shell & file container wajib LF (dipakai di Linux/Docker)
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
+*.ini text eol=lf
+*.sql text eol=lf
