@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   deleteOrganization: vi.fn(),
 }));
 vi.mock("@/lib/organizations", () => api);
+vi.mock("@/lib/fonts", () => ({ onest: { variable: "onest" } }));
 
 import OrganizationsPage from "./page";
 
@@ -163,19 +164,65 @@ describe("/admin/organizations: aksi baris", () => {
     expect(screen.getByLabelText("Nama organisasi")).toBeTruthy();
   });
 
-  it("Hapus meminta konfirmasi dulu dan menyebut data yang ikut terhapus", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  async function bukaHapus() {
     await bukaHalaman();
-    const hapus = screen.getByRole("button", { name: "Hapus PT Maju Jaya" });
-    fireEvent.click(hapus);
-    expect(confirm).toHaveBeenCalledWith(
-      "Hapus organisasi PT Maju Jaya? Tindakan ini tidak bisa dibatalkan. Tiket, kontrak, produk, lokasi, cabang, dan akun pengguna organisasi ini ikut terhapus."
-    );
-    expect(api.deleteOrganization).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Hapus PT Maju Jaya" }));
+    const dialog = screen.getByRole("dialog", { name: "Hapus organisasi PT Maju Jaya?" });
+    return {
+      dialog,
+      isian: within(dialog).getByLabelText("Ketik nama organisasi untuk menghapus") as HTMLInputElement,
+      tombol: within(dialog).getByRole("button", { name: "Hapus permanen" }) as HTMLButtonElement,
+    };
+  }
+  const ketik = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 
-    confirm.mockReturnValue(true);
-    fireEvent.click(hapus);
-    await waitFor(() => expect(api.getOrganizations).toHaveBeenCalledTimes(2));
-    expect(api.deleteOrganization).toHaveBeenCalledWith(5);
+  it("Hapus: menyebut data yang ikut terhapus, tombol mati sampai namanya cocok", async () => {
+    const { dialog, isian, tombol } = await bukaHapus();
+    expect(dialog.textContent).toContain(
+      "Tiket, balasan, lampiran, kontrak, produk, lokasi, cabang, dan akun pengguna organisasi ini ikut terhapus dan tidak bisa dikembalikan."
+    );
+    for (const salah of ["", "PT Maju", "PT Sinar Niaga"]) {
+      ketik(isian, salah);
+      expect(tombol.disabled).toBe(true);
+    }
+    ketik(isian, "PT Maju");
+    fireEvent.submit(isian.form!); // Enter dengan nama belum lengkap
+    expect(api.deleteOrganization).not.toHaveBeenCalled();
+  });
+
+  it("Hapus: nama cocok (huruf besar/kecil dan spasi tepi diabaikan) menghapus lalu memuat ulang", async () => {
+    const { isian, tombol } = await bukaHapus();
+    ketik(isian, " pt maju jaya ");
+    expect(tombol.disabled).toBe(false);
+    fireEvent.click(tombol);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.deleteOrganization.mock.calls).toEqual([[5]]);
+    expect(api.getOrganizations).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("status").textContent).toBe("Organisasi PT Maju Jaya sudah dihapus.");
+  });
+
+  it("Hapus: Batal tidak menghapus, dan isian kosong lagi saat dibuka untuk organisasi lain", async () => {
+    const { dialog, isian } = await bukaHapus();
+    ketik(isian, "PT Maju Jaya");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Batal" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Hapus PT Sinar Niaga" }));
+    expect((screen.getByLabelText("Ketik nama organisasi untuk menghapus") as HTMLInputElement).value).toBe("");
+    expect(api.deleteOrganization).not.toHaveBeenCalled();
+  });
+
+  it("Hapus gagal: dialog tetap terbuka dengan pesannya; tidak bisa terkirim dua kali", async () => {
+    let tolak: (e: Error) => void = () => {};
+    api.deleteOrganization.mockReturnValue(new Promise((_, reject) => (tolak = reject)));
+    const { dialog, isian, tombol } = await bukaHapus();
+    ketik(isian, "PT Maju Jaya");
+    fireEvent.click(tombol);
+    fireEvent.submit(isian.form!);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(api.deleteOrganization).toHaveBeenCalledTimes(1);
+    expect(within(dialog).getByRole("button", { name: "Menghapus…" })).toBeTruthy();
+    tolak(new Error("Server sedang bermasalah."));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("Server sedang bermasalah.");
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });

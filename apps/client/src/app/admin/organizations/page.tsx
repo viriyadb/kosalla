@@ -6,9 +6,14 @@ import { Building2 } from "lucide-react";
 import { getOrganizations, createOrganization, deleteOrganization, updateOrganization } from "@/lib/organizations";
 import { PageHead, StatCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
 import { SlideOver } from "@/components/admin/SlideOver";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { onest } from "@/lib/fonts";
 
 type Org = { id: number; name: string };
+
+/** Huruf besar/kecil dan spasi berlebih tidak dihitung saat mencocokkan nama. */
+const samakan = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
 export default function OrganizationsPage() {
   const [orgs, setOrgs] = useState<Org[]>([]);
@@ -25,6 +30,13 @@ export default function OrganizationsPage() {
   // ubah di tempat
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingName, setEditingName] = useState("");
+
+  // hapus: nama organisasi harus diketik dulu
+  const [deleting, setDeleting] = useState<Org | null>(null);
+  const [deleteName, setDeleteName] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const canDelete = !!deleting && !deleteBusy && samakan(deleteName) === samakan(deleting.name);
 
   async function load() {
     setOrgs(await getOrganizations());
@@ -79,22 +91,29 @@ export default function OrganizationsPage() {
     await reloadAfterChange();
   }
 
-  async function onDelete(org: Org) {
-    // Server menghapus permanen semua data milik organisasi (OrganizationController::purgeOrganization).
-    if (
-      !window.confirm(
-        `Hapus organisasi ${org.name}? Tindakan ini tidak bisa dibatalkan. Tiket, kontrak, produk, lokasi, cabang, dan akun pengguna organisasi ini ikut terhapus.`
-      )
-    )
-      return;
-    setError("");
+  function openDelete(org: Org) {
+    setDeleteName("");
+    setDeleteError("");
     setNotice("");
+    setDeleting(org);
+  }
+
+  // Server menghapus permanen semua data milik organisasi (OrganizationController::purgeOrganization).
+  async function onDelete() {
+    if (!deleting || !canDelete) return;
+    setDeleteError("");
+    setDeleteBusy(true);
     try {
-      await deleteOrganization(org.id);
+      await deleteOrganization(deleting.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal menghapus organisasi.");
+      setDeleteError(e instanceof Error ? e.message : "Gagal menghapus organisasi.");
       return;
+    } finally {
+      setDeleteBusy(false);
     }
+    setDeleting(null);
+    setError("");
+    setNotice(`Organisasi ${deleting.name} sudah dihapus.`);
     await reloadAfterChange();
   }
 
@@ -201,7 +220,7 @@ export default function OrganizationsPage() {
                           type="button"
                           className={cn(adminGhostBtn, "border-[var(--k-line)] text-[var(--k-signal)] hover:bg-red-50")}
                           aria-label={`Hapus ${org.name}`}
-                          onClick={() => onDelete(org)}
+                          onClick={() => openDelete(org)}
                         >
                           Hapus
                         </button>
@@ -245,6 +264,61 @@ export default function OrganizationsPage() {
           />
         </Field>
       </SlideOver>
+
+      <Dialog open={!!deleting} onOpenChange={(open) => !open && !deleteBusy && setDeleting(null)}>
+        {deleting ? (
+          // Dialog dirender di luar AdminShell: tema dan hurufnya dipasang lagi di sini.
+          <DialogContent
+            className={cn("portal-theme sm:max-w-md", onest.variable)}
+            style={{ background: "#fff" }}
+            showCloseButton={false}
+          >
+            <DialogHeader>
+              <DialogTitle className="break-words leading-snug">Hapus organisasi {deleting.name}?</DialogTitle>
+              <DialogDescription className="text-[var(--k-muted)]">
+                Tiket, balasan, lampiran, kontrak, produk, lokasi, cabang, dan akun pengguna organisasi ini ikut terhapus dan
+                tidak bisa dikembalikan.
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void onDelete();
+              }}
+            >
+              <Field label="Ketik nama organisasi untuk menghapus" htmlFor="org-delete-name">
+                <input
+                  id="org-delete-name"
+                  className={adminInput}
+                  placeholder={deleting.name}
+                  autoComplete="off"
+                  value={deleteName}
+                  onChange={(e) => setDeleteName(e.target.value)}
+                  disabled={deleteBusy}
+                />
+              </Field>
+              {deleteError ? (
+                <p role="alert" className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {deleteError}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" className={adminGhostBtn} onClick={() => setDeleting(null)} disabled={deleteBusy}>
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className={cn(adminPrimaryBtn, "bg-red-700 hover:bg-red-800 disabled:opacity-50")}
+                  disabled={!canDelete}
+                >
+                  {deleteBusy ? "Menghapus…" : "Hapus permanen"}
+                </button>
+              </div>
+            </form>
+          </DialogContent>
+        ) : null}
+      </Dialog>
     </>
   );
 }
