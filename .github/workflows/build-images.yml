@@ -78,6 +78,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=https://api.kosalla.viriyadb.com
             NEXT_PUBLIC_API_BASE_URL=https://api.kosalla.viriyadb.com/api
+            NEXT_PUBLIC_RECAPTCHA_SITE_KEY=${{ vars.NEXT_PUBLIC_RECAPTCHA_SITE_KEY }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
