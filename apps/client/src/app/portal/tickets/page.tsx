@@ -1,24 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Ticket as TicketIcon, CheckCircle2, Timer } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
-import { cn } from "@/lib/utils";
-import { formatDurationShort } from "@/lib/dashboard";
-
-type Ticket = {
-  id: number;
-  ticket_number: string;
-  subject: string;
-  status: string;
-  created_at: string;
-  first_response_at?: string | null;
-  priority?: string | null;
-  inventory_item?: { id: number; name: string } | null;
-  inventory_item_name?: string | null;
-  category?: string | null;
-};
+import { ReportPdfDialog } from "@/components/portal/ReportPdfDialog";
+import CustomerTicketList from "@/components/portal/tickets/CustomerTicketList";
+import StaffTicketList, { type StaffTicketRow as Ticket } from "@/components/portal/tickets/StaffTicketList";
+import type { ListStage } from "@/lib/portal-tickets";
+import { useClientSession } from "@/hooks/useClientSession";
 
 type Paginated<T> = {
   data: T[];
@@ -28,66 +16,48 @@ type Paginated<T> = {
   total: number;
   organization?: { id: number; name: string };
   organizations?: Array<{ id: number; name: string }>;
+  /** tahun yang punya tiket di cakupan organisasi terpilih, menurun */
+  years?: number[];
+  /** hitungan seluruh tiket yang cocok (organisasi + tahun), tidak terpotong per_page */
+  stage_counts?: { berjalan: number; selesai: number; semua: number };
 };
 
-function fmtDate(iso: string) {
-  try {
-    return new Date(iso).toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return iso;
-  }
+/** Jeda setelah ketikan terakhir di kotak cari sebelum daftar dimuat ulang. */
+const SEARCH_DELAY_MS = 300;
+
+type MeUser = { master_role_id?: number | null; master_role?: string | null };
+
+/** Export PDF (fitur 6) hanya untuk superadmin & staf Viriya. */
+function canExportPdf(me: MeUser | null): boolean {
+  const id = Number(me?.master_role_id ?? 0);
+  const name = String(me?.master_role ?? "").toLowerCase();
+  return id === 1 || id === 2 || name === "superadmin" || name === "viriyastaff";
 }
 
-function StatusBadge({ status }: { status: string }) {
-  const s = status?.toLowerCase();
-  const cls =
-    s === "closed"
-      ? "bg-red-100 text-red-700"
-      : s === "open"
-      ? "bg-green-100 text-green-700"
-      : s === "pending"
-      ? "bg-yellow-100 text-yellow-700"
-      : "bg-blue-100 text-blue-700";
+/** Customer: "Tiket saya" gaya Lacak tiket (redesign §6.4); staf: daftar tiket gaya baru (SPEC 2026-12-28). */
+export default function TicketHistoryPage() {
+  const { loading, user } = useClientSession();
+  if (loading) return <p className="text-sm text-[var(--k-muted)]">Memuat…</p>;
+  const role = Number(user?.master_role_id);
+  if (role === 3) return <CustomerTicketList />;
+  if (role === 1 || role === 2) return <StaffTickets />;
+  // Sesi gagal dimuat atau peran tak dikenal: jangan jatuh ke tampilan staf (SLA/PIC bukan untuk customer).
   return (
-    <span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", cls)}>
-      • {status}
-    </span>
-  );
-}
-
-function StatCard({
-  icon,
-  iconBg,
-  iconColor,
-  value,
-  label,
-}: {
-  icon: React.ReactNode;
-  iconBg: string;
-  iconColor: string;
-  value: string;
-  label: string;
-}) {
-  return (
-    <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", iconBg, iconColor)}>
-        {icon}
-      </div>
-      <div>
-        <p className="text-3xl font-extrabold leading-tight text-slate-900">{value}</p>
-        <p className="text-sm text-slate-500">{label}</p>
-      </div>
+    <div role="alert" className="flex flex-wrap items-center gap-4 py-6">
+      <p className="text-sm text-[var(--k-signal)]">Sesi tidak bisa dimuat. Muat ulang halaman ini.</p>
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        className="inline-flex min-h-11 items-center rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-petrol)]"
+      >
+        Muat ulang
+      </button>
     </div>
   );
 }
 
-export default function TicketHistoryPage() {
-  const router = useRouter();
-
+/** Data dan saringan daftar tiket staf; tampilannya di StaffTicketList. */
+function StaffTickets() {
   const [loading, setLoading] = useState(true);
   const [statsLoading, setStatsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -96,14 +66,17 @@ export default function TicketHistoryPage() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [perPage, setPerPage] = useState(10);
+  const [totalRows, setTotalRows] = useState(0);
+  const [perPage, setPerPage] = useState(25);
 
   // Filters
   const [q, setQ] = useState("");
-  const [activeTab, setActiveTab] = useState<"all" | "open" | "closed">("all");
+  const [activeTab, setActiveTab] = useState<ListStage>("semua");
   const [orgId, setOrgId] = useState<number | "">("");
   const [orgName, setOrgName] = useState("-");
   const [orgOptions, setOrgOptions] = useState<Array<{ id: number; name: string }>>([]);
+  const [year, setYear] = useState<number | "">(""); // "" = semua tahun
+  const [yearOptions, setYearOptions] = useState<number[]>([]);
 
   // Stats (from full ticket list)
   const [statsData, setStatsData] = useState<{
@@ -111,25 +84,43 @@ export default function TicketHistoryPage() {
     closed: number;
     avgResponseMs: number | null;
   }>({ open: 0, closed: 0, avgResponseMs: null });
+  // Angka gagal dimuat: tampilkan strip, jangan angka dari pilihan sebelumnya.
+  const [statsFailed, setStatsFailed] = useState(false);
 
-  const didInitRef = useRef(false);
+  // Export PDF report (fitur 6)
+  const [canExport, setCanExport] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
+
+  // Kata cari terbaru (dibaca saat permintaan dikirim) dan jeda ketikan yang masih berjalan.
+  const searchRef = useRef("");
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Nomor permintaan terakhir: jawaban lama yang datang terlambat diabaikan.
+  const statsSeqRef = useRef(0);
+  const listSeqRef = useRef(0);
 
   // Load stats from full ticket list untuk org yang sedang dipilih.
   // PENTING: kirim org_id supaya kartu & tab counts sinkron dengan tabel,
   // bukan nyangkut di organisasi pribadi user (relevan untuk viriyastaff).
-  async function loadStats(org?: number | "") {
+  async function loadStats(org?: number | "", yr?: number | "") {
     const _orgId = org !== undefined ? org : orgId;
+    const _year = yr !== undefined ? yr : year;
+    const seq = ++statsSeqRef.current;
     setStatsLoading(true);
     try {
       const qs = new URLSearchParams();
       qs.set("per_page", "500");
       if (_orgId !== "") qs.set("org_id", String(_orgId));
+      if (_year !== "") qs.set("year", String(_year));
 
       const json = await apiFetch<Paginated<Ticket>>(`/portal/tickets?${qs.toString()}`);
+      if (seq !== statsSeqRef.current) return;
       const all: Ticket[] = json?.data ?? [];
 
-      const open = all.filter((t) => t.status?.toLowerCase() !== "closed").length;
-      const closed = all.filter((t) => t.status?.toLowerCase() === "closed").length;
+      // API memotong per_page ke 100, jadi Open/Closed diambil dari hitungan API;
+      // menghitung baris hanya cadangan bila hitungan itu tidak dikirim.
+      const counts = json?.stage_counts;
+      const open = counts ? counts.berjalan : all.filter((t) => t.status?.toLowerCase() !== "closed").length;
+      const closed = counts ? counts.selesai : all.filter((t) => t.status?.toLowerCase() === "closed").length;
 
       let totalMs = 0;
       let count = 0;
@@ -149,23 +140,36 @@ export default function TicketHistoryPage() {
         closed,
         avgResponseMs: count > 0 ? totalMs / count : null,
       });
-    } catch {}
-    setStatsLoading(false);
+      setStatsFailed(false);
+    } catch {
+      if (seq === statsSeqRef.current) setStatsFailed(true);
+    }
+    if (seq === statsSeqRef.current) setStatsLoading(false);
   }
 
   // Load paginated ticket table — accepts explicit params to avoid stale closure issues
   async function loadTickets(opts: {
-    tab?: "all" | "open" | "closed";
+    tab?: ListStage;
     page?: number;
     rows?: number;
-    search?: string;
     org?: number | "";
+    year?: number | "";
   } = {}) {
     const _tab = opts.tab ?? activeTab;
-    const _page = opts.page ?? currentPage;
+    let _page = opts.page ?? currentPage;
     const _perPage = opts.rows ?? perPage;
-    const _q = opts.search ?? q;
+    const _q = searchRef.current;
     const _orgId = opts.org !== undefined ? opts.org : orgId;
+    const _year = opts.year !== undefined ? opts.year : year;
+    const seq = ++listSeqRef.current;
+
+    if (searchTimerRef.current) {
+      // Kata cari baru belum sempat dimuat: ikut permintaan ini, mulai dari halaman 1.
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+      _page = 1;
+      setCurrentPage(1);
+    }
 
     setLoading(true);
     setError("");
@@ -173,13 +177,28 @@ export default function TicketHistoryPage() {
       const qs = new URLSearchParams();
       qs.set("per_page", String(_perPage));
       qs.set("page", String(_page));
-      if (_tab !== "all") qs.set("status", _tab);
+      if (_tab !== "semua") qs.set("stage", _tab);
       if (_q.trim()) qs.set("q", _q.trim());
       if (_orgId !== "") qs.set("org_id", String(_orgId));
+      if (_year !== "") qs.set("year", String(_year));
 
       const json = await apiFetch<Paginated<Ticket>>(`/portal/tickets?${qs.toString()}`);
+      if (seq !== listSeqRef.current) return;
+
+      const years = json?.years ?? [];
+      setYearOptions(years);
+      if (_year !== "" && !years.includes(_year)) {
+        // Tahun terpilih tidak ada di organisasi ini: kembali ke "Semua tahun" dan muat ulang.
+        setYear("");
+        setCurrentPage(1);
+        loadTickets({ ...opts, year: "", page: 1 });
+        loadStats(_orgId, "");
+        return;
+      }
+
       setTickets(json?.data ?? []);
       setTotalPages(json?.last_page ?? 1);
+      setTotalRows(json?.total ?? json?.data?.length ?? 0);
 
       const activeOrg = json?.organization ?? null;
       const orgs = json?.organizations ?? [];
@@ -194,286 +213,127 @@ export default function TicketHistoryPage() {
         setOrgName("-");
       }
     } catch (e: any) {
-      setError(e?.message ?? "Gagal memuat tiket");
+      if (seq === listSeqRef.current) setError(e?.message ?? "Gagal memuat tiket");
     } finally {
-      setLoading(false);
+      if (seq === listSeqRef.current) setLoading(false);
     }
   }
 
+  // Ganti tahun: daftar kembali ke halaman 1, angka dan hitungan tab ikut tahun yang sama.
+  function handleYearChange(next: number | "") {
+    setYear(next);
+    setCurrentPage(1);
+    loadTickets({ year: next, page: 1 });
+    loadStats(orgId, next);
+  }
+
+  // Ganti organisasi: "" = semua organisasi (lintas-org untuk viriyastaff).
+  function handleOrganizationChange(next: number | "") {
+    setOrgId(next);
+    setCurrentPage(1);
+    loadTickets({ org: next, page: 1 });
+    loadStats(next);
+  }
+
+  function handlePageChange(next: number) {
+    setCurrentPage(next);
+    loadTickets({ page: next });
+  }
+
+  // Jumlah baris berubah: mulai lagi dari halaman 1 supaya tidak jatuh di halaman kosong.
+  function handlePerPageChange(rows: number) {
+    setPerPage(rows);
+    setCurrentPage(1);
+    loadTickets({ rows, page: 1 });
+  }
+
+  // Cari di server, dari halaman 1 (lihat loadTickets), setelah ketikan berhenti sejenak.
+  function handleSearchChange(next: string) {
+    setQ(next);
+    searchRef.current = next;
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => loadTickets(), SEARCH_DELAY_MS);
+  }
+
   // Tab change: reset page to 1 and reload immediately with new tab
-  function handleTabChange(tab: "all" | "open" | "closed") {
+  function handleTabChange(tab: ListStage) {
     setActiveTab(tab);
     setCurrentPage(1);
     loadTickets({ tab, page: 1 });
   }
 
+  // Peran user: tombol Unduh PDF hanya untuk superadmin & staf Viriya.
+  useEffect(() => {
+    let alive = true;
+    apiFetch<{ user: MeUser }>("/auth/me")
+      .then((res) => alive && setCanExport(canExportPdf(res?.user ?? null)))
+      .catch(() => alive && setCanExport(false));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // Init: load stats + tickets in parallel
   useEffect(() => {
-    Promise.all([loadStats(), loadTickets()]).finally(() => {
-      didInitRef.current = true;
-    });
+    loadStats();
+    loadTickets();
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!didInitRef.current) return;
-    // orgId === "" = "All Organizations" → tetap fetch (lintas-org untuk viriyastaff)
-    loadTickets({ org: orgId });
-    loadStats(orgId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orgId]);
-
-  useEffect(() => {
-    if (!didInitRef.current) return;
-    loadTickets({ page: currentPage, rows: perPage });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage, perPage]);
-
-  // Client-side search filter
-  const filtered = useMemo(() => {
-    const qq = q.trim().toLowerCase();
-    return tickets.filter((t) => {
-      if (!qq) return true;
-      return (
-        t.subject?.toLowerCase().includes(qq) ||
-        String(t.id).includes(qq) ||
-        t.ticket_number?.toLowerCase().includes(qq)
-      );
-    });
-  }, [tickets, q]);
-
-  // Tab counts (from stats data)
-  const tabCounts = {
-    all: statsData.open + statsData.closed,
-    open: statsData.open,
-    closed: statsData.closed,
-  };
-
   return (
-    <div className="space-y-5">
-      {/* 3 Stat Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard
-          icon={<TicketIcon className="size-5" />}
-          iconBg="bg-teal-50"
-          iconColor="text-teal-600"
-          value={statsLoading ? "…" : String(statsData.open)}
-          label="Open Tickets"
+    <>
+      <StaffTicketList
+        rows={tickets}
+        loading={loading}
+        error={error}
+        onRetry={() => {
+          loadTickets();
+          if (statsFailed) loadStats();
+        }}
+        stats={statsData}
+        statsLoading={statsLoading}
+        statsFailed={statsFailed}
+        stage={activeTab}
+        onStageChange={handleTabChange}
+        organizations={orgOptions}
+        organizationId={orgId}
+        organizationName={orgName}
+        onOrganizationChange={handleOrganizationChange}
+        years={yearOptions}
+        year={year}
+        onYearChange={handleYearChange}
+        search={q}
+        onSearchChange={handleSearchChange}
+        page={currentPage}
+        lastPage={totalPages}
+        total={totalRows}
+        perPage={perPage}
+        pageRows={tickets.length}
+        onPageChange={handlePageChange}
+        onPerPageChange={handlePerPageChange}
+        canExport={canExport}
+        onExport={() => setPdfOpen(true)}
+        onReload={() => loadTickets()}
+      />
+
+      {canExport && (
+        <ReportPdfDialog
+          open={pdfOpen}
+          onOpenChange={setPdfOpen}
+          organizations={
+            orgOptions.length > 0
+              ? orgOptions
+              : orgId !== "" && orgName !== "-"
+              ? [{ id: orgId, name: orgName }]
+              : []
+          }
+          defaultOrganizationId={orgId}
         />
-        <StatCard
-          icon={<CheckCircle2 className="size-5" />}
-          iconBg="bg-rose-50"
-          iconColor="text-rose-500"
-          value={statsLoading ? "…" : String(statsData.closed)}
-          label="Closed"
-        />
-        <StatCard
-          icon={<Timer className="size-5" />}
-          iconBg="bg-sky-50"
-          iconColor="text-sky-600"
-          value={statsLoading ? "…" : formatDurationShort(statsData.avgResponseMs)}
-          label="Avg. Response"
-        />
-      </div>
-
-      {/* Search + Org filter + Refresh */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:flex-wrap">
-            <input
-              className="w-full md:w-[280px] lg:w-[360px] rounded-lg border border-slate-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all placeholder-slate-400"
-              placeholder="Search by Ticket #, Subject..."
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-
-            {orgOptions.length > 0 ? (
-              <select
-                className="w-full md:w-[200px] rounded-lg border border-slate-300 px-4 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition-all"
-                value={orgId === "" ? "" : String(orgId)}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setOrgId(val ? Number(val) : "");
-                }}
-              >
-                <option value="">All Organizations</option>
-                {orgOptions.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              orgName !== "-" && (
-                <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 font-medium">
-                  🏢 {orgName}
-                </div>
-              )
-            )}
-          </div>
-
-          <button
-            type="button"
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-60"
-            onClick={() => loadTickets()}
-            disabled={loading}
-          >
-            ↻ Refresh
-          </button>
-        </div>
-      </div>
-
-      {/* Ticket table card */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        {/* Tabs + per-page */}
-        <div className="border-b border-slate-200 px-5 pt-4 pb-0 flex items-end justify-between gap-4">
-          <div className="flex gap-1">
-            {(["all", "open", "closed"] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => handleTabChange(tab)}
-                className={cn(
-                  "flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px",
-                  activeTab === tab
-                    ? "border-teal-600 text-teal-700"
-                    : "border-transparent text-slate-500 hover:text-slate-700"
-                )}
-              >
-                <span className="capitalize">{tab === "all" ? "All" : tab === "open" ? "Open" : "Closed"}</span>
-                {!statsLoading && (
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-0.5 text-xs font-semibold",
-                      activeTab === tab
-                        ? "bg-teal-100 text-teal-700"
-                        : "bg-slate-100 text-slate-500"
-                    )}
-                  >
-                    {tabCounts[tab]}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-
-          {tickets.length > 0 && (
-            <div className="flex items-center gap-2 pb-2">
-              <label htmlFor="tickets-per-page" className="text-xs text-slate-500">Show</label>
-              <select
-                id="tickets-per-page"
-                className="rounded border border-slate-300 px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-teal-500"
-                value={perPage}
-                onChange={(e) => setPerPage(Number(e.target.value))}
-              >
-                {[10, 20, 50, 100].map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-
-        {error && (
-          <div className="p-4 text-sm text-red-700 bg-red-50 border-b border-red-200">
-            ⚠️ {error}
-          </div>
-        )}
-
-        {loading ? (
-          <div className="p-10 text-center text-sm text-slate-400">Memuat tiket...</div>
-        ) : filtered.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-400">
-            <div className="mb-2 text-3xl">📭</div>
-            Belum ada tiket.
-          </div>
-        ) : (
-          <div className="overflow-auto">
-            <table className="min-w-full text-sm">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <tr>
-                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Ticket ID</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Subject</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Status</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Priority</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Item</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wide">Created</th>
-                  <th className="px-5 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((t) => (
-                  <tr
-                    key={t.id}
-                    className="border-t border-slate-100 hover:bg-slate-50 cursor-pointer transition-colors"
-                    onClick={() => router.push(`/portal/tickets/${t.id}`)}
-                  >
-                    <td className="px-5 py-3.5 font-mono text-xs font-semibold text-slate-600">
-                      {t.ticket_number}
-                    </td>
-                    <td className="px-5 py-3.5 font-medium text-slate-900 max-w-[200px] truncate">
-                      {t.subject}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <StatusBadge status={t.status} />
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-600">
-                      {t.priority ? (
-                        <span
-                          className={cn(
-                            "inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                            t.priority?.toLowerCase() === "high"
-                              ? "bg-red-100 text-red-700"
-                              : t.priority?.toLowerCase() === "medium"
-                              ? "bg-yellow-100 text-yellow-700"
-                              : "bg-slate-100 text-slate-600"
-                          )}
-                        >
-                          {t.priority}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400 italic text-xs">—</span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-600 text-xs">
-                      {t.inventory_item?.name ??
-                        t.inventory_item_name ??
-                        t.category ?? (
-                          <span className="text-slate-400 italic">—</span>
-                        )}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-500 text-xs whitespace-nowrap">
-                      {fmtDate(t.created_at)}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <span className="text-slate-400 text-base">›</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Pagination */}
-        {!loading && totalPages > 1 && (
-          <div className="border-t border-slate-200 bg-slate-50 px-5 py-3 flex items-center justify-center gap-1.5">
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-              <button
-                key={page}
-                className={cn(
-                  "px-3 py-1.5 rounded-lg text-sm font-medium transition-all",
-                  currentPage === page
-                    ? "bg-teal-600 text-white shadow-sm"
-                    : "border border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
-                )}
-                onClick={() => setCurrentPage(page)}
-              >
-                {page}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+    </>
   );
 }

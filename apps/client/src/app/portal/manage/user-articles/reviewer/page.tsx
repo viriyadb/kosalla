@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import PageTitle from "@/components/portal/PageTitle";
 import { apiFetch } from "@/lib/api";
 import { useClientSession } from "@/hooks/useClientSession";
 
@@ -13,6 +14,14 @@ type Row = {
 };
 
 type Paginated<T> = { data: T[] };
+
+function fmtDate(iso?: string | null) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return "-";
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+
+const SECONDARY = "inline-flex min-h-11 items-center justify-center rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)] disabled:opacity-60";
 
 const ENDPOINTS = {
   queue: [
@@ -38,7 +47,7 @@ async function apiFetchFirst<T>(paths: string[], options?: RequestInit) {
       lastErr = e;
     }
   }
-  throw lastErr ?? new Error("No endpoint matched");
+  throw lastErr ?? new Error("Permintaan gagal. Coba lagi.");
 }
 
 export default function ReviewerQueuePage() {
@@ -54,29 +63,29 @@ export default function ReviewerQueuePage() {
       const json = await apiFetchFirst<Paginated<Row>>(ENDPOINTS.queue, { method: "GET" });
       setRows(json?.data ?? []);
     } catch (e: any) {
-      setError(e?.message ?? "Gagal load reviewer queue (cek ENDPOINTS.queue)");
+      setError(e?.message ?? "Gagal memuat antrean tinjauan.");
     } finally {
       setLoading(false);
     }
   }
 
   async function approve(id: number) {
-    if (!confirm("Approve artikel ini?")) return;
+    if (!confirm("Setujui artikel ini?")) return;
     try {
       await apiFetchFirst(ENDPOINTS.approve(id), { method: "POST" });
       await load();
     } catch (e: any) {
-      alert(e?.message ?? "Gagal approve");
+      alert(e?.message ?? "Gagal menyetujui artikel.");
     }
   }
 
   async function reject(id: number) {
-    if (!confirm("Reject artikel ini?")) return;
+    if (!confirm("Tolak artikel ini?")) return;
     try {
       await apiFetchFirst(ENDPOINTS.reject(id), { method: "POST" });
       await load();
     } catch (e: any) {
-      alert(e?.message ?? "Gagal reject");
+      alert(e?.message ?? "Gagal menolak artikel.");
     }
   }
 
@@ -88,44 +97,38 @@ export default function ReviewerQueuePage() {
 
   if (!perms.canReview) {
     return (
-      <main className="p-6">
-        <div className="mx-auto max-w-3xl rounded-xl border bg-white p-6">
-          <h1 className="text-lg font-semibold">Unauthorized</h1>
-          <p className="mt-2 text-sm text-slate-600">Reviewer Queue hanya untuk can_review=true.</p>
+      <div>
+        <div className="max-w-3xl rounded-xl border bg-white p-6">
+          <h1 className="text-lg font-semibold">Anda tidak punya akses ke halaman ini</h1>
+          <p className="mt-2 text-sm text-slate-600">Halaman ini hanya untuk peninjau artikel.</p>
           <Link
             href="/portal/manage/user-articles"
             className="mt-4 inline-flex rounded-lg border bg-white px-3 py-2 text-sm hover:bg-slate-50"
           >
-            Back
+            Kembali
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="p-6">
-      <div className="mx-auto max-w-6xl space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">Reviewer Queue</h1>
-            <p className="text-sm text-slate-600">Approve/Reject hanya untuk reviewer.</p>
-          </div>
-          <div className="flex gap-2">
-            <Link
-              href="/portal/manage/user-articles"
-              className="rounded-lg border bg-white px-3 py-2 text-sm hover:bg-slate-50"
-            >
-              Back
-            </Link>
-            <button
-              className="rounded-lg border bg-white px-3 py-2 text-sm hover:bg-slate-50"
-              onClick={load}
-            >
-              Refresh
-            </button>
-          </div>
-        </div>
+    <div>
+      <div className="max-w-[1040px] space-y-5">
+        <PageTitle
+          title="Antrean tinjauan"
+          subtitle="Artikel yang menunggu Anda setujui atau tolak."
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Link href="/portal/manage/user-articles" className={SECONDARY}>
+                Kembali
+              </Link>
+              <button type="button" className={SECONDARY} onClick={load}>
+                Muat ulang
+              </button>
+            </div>
+          }
+        />
 
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -135,22 +138,22 @@ export default function ReviewerQueuePage() {
 
         <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
           <div className="border-b px-4 py-3 text-sm font-semibold">
-            Need Review ({rows.length})
+            {rows.length} artikel menunggu tinjauan
           </div>
 
           {loading ? (
-            <div className="p-6 text-sm text-slate-600">Loading...</div>
+            <div className="p-6 text-sm text-slate-600">Memuat…</div>
           ) : rows.length === 0 ? (
-            <div className="p-6 text-sm text-slate-600">Tidak ada artikel untuk direview.</div>
+            <div className="p-6 text-sm text-slate-600">Tidak ada artikel yang menunggu tinjauan.</div>
           ) : (
             <div className="w-full overflow-auto">
               <table className="min-w-[980px] w-full text-sm">
                 <thead className="bg-slate-50 text-slate-700">
                   <tr>
-                    <th className="text-left px-4 py-3">Title</th>
-                    <th className="text-left px-4 py-3">Author</th>
-                    <th className="text-left px-4 py-3">Updated</th>
-                    <th className="text-right px-4 py-3">Action</th>
+                    <th className="text-left px-4 py-3">Judul</th>
+                    <th className="text-left px-4 py-3">Penulis</th>
+                    <th className="text-left px-4 py-3">Diperbarui</th>
+                    <th className="text-right px-4 py-3">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -158,26 +161,26 @@ export default function ReviewerQueuePage() {
                     <tr key={r.id} className="border-t hover:bg-slate-50">
                       <td className="px-4 py-3 font-medium">{r.title}</td>
                       <td className="px-4 py-3">{r.author_email ?? "-"}</td>
-                      <td className="px-4 py-3">{r.updated_at ?? "-"}</td>
+                      <td className="px-4 py-3">{fmtDate(r.updated_at)}</td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex gap-2">
                           <Link
                             href={`/portal/manage/user-articles/${r.id}`}
                             className="rounded-lg border bg-white px-3 py-1.5 text-xs hover:bg-slate-50"
                           >
-                            View
+                            Lihat
                           </Link>
                           <button
                             className="rounded-lg border bg-white px-3 py-1.5 text-xs hover:bg-slate-50"
                             onClick={() => reject(r.id)}
                           >
-                            Reject
+                            Tolak
                           </button>
                           <button
                             className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs text-white hover:bg-slate-800"
                             onClick={() => approve(r.id)}
                           >
-                            Approve
+                            Setujui
                           </button>
                         </div>
                       </td>
@@ -189,6 +192,6 @@ export default function ReviewerQueuePage() {
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

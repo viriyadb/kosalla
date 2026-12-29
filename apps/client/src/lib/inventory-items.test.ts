@@ -36,6 +36,18 @@ describe("lib/inventory-items", () => {
     );
   });
 
+  it.each([
+    ["getInventoryItemsByOrg", () => getInventoryItemsByOrg(3)],
+    ["getMasterProducts", () => getMasterProducts()],
+  ])("%s memuat semua halaman", async (_nama, panggil) => {
+    global.fetch = vi.fn(async (url: string) => {
+      const page = Number(new URL(url).searchParams.get("page") ?? 1);
+      return { ok: true, status: 200, json: async () => ({ data: [{ id: page }], current_page: page, last_page: 2 }) };
+    }) as unknown as typeof fetch;
+
+    expect((await panggil()).data).toEqual([{ id: 1 }, { id: 2 }]);
+  });
+
   it("createInventoryItem POSTs to the org path with payload", async () => {
     const fetchMock = mockFetch({ data: { id: 2 } });
 

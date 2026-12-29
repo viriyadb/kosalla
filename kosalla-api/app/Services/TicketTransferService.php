@@ -27,7 +27,8 @@ class TicketTransferService
     /**
      * ID team yang saat ini menangani tiket.
      * - Jika ticket.team_group_id terisi → pakai itu.
-     * - Selain itu → team(s) di mana handler (assigned_to) jadi team-lead aktif.
+     * - Selain itu → team(s) di mana handler (assigned_to) jadi team-lead aktif,
+     *   hanya yang di-attach ke organisasi tiket, urut id.
      *
      * @return array<int,int>
      */
@@ -41,11 +42,17 @@ class TicketTransferService
             return [];
         }
 
+        // Hanya tim yang di-attach ke organisasi tiket, urut id (hasil pasti:
+        // elemen pertama = divisi utama tiket lama).
         return DB::table('team_group_user')
-            ->where('user_id', $ticket->assigned_to)
-            ->where('role', 'team-lead')
-            ->where('is_active', true)
-            ->pluck('team_group_id')
+            ->join('organization_team_groups', 'organization_team_groups.team_group_id', '=', 'team_group_user.team_group_id')
+            ->where('organization_team_groups.organization_id', $ticket->organization_id)
+            ->where('team_group_user.user_id', $ticket->assigned_to)
+            ->where('team_group_user.role', 'team-lead')
+            ->where('team_group_user.is_active', true)
+            ->orderBy('team_group_user.team_group_id')
+            ->distinct()
+            ->pluck('team_group_user.team_group_id')
             ->map(fn ($id) => (int) $id)
             ->all();
     }
@@ -67,6 +74,7 @@ class TicketTransferService
 
     /**
      * Apakah $user berwenang melempar $ticket?
+     * - tiket internal: tidak pernah, tim tujuannya hanya satu (RND).
      * - superadmin (1): boleh (pola internal).
      * - viriyastaff (2): harus team-lead aktif di salah satu team penanganan
      *   saat ini (lihat currentHandlingTeamIds).
@@ -74,6 +82,10 @@ class TicketTransferService
      */
     public function canTransfer(User $user, Ticket $ticket): bool
     {
+        if ($ticket->is_internal) {
+            return false;
+        }
+
         $roleId = (int) $user->master_role_id;
 
         if ($roleId === 1) {

@@ -48,13 +48,16 @@ export async function POST(req: Request) {
     String(form.get("requested_date") ?? "");
   if (reqDate) fd.set("requested_resolution_date", reqDate);
 
+  // Backend hanya low|normal|high. Huruf besar/kecil tidak dibedakan: halaman Buat tiket
+  // mengirim huruf kecil, klien lama huruf besar ("Urgent"/"Critical" = high).
   const priorityMap: Record<string, string> = {
-    Low: "low",
-    Normal: "normal",
-    High: "high",
-    Urgent: "high", // backend hanya low|normal|high
+    low: "low",
+    normal: "normal",
+    high: "high",
+    urgent: "high",
+    critical: "high",
   };
-  const priority = priorityMap[String(form.get("priority") ?? "Normal")] || "normal";
+  const priority = priorityMap[String(form.get("priority") ?? "").trim().toLowerCase()] || "normal";
   fd.set("priority", priority);
 
   const inventoryItemId = form.get("inventory_item_id");
@@ -94,10 +97,25 @@ export async function POST(req: Request) {
 
   const project = String(form.get("project") ?? "");
   if (project) fd.set("project", project);
+  // Paket penugasan (fitur 12): proyek dari data proyek organisasi.
+  const projectId = String(form.get("project_id") ?? "");
+  if (projectId) fd.set("project_id", projectId);
   const customer = String(form.get("customer") ?? "");
   if (customer) fd.set("customer", customer);
   const severity = String(form.get("severity") ?? "");
   if (severity) fd.set("severity", severity);
+
+  // Asisten AI (G4 fitur 23): percakapan sebelum tiket ikut ditautkan.
+  const assistantConversationId = String(form.get("assistant_conversation_id") ?? "");
+  if (assistantConversationId) fd.set("assistant_conversation_id", assistantConversationId);
+
+  // Lampiran yang sudah terunggah lebih dulu (fitur 8 Persentase upload):
+  // ditautkan Laravel di transaksi yang sama dengan pembuatan tiket.
+  form
+    .getAll("upload_ids[]")
+    .map((v) => String(v).trim())
+    .filter(Boolean)
+    .forEach((id) => fd.append("upload_ids[]", id));
 
   // Create ticket
   const ticketRes = await fetch(`${API_BASE}/portal/tickets`, {
@@ -135,7 +153,14 @@ export async function POST(req: Request) {
 
   const uploadJson = await uploadRes.json().catch(() => null);
   if (!uploadRes.ok) {
-    return NextResponse.json(uploadJson ?? { message: "Upload failed" }, { status: uploadRes.status });
+    // ⚠️ Tiket SUDAH terbuat di atas. Jangan return status gagal —
+    // kalau gagal, FE akan meng-enable tombol & user submit lagi => tiket duplikat.
+    // Anggap tiket sukses (201) tapi sertakan attachment_warning agar FE bisa
+    // memberi tahu user untuk upload ulang di halaman detail tiket.
+    const warn =
+      uploadJson?.message ||
+      "Tiket berhasil dibuat, tetapi lampiran gagal diupload. Silakan upload ulang di halaman detail tiket.";
+    return NextResponse.json({ ...ticketJson, attachment_warning: warn }, { status: 201 });
   }
 
   return NextResponse.json({ ...ticketJson, attachments: uploadJson?.attachments }, { status: 201 });

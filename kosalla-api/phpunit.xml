@@ -19,6 +19,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_LOCALE" value="id" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
@@ -27,9 +28,15 @@
         <env name="DB_DATABASE" value="kosalla_test" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
+        <!-- Server AI selalu palsu di test, apa pun isi .env lokal (G4 §6). -->
+        <env name="AI_DRIVER" value="fake" force="true"/>
+        <env name="AI_PROVIDER" value="vllm" force="true"/>
+        <env name="AI_DOCLING_URL" value="" force="true"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Captcha klik: test default tanpa secret (dilewati); CaptchaTest mengisi secret sendiri. "(empty)" karena putenv("X=") di Windows menghapus variabel. -->
+        <env name="RECAPTCHA_SECRET_KEY" value="(empty)" force="true"/>
     </php>
 </phpunit>

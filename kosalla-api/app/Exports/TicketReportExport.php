@@ -22,7 +22,7 @@ class TicketReportExport implements WithMultipleSheets
         private Organization $organization,
         private Collection $tickets,
         private array $summary,        // TicketSlaService::summary()
-        private array $perTicketSla,   // [ticket_id => ['duration_ms'=>..,'sla_status'=>..]]
+        private array $perTicketSla,   // [ticket_id => ['duration_ms'=>..,'sla_status'=>..,'duration_manual'=>..]]
         private ?string $from,
         private ?string $to,
         private ?string $status,

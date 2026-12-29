@@ -18,6 +18,7 @@ class UpdateTeamGroupRequest extends FormRequest
             'is_active'         => ['nullable', 'boolean'],
             'organization_id'   => ['nullable', 'integer', 'exists:organizations,id'],
             'handles_category'  => ['nullable', 'string', 'max:100'],
+            'is_internal_target' => ['nullable', 'boolean'],
         ];
     }
 }

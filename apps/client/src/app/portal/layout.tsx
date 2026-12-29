@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { PortalShell } from "@/components/portal/PortalShell";
 import PortalPopupsClient from "./PortalPopupsClient";
+import { sessionRedirect } from "@/lib/session-redirect";
 
 function asObj(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" ? (v as Record<string, unknown>) : null;
@@ -123,8 +124,11 @@ export default async function PortalLayout({
     cache: "no-store",
   });
 
-  if (meRes.status === 401) redirect("/login?next=%2Fportal");
-  if (!meRes.ok) redirect("/login?next=%2Fportal");
+  if (!meRes.ok) {
+    // Akun dinonaktifkan saat sedang login → login menampilkan pesannya (revisi T15).
+    const body = await meRes.json().catch(() => null);
+    redirect(sessionRedirect(meRes.status, body, "/portal"));
+  }
 
   const me = (await meRes.json().catch(() => ({}))) as unknown;
 

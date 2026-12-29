@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\ExcludeInternalTickets;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,6 +37,7 @@ class Ticket extends Model
         'error_code',
         'severity',
         'project',
+        'project_id',
         'customer',
         'complete_ps',
         'schedule_comment',
@@ -42,16 +45,66 @@ class Ticket extends Model
         'resolved_at',
         'closed_at',
         'closed_by',
+        'assigned_at',
+        'assignment_waiting_since',
+        'is_internal',
+        'master_product_id',
+        'work_minutes',
+        'work_date',
+        'work_note',
+        'work_by',
+        'work_at',
+    ];
+
+    /**
+     * Jam pengerjaan hanya untuk staf, lewat TicketWorkHoursService::payload().
+     * Relasi workBy ikut disembunyikan: terserialisasi sebagai "work_by".
+     */
+    protected $hidden = [
+        'work_minutes',
+        'work_date',
+        'work_note',
+        'work_by',
+        'work_at',
+        'workBy',
     ];
 
     protected $casts = [
+        'is_internal' => 'boolean',
         'requested_resolution_date' => 'date',
         'expected_date' => 'date',
         'complete_ps' => 'boolean',
         'resolved_at' => 'datetime',
         'closed_at' => 'datetime',
         'last_activity_at' => 'datetime',
+        'assigned_at' => 'datetime',
+        'assignment_waiting_since' => 'datetime',
+        'work_minutes' => 'integer',
+        'work_date' => 'date',
+        'work_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope(new ExcludeInternalTickets());
+    }
+
+    /** Hanya tiket internal (ke tim tujuan internal / RND). */
+    public function scopeInternal(Builder $query): Builder
+    {
+        return $query->withoutGlobalScope(ExcludeInternalTickets::class)->where('is_internal', true);
+    }
+
+    /**
+     * {ticket} di route tetap menemukan tiket internal; siapa boleh membuka
+     * diputuskan TicketAccessService::canView di controller.
+     */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        return static::withoutGlobalScope(ExcludeInternalTickets::class)
+            ->where($field ?? $this->getRouteKeyName(), $value)
+            ->first();
+    }
 
     public function organization(): BelongsTo
     {
@@ -78,6 +131,12 @@ class Ticket extends Model
         return $this->belongsTo(User::class, 'closed_by');
     }
 
+    /** Pengisi terakhir jam pengerjaan. */
+    public function workBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'work_by');
+    }
+
     public function teamGroup(): BelongsTo
     {
         return $this->belongsTo(TeamGroup::class, 'team_group_id');
@@ -86,6 +145,12 @@ class Ticket extends Model
     public function inventoryItem(): BelongsTo
     {
         return $this->belongsTo(InventoryItem::class, 'inventory_item_id');
+    }
+
+    /** Riwayat tiket (fitur 11), urut kronologis. */
+    public function events(): HasMany
+    {
+        return $this->hasMany(TicketEvent::class)->orderBy('created_at')->orderBy('id');
     }
 
     public function attachments(): HasMany

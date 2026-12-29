@@ -28,6 +28,8 @@ class TicketTransferServiceTest extends ApiTestCase
     {
         $org = Organization::factory()->create();
         $teamA = TeamGroup::factory()->create(['is_active' => true]);
+        // Tim penanganan turunan hanya dihitung bila di-attach ke org tiket.
+        $org->teamGroups()->attach($teamA->id);
         $lead = $this->makeLead($teamA);
 
         $ticket = Ticket::factory()->create([
@@ -74,6 +76,8 @@ class TicketTransferServiceTest extends ApiTestCase
     {
         $org = Organization::factory()->create();
         $teamA = TeamGroup::factory()->create(['is_active' => true]);
+        // Tim penanganan turunan hanya dihitung bila di-attach ke org tiket.
+        $org->teamGroups()->attach($teamA->id);
         $lead = $this->makeLead($teamA);
 
         $ticket = Ticket::factory()->create([

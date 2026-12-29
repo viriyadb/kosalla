@@ -17,6 +17,12 @@ class TeamGroup extends Model
         'is_active',
         'organization_id',
         'handles_category',
+        'is_internal_target',
+    ];
+
+    protected $casts = [
+        'is_active'          => 'boolean',
+        'is_internal_target' => 'boolean',
     ];
 
     public function organization(): BelongsTo

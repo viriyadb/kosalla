@@ -104,7 +104,7 @@ export default function PortalPopupsClient({ enabled = true }: { enabled?: boole
   const title =
     current.type === "announcement"
       ? current.title
-      : `Kontrak akan habis (${current.alert_type})`;
+      : "Kontrak akan habis";
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4">
@@ -123,10 +123,10 @@ export default function PortalPopupsClient({ enabled = true }: { enabled?: boole
             <div className="text-sm text-slate-800 space-y-2">
               <div>
                 Kontrak <b>{current.contract_number}</b> akan berakhir pada{" "}
-                <b>{new Date(current.end_date).toLocaleDateString()}</b>.
+                <b>{new Date(current.end_date).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</b>.
               </div>
               <div>
-                Sisa hari: <b>{current.days_left}</b>
+                Sisa <b>{current.days_left} hari</b> lagi. Hubungi Viriya untuk memperpanjang.
               </div>
             </div>
           )}
@@ -134,7 +134,7 @@ export default function PortalPopupsClient({ enabled = true }: { enabled?: boole
 
         <div className="px-5 py-4 border-t border-slate-200 flex justify-end gap-2 bg-white">
           <button
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            className="min-h-11 rounded-[10px] bg-[var(--k-petrol,#0e4a4f)] px-5 text-sm font-semibold text-white hover:opacity-90"
             onClick={onOk}
           >
             OK

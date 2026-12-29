@@ -21,6 +21,9 @@ jobs:
       # URL publik produksi (frontend memanggil API ini dari browser)
       NEXT_PUBLIC_API_BASE_URL: "https://api.kosalla.viriyadb.com/api"
       NEXT_PUBLIC_API_URL: "https://api.kosalla.viriyadb.com"
+      # Captcha klik: site key Google reCAPTCHA v2 (bukan rahasia) dari repository variable.
+      # Kosong = captcha tidak tampil; pasangannya RECAPTCHA_SECRET_KEY di .env API server.
+      NEXT_PUBLIC_RECAPTCHA_SITE_KEY: ${{ vars.RECAPTCHA_SITE_KEY }}
       # --- diisi dari GitHub Secrets ---
       SSH_HOST: ${{ secrets.SSH_HOST }}
       SSH_PORT: ${{ secrets.SSH_PORT }}

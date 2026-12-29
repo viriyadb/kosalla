@@ -9,6 +9,14 @@ import {
   PlusCircle,
   BookOpen,
   ListChecks,
+  ClipboardList,
+  UserCheck,
+  Share2,
+  Building2,
+  Timer,
+  FileStack,
+  MessagesSquare,
+  TrendingUp,
   User,
   Menu,
   X,
@@ -20,39 +28,66 @@ import { cn } from "@/lib/utils";
 import { logout } from "@/lib/auth";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 import { useClientSession } from "@/hooks/useClientSession";
+import NotificationBell from "@/components/portal/NotificationBell";
+import FloatingAssistant from "@/components/assistant/FloatingAssistant";
+import { onest } from "@/lib/fonts";
+import { getMyTickets } from "@/lib/my-tickets";
 
 const COLLAPSE_KEY = "kosalla_portal_sidebar_collapsed";
 
 interface NavItem {
   label: string;
+  /** Label untuk staf bila berbeda (mis. "Tiket" vs "Tiket saya"). */
+  staffLabel?: string;
   href: string;
   staffHref?: string;
+  /** Angka kecil di menu (redesign): jumlah tiket dipegang / menunggu distribusi. */
+  badge?: "mine" | "distribution";
   icon: React.ElementType;
   exact?: boolean;
   hideForStaff?: boolean;
   requiresCreate?: boolean;
+  /** Hanya staf Viriya (superadmin/viriyastaff). */
+  staffOnly?: boolean;
+  /** Hanya Team Lead atau superadmin (paket penugasan, fitur 10). */
+  leadOnly?: boolean;
+  /** Hanya PM proyek aktif (paket penugasan, fitur 12). */
+  pmOnly?: boolean;
+  /** Hanya superadmin dan CEO (SLA dua arah, fitur 18). */
+  slaOnly?: boolean;
 }
 
 const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
   {
-    section: "PORTAL",
+    section: "MENU",
     items: [
-      { label: "Dashboard", href: "/portal", icon: LayoutDashboard, exact: true },
-      { label: "Tickets", href: "/portal/tickets", icon: Ticket },
+      { label: "Beranda", href: "/portal", icon: LayoutDashboard, exact: true },
+      { label: "Tiket saya", staffLabel: "Tiket", href: "/portal/tickets", icon: Ticket },
+      { label: "Tiket Saya", href: "/portal/my-tickets", icon: ClipboardList, staffOnly: true, badge: "mine" },
+      { label: "Ketersediaan PIC", href: "/portal/availability", icon: UserCheck, leadOnly: true },
+      { label: "Distribusi Tiket", href: "/portal/distribution", icon: Share2, pmOnly: true, badge: "distribution" },
+      { label: "Tiket Internal", href: "/portal/internal-tickets", icon: Building2, staffOnly: true },
+      { label: "Penilaian SLA", href: "/portal/sla", icon: Timer, slaOnly: true },
+      // Dokumen sumber AI (G4 fitur 27): semua staf melihat dokumen timnya.
+      { label: "Dokumen AI", href: "/portal/ai-documents", icon: FileStack, staffOnly: true },
+      // Asisten AI (G4 fitur 23): percakapan customer organisasi tim.
+      { label: "Percakapan Asisten", href: "/portal/assistant-conversations", icon: MessagesSquare, staffOnly: true },
+      // Topik masalah terbanyak (G4 fitur 25).
+      { label: "Topik masalah", href: "/portal/ai-topics", icon: TrendingUp, staffOnly: true },
       {
-        label: "Create Ticket",
+        label: "Buat tiket",
         href: "/portal/tickets/new",
         icon: PlusCircle,
         hideForStaff: true,
       },
       {
-        label: "Knowledge Base",
+        label: "Pengetahuan",
         href: "/portal/tutorial",
         staffHref: "/portal/manage/tutorial",
         icon: BookOpen,
       },
       {
-        label: "Wizard Knowledge Base",
+        label: "Wizard Pengetahuan",
         href: "/portal/manage/tutorial/wizard",
         icon: ListChecks,
         requiresCreate: true,
@@ -60,8 +95,8 @@ const PORTAL_SECTIONS: Array<{ section: string; items: NavItem[] }> = [
     ],
   },
   {
-    section: "ACCOUNT",
-    items: [{ label: "Profile", href: "/portal/profile", icon: User }],
+    section: "AKUN",
+    items: [{ label: "Profil", href: "/portal/profile", icon: User }],
   },
 ];
 
@@ -76,15 +111,24 @@ function initials(name: string): string {
   );
 }
 
-function getPageInfo(pathname: string): { breadcrumb: string; title: string } {
-  if (pathname === "/portal") return { breadcrumb: "Portal", title: "Dashboard" };
-  if (pathname === "/portal/tickets") return { breadcrumb: "Portal", title: "Ticket History" };
-  if (pathname.startsWith("/portal/tickets/new")) return { breadcrumb: "Portal / Tickets", title: "Create a New Ticket" };
-  if (/^\/portal\/tickets\/\d+/.test(pathname)) return { breadcrumb: "Portal / Ticket History", title: "Ticket Detail" };
-  if (pathname === "/portal/profile") return { breadcrumb: "Portal", title: "Profile" };
-  if (pathname.startsWith("/portal/manage/tutorial")) return { breadcrumb: "Portal", title: "Knowledge Base" };
-  if (pathname.startsWith("/portal/tutorial")) return { breadcrumb: "Portal", title: "Knowledge Base" };
-  if (pathname.startsWith("/portal/manage")) return { breadcrumb: "Portal", title: "Manage" };
+export function getPageInfo(pathname: string): { breadcrumb: string; title: string } {
+  if (pathname === "/portal") return { breadcrumb: "Portal", title: "Beranda" };
+  if (pathname === "/portal/tickets") return { breadcrumb: "Portal", title: "Tiket" };
+  if (pathname.startsWith("/portal/tickets/new")) return { breadcrumb: "Portal / Tiket", title: "Buat tiket" };
+  if (/^\/portal\/tickets\/\d+/.test(pathname)) return { breadcrumb: "Portal / Tiket", title: "Detail tiket" };
+  if (pathname === "/portal/my-tickets") return { breadcrumb: "Portal", title: "Tiket Saya" };
+  if (pathname === "/portal/availability") return { breadcrumb: "Portal", title: "Ketersediaan PIC" };
+  if (pathname === "/portal/distribution") return { breadcrumb: "Portal", title: "Distribusi Tiket" };
+  if (pathname === "/portal/sla") return { breadcrumb: "Portal", title: "Penilaian SLA" };
+  if (pathname === "/portal/internal-tickets") return { breadcrumb: "Portal", title: "Tiket Internal" };
+  if (pathname.startsWith("/portal/internal-tickets/new")) return { breadcrumb: "Portal / Tiket Internal", title: "Buat tiket internal" };
+  if (pathname === "/portal/ai-documents") return { breadcrumb: "Portal", title: "Dokumen AI" };
+  if (pathname === "/portal/assistant-conversations") return { breadcrumb: "Portal", title: "Percakapan Asisten" };
+  if (pathname === "/portal/ai-topics") return { breadcrumb: "Portal", title: "Topik masalah" };
+  if (pathname === "/portal/profile") return { breadcrumb: "Portal", title: "Profil" };
+  if (pathname.startsWith("/portal/manage/tutorial")) return { breadcrumb: "Portal", title: "Pengetahuan" };
+  if (pathname.startsWith("/portal/tutorial")) return { breadcrumb: "Portal", title: "Pengetahuan" };
+  if (pathname.startsWith("/portal/manage")) return { breadcrumb: "Portal", title: "Kelola" };
   return { breadcrumb: "Portal", title: "Portal" };
 }
 
@@ -103,11 +147,27 @@ export function PortalShell({
 }: PortalShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { perms } = useClientSession();
+  const { perms, user } = useClientSession();
+  const canManageAvailability = Number(user?.master_role_id) === 1 || Boolean(user?.is_team_lead);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const [counts, setCounts] = useState<{ mine: number; distribution: number }>({ mine: 0, distribution: 0 });
+
+  // Angka kecil di menu staf: tiket dipegang + antrean distribusi PM; diperbarui tiap pindah halaman.
+  useEffect(() => {
+    if (!isStaff) return;
+    let alive = true;
+    Promise.resolve(getMyTickets())
+      .then((l) => {
+        if (alive && l) setCounts({ mine: l.held?.length ?? 0, distribution: l.awaitingDistribution?.count ?? 0 });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isStaff, pathname]);
 
   // restore + persist desktop collapse preference
   useEffect(() => {
@@ -154,7 +214,7 @@ export function PortalShell({
     !/^\/portal\/tickets\/\d+/.test(pathname);
 
   return (
-    <div className="flex min-h-screen bg-[#f5f6f8]">
+    <div className={cn("portal-theme flex min-h-screen", onest.variable)}>
       {/* ---- Sidebar ---- */}
       <aside
         className={cn(
@@ -215,11 +275,19 @@ export function PortalShell({
                 {section.items.map((item) => {
                   if (item.hideForStaff && isStaff) return null;
                   if (item.requiresCreate && !perms.canCreate) return null;
+                  if (item.staffOnly && !isStaff) return null;
+                  if (item.leadOnly && !(isStaff && canManageAvailability)) return null;
+                  if (item.pmOnly && !(isStaff && Boolean(user?.is_pm))) return null;
+                  if (item.slaOnly && !(isStaff && Boolean(user?.can_see_sla))) return null;
                   const href =
                     item.staffHref && isStaff ? item.staffHref : item.href;
+                  // Customer punya menu "Buat tiket" sendiri, jadi "Tiket saya" tidak ikut menyala di sana.
+                  const ownedByCreateMenu =
+                    !isStaff && item.href === "/portal/tickets" && isActive("/portal/tickets/new");
                   const active =
-                    isActive(item.href, item.exact) ||
-                    (item.staffHref ? isActive(item.staffHref) : false);
+                    !ownedByCreateMenu &&
+                    (isActive(item.href, item.exact) ||
+                      (item.staffHref ? isActive(item.staffHref) : false));
                   const Icon = item.icon;
 
                   return (
@@ -228,6 +296,7 @@ export function PortalShell({
                       href={href}
                       onClick={() => setMobileOpen(false)}
                       title={collapsed ? item.label : undefined}
+                      aria-current={active ? "page" : undefined}
                       className={cn(
                         "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                         collapsed && "lg:justify-center lg:px-0",
@@ -244,7 +313,20 @@ export function PortalShell({
                             : "text-slate-400 group-hover:text-slate-600"
                         )}
                       />
-                      <span className={cn(collapsed && "lg:hidden")}>{item.label}</span>
+                      <span className={cn("flex-1", collapsed && "lg:hidden")}>
+                        {isStaff && item.staffLabel ? item.staffLabel : item.label}
+                      </span>
+                      {item.badge && counts[item.badge] > 0 && " "}
+                      {item.badge && counts[item.badge] > 0 && (
+                        <span
+                          className={cn(
+                            "rounded-full bg-[var(--k-marigold)] px-1.5 text-[11px] font-bold leading-[18px] text-white",
+                            collapsed && "lg:hidden"
+                          )}
+                        >
+                          {counts[item.badge]}
+                        </span>
+                      )}
                     </Link>
                   );
                 })}
@@ -271,7 +353,7 @@ export function PortalShell({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-900">{userName}</p>
                   <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                    {isStaff ? "Viriya Staff" : "Customer Staff"}
+                    {isStaff ? "Staf Viriya" : "Customer"}
                   </p>
                 </div>
               </div>
@@ -352,10 +434,13 @@ export function PortalShell({
             <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
               {breadcrumb}
             </p>
-            <h1 className="truncate text-base font-bold leading-tight text-slate-900">
+            <p data-testid="topbar-title" className="truncate text-base font-bold leading-tight text-slate-900">
               {title}
-            </h1>
+            </p>
           </div>
+
+          {/* Lonceng notifikasi (fitur 16) */}
+          <NotificationBell />
 
           {showCreateTicket && (
             <button
@@ -363,7 +448,7 @@ export function PortalShell({
               className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
             >
               <span className="text-base font-bold leading-none">+</span>{" "}
-              Create Ticket
+              Buat tiket
             </button>
           )}
         </header>
@@ -371,6 +456,9 @@ export function PortalShell({
         {/* Page content */}
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+
+      {/* Asisten AI (G4 fitur 23): hanya customer; tampil bila AI nyala untuk organisasinya. */}
+      {!isStaff && <FloatingAssistant />}
     </div>
   );
 }

@@ -30,7 +30,7 @@ class DataTiketSheet implements FromArray, WithTitle, WithEvents, WithColumnWidt
     private const GREEN = '16A34A';
     private const GRAY  = '6B7280';
     private const MUTED = '9CA3AF';
-    private const LAST_COL = 'J';
+    private const LAST_COL = 'K';
 
     public function __construct(
         private Collection $tickets,
@@ -50,7 +50,7 @@ class DataTiketSheet implements FromArray, WithTitle, WithEvents, WithColumnWidt
         $rows[] = [
             'No. Tiket', 'Subjek', 'Status', 'Prioritas',
             'Dibuat', 'Ditutup', 'Durasi', 'Status SLA',
-            'Pembuat', 'Penutup',
+            'Pembuat', 'Penutup', 'Durasi diisi manual',
         ];
 
         foreach ($this->tickets as $t) {
@@ -66,6 +66,7 @@ class DataTiketSheet implements FromArray, WithTitle, WithEvents, WithColumnWidt
                 $this->slaLabel($sla['sla_status'] ?? null),
                 $t->creator?->name ?? '—',
                 $t->closedBy?->name ?? '—',
+                ($sla['duration_manual'] ?? false) ? 'Ya' : '',
             ];
         }
 
@@ -74,7 +75,7 @@ class DataTiketSheet implements FromArray, WithTitle, WithEvents, WithColumnWidt
 
     public function columnWidths(): array
     {
-        return ['A' => 22, 'B' => 35, 'C' => 12, 'D' => 11, 'E' => 18, 'F' => 18, 'G' => 12, 'H' => 14, 'I' => 18, 'J' => 18];
+        return ['A' => 22, 'B' => 35, 'C' => 12, 'D' => 11, 'E' => 18, 'F' => 18, 'G' => 12, 'H' => 14, 'I' => 18, 'J' => 18, 'K' => 22];
     }
 
     public function registerEvents(): array
@@ -106,8 +107,8 @@ class DataTiketSheet implements FromArray, WithTitle, WithEvents, WithColumnWidt
                     $sheet->getStyle("B{$dataStart}:B{$dataEnd}")
                         ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
 
-                    // Status, Prioritas, tanggal, durasi, SLA → center
-                    foreach (['C', 'D', 'E', 'F', 'G', 'H'] as $col) {
+                    // Status, Prioritas, tanggal, durasi, SLA, durasi manual → center
+                    foreach (['C', 'D', 'E', 'F', 'G', 'H', 'K'] as $col) {
                         $sheet->getStyle("{$col}{$dataStart}:{$col}{$dataEnd}")
                             ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
                     }

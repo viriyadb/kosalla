@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
+use App\Services\TicketAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -33,24 +34,30 @@ class TicketAttachmentController extends Controller
 
     /**
      * Tenant guard:
-     * - superadmin/viriyastaff boleh cross-org
+     * - superadmin/viriyastaff: aturan yang sama dengan daftar/detail tiket
+     *   (TicketAccessService::canView; viriyastaff hanya org yang timnya di-attach)
      * - custstaff wajib 1 org
      */
     private function guardTenant(Request $request, Ticket $ticket)
     {
         $user = $request->user();
         if (!$user) {
-            return response()->json(['message' => 'Unauthorized'], 401);
+            return response()->json(['message' => 'Sesi Anda sudah berakhir. Silakan masuk lagi.'], 401);
         }
 
         $role = $this->roleName($user);
         $isInternal = $this->isInternalStaffById($user) || $this->isInternalStaffByName($role);
 
-        // ✅ internal staff boleh akses lintas org
-        if ($isInternal) return null;
+        if ($isInternal) {
+            return app(TicketAccessService::class)->canView($user, $ticket)
+                ? null
+                : response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
+        }
 
-        if (!$user?->organization_id || (int)$ticket->organization_id !== (int)$user->organization_id) {
-            return response()->json(['message' => 'Forbidden'], 403);
+        // Tiket internal (ke RND) tidak pernah boleh dibuka customer.
+        if ($ticket->is_internal
+            || !$user?->organization_id || (int)$ticket->organization_id !== (int)$user->organization_id) {
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
         return null;
     }
@@ -119,7 +126,7 @@ class TicketAttachmentController extends Controller
 
             $rows = [];
             foreach ($validated['files'] as $file) {
-                $path = $file->store("tickets/{$ticket->id}/attachments", 'public');
+                $path = $file->store("tickets/{$ticket->id}/attachments", TicketAttachment::DISK);
 
                 $rows[] = TicketAttachment::create([
                     'ticket_id' => $ticket->id,
@@ -168,15 +175,17 @@ class TicketAttachmentController extends Controller
         if (($role === 'custstaff' || (int)$user->master_role_id === 3) && $attachment->ticket_comment_id) {
             $attachment->loadMissing('comment:id,is_internal');
             if ($attachment->comment && (bool)$attachment->comment->is_internal) {
-                return response()->json(['message' => 'Forbidden'], 403);
+                return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
             }
         }
 
-        if (!Storage::disk('public')->exists($attachment->path)) {
-            return response()->json(['message' => 'File not found'], 404);
+        // Revisi R3: privat dulu, lalu file lama di disk public.
+        $disk = TicketAttachment::diskFor((string) $attachment->path);
+        if ($disk === null) {
+            return response()->json(['message' => 'File tidak ditemukan. Mungkin sudah dihapus.'], 404);
         }
 
-        return Storage::disk('public')->download($attachment->path, $attachment->original_name);
+        return Storage::disk($disk)->download($attachment->path, $attachment->original_name);
     }
 
     private function formatAttachment(Ticket $ticket, TicketAttachment $a): array

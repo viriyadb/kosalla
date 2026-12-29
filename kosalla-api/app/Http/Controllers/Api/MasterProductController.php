@@ -46,6 +46,8 @@ class MasterProductController extends Controller
             'is_active' => ['nullable', 'boolean'],
             // Team PIC (mapping 1:1) — TANPA exists: (integritas app-layer).
             'team_group_id' => ['nullable', 'integer'],
+            // Produk milik Viriya (pilihan form Tiket Internal ke RND).
+            'is_internal_product' => ['nullable', 'boolean'],
         ]);
 
         if (array_key_exists('team_group_id', $data) && $data['team_group_id'] !== null
@@ -54,6 +56,7 @@ class MasterProductController extends Controller
         }
 
         $data['is_active'] = $request->boolean('is_active', true);
+        $data['is_internal_product'] = $request->boolean('is_internal_product');
 
         return response()->json(
             MasterProduct::create($data),
@@ -70,6 +73,7 @@ class MasterProductController extends Controller
             // Team PIC (mapping 1:1) — TANPA exists: (integritas app-layer).
             // null = lepas mapping ("belum diset").
             'team_group_id' => ['sometimes', 'nullable', 'integer'],
+            'is_internal_product' => ['sometimes', 'boolean'],
         ]);
 
         if ($request->has('team_group_id') && $request->input('team_group_id') !== null

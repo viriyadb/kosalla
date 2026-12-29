@@ -11,6 +11,7 @@ use App\Models\TicketComment;
 use App\Models\User;
 use App\Notifications\TicketCreatedNotification;
 use App\Services\NotificationRecipientService;
+use App\Services\Assignment\TicketAssignmentService;
 use App\Services\TicketSlaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ class TicketController extends Controller
     {
         $user = $request->user();
         if (!$user?->organization_id) {
-            return response()->json(['message' => 'User belum punya organization'], 422);
+            return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);
         }
 
         $perPage = (int) $request->query('per_page', 20);
@@ -58,8 +59,8 @@ class TicketController extends Controller
         if ($request->filled('q')) {
             $keyword = (string) $request->input('q');
             $q->where(function ($w) use ($keyword) {
-                $w->where('ticket_number', 'like', "%{$keyword}%")
-                  ->orWhere('subject', 'like', "%{$keyword}%");
+                $w->where('ticket_number', 'like', \App\Support\Like::contains($keyword))
+                  ->orWhere('subject', 'like', \App\Support\Like::contains($keyword));
             });
         }
 
@@ -141,6 +142,7 @@ class TicketController extends Controller
             $row = $sla->forTicket($t, $now);
             $t->setAttribute('duration_ms', $row['duration_ms']);
             $t->setAttribute('sla_status', $row['sla_status']);
+            $t->setAttribute('duration_manual', $row['duration_manual']);
             return $t;
         });
 
@@ -234,14 +236,16 @@ class TicketController extends Controller
     {
         $user = $request->user();
         if (!$user?->organization_id) {
-            return response()->json(['message' => 'User belum punya organization'], 422);
+            return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422);
         }
 
         // ✅ buat ticket di transaction, tapi kirim email setelah commit
-        $ticket = DB::transaction(function () use ($request, $user) {
+        $assignment = app(TicketAssignmentService::class);
+
+        $ticket = DB::transaction(function () use ($request, $user, $assignment) {
             $ticketNumber = $this->generateTicketNumber($user->organization_id);
 
-            return Ticket::create([
+            $ticket = Ticket::create([
                 'organization_id' => $user->organization_id,
                 'location_id' => $user->location_id,
                 'created_by' => $user->id,
@@ -261,20 +265,16 @@ class TicketController extends Controller
 
                 'status' => 'open',
             ]);
+
+            // Riwayat + divisi dari produk + PIC otomatis (paket penugasan).
+            $assignment->assignOnCreate($ticket, $user);
+
+            return $ticket;
         });
 
-        // EMAIL NOTIF: kirim ke member tim yang di-attach ke organisasi tiket,
-        // plus creator. (organisation_attach_teams — tidak lagi pakai routing service.)
+        // EMAIL NOTIF: sama dengan portal (PIC saja di sisi Viriya).
         $service = app(NotificationRecipientService::class);
-        $ticket->loadMissing(['assignee:id,name,email']);
-
-        $recipients = $service
-            ->getRecipientsForTicket($ticket) // broadcast org + team
-            ->push($user)              // creator
-            ->push($ticket->assignee)  // handler/assigned_to (eksplisit)
-            ->filter(fn ($u) => $u && !empty($u->email))
-            ->unique('id')
-            ->values();
+        $recipients = $service->newTicketRecipients($ticket, $user);
 
         $service->logDispatch(TicketCreatedNotification::class, $ticket, $recipients, 'ticket.create');
         Notification::send($recipients, new TicketCreatedNotification($ticket));
@@ -299,7 +299,7 @@ class TicketController extends Controller
         $user = $request->user();
 
         if (!$user?->organization_id || $ticket->organization_id !== $user->organization_id) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $ticket->load([
@@ -345,14 +345,14 @@ class TicketController extends Controller
     {
         // Pertahanan berlapis: route sudah di grup admin, tegakkan lagi role di sini.
         if ((int) $request->user()?->master_role_id !== 1) {
-            return response()->json(['message' => 'Forbidden: hanya superadmin yang boleh menghapus permanen'], 403);
+            return response()->json(['message' => 'Hanya superadmin yang boleh menghapus permanen.'], 403);
         }
 
         $ticketId = $ticket->id;
         $ticket->forceDelete();
 
         return response()->json([
-            'message' => 'Ticket dihapus permanen',
+            'message' => 'Tiket dihapus permanen.',
             'id' => $ticketId,
         ]);
     }

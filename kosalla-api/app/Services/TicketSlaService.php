@@ -15,12 +15,13 @@ use Illuminate\Support\Collection;
  *
  * Aturan penting (sengaja ditiru apa adanya dari FE):
  * - isClosed ditentukan dari STATUS (== 'closed'), BUKAN dari closed_at.
- * - Durasi closed   = closed_at - created_at (butuh keduanya valid).
+ * - Durasi closed   = jam pengerjaan (work_minutes) bila diisi dan tiket bukan internal;
+ *   selain itu closed_at - created_at (butuh keduanya valid).
  * - Durasi non-closed = now - created_at.
  * - within  : closed & durasi <= target.
  * - breached: (closed & durasi > target) ATAU (non-closed & elapsed > target, strict).
- * - closed tanpa closed_at: durasi null, tidak dihitung ke avg/within/breached.
- * - avg     = durationSum / resolvedCount, resolvedCount = closed-dengan-closed_at saja.
+ * - closed tanpa closed_at dan tanpa jam pengerjaan: durasi null, tidak dihitung ke avg/within/breached.
+ * - avg     = durationSum / resolvedCount, resolvedCount = closed yang punya durasi.
  * - slaPct  = round(within / resolvedCount * 100), basis resolvedCount.
  */
 class TicketSlaService
@@ -48,10 +49,31 @@ class TicketSlaService
         return $dt ? (int) $dt->getTimestampMs() : null;
     }
 
+    /** Tiket closed dinilai dari jam pengerjaan yang diisi staf, bukan dari jam tutup. */
+    private function usesWorkMinutes(Ticket $ticket): bool
+    {
+        return $this->normalizeStatus($ticket->status) === 'closed'
+            && $ticket->work_minutes !== null
+            && !$ticket->is_internal;
+    }
+
+    /** Durasi tiket CLOSED: jam pengerjaan bila dipakai, selain itu closed_at - created_at. */
+    private function closedDurationMs(Ticket $ticket): ?int
+    {
+        if ($this->usesWorkMinutes($ticket)) {
+            return $ticket->work_minutes * 60_000;
+        }
+
+        $createdMs = $this->epochMs($ticket->created_at);
+        $closedMs  = $this->epochMs($ticket->closed_at);
+
+        return $closedMs !== null && $createdMs !== null ? $closedMs - $createdMs : null;
+    }
+
     /**
      * Metrik SLA untuk SATU tiket.
      *
-     * @return array{duration_ms: ?int, pending: bool, breached: bool, sla_status: string, is_closed: bool}
+     * @return array{duration_ms: ?int, pending: bool, breached: bool, sla_status: string, is_closed: bool, duration_manual: bool}
      */
     public function forTicket(Ticket $ticket, ?Carbon $now = null): array
     {
@@ -59,7 +81,6 @@ class TicketSlaService
 
         $isClosed  = $this->normalizeStatus($ticket->status) === 'closed';
         $createdMs = $this->epochMs($ticket->created_at);
-        $closedMs  = $this->epochMs($ticket->closed_at);
         $targetMs  = $this->targetMs();
 
         $durationMs = null;
@@ -68,11 +89,9 @@ class TicketSlaService
 
         if ($isClosed) {
             $pending = false;
-            if ($closedMs !== null && $createdMs !== null) {
-                $durationMs = $closedMs - $createdMs;
-                $breached = $durationMs > $targetMs; // within bila <= target
-            }
-            // closed tanpa closed_at → durasi null, tidak breached (data lama)
+            $durationMs = $this->closedDurationMs($ticket);
+            // within bila <= target; durasi null (data lama tanpa closed_at) → tidak breached
+            $breached = $durationMs !== null && $durationMs > $targetMs;
         } elseif ($createdMs !== null) {
             $durationMs = $this->epochMs($now) - $createdMs;
             $breached = $durationMs > $targetMs; // strict
@@ -87,6 +106,7 @@ class TicketSlaService
             'breached'    => $breached,
             'sla_status'  => $status,
             'is_closed'   => $isClosed,
+            'duration_manual' => $this->usesWorkMinutes($ticket),
         ];
     }
 
@@ -114,11 +134,10 @@ class TicketSlaService
             }
 
             $createdMs = $this->epochMs($t->created_at);
-            $closedMs  = $this->epochMs($t->closed_at);
 
             if ($isClosed) {
-                if ($closedMs !== null && $createdMs !== null) {
-                    $d = $closedMs - $createdMs;
+                $d = $this->closedDurationMs($t);
+                if ($d !== null) {
                     $resolvedCount++;
                     $durationSum += $d;
                     if ($d <= $targetMs) {

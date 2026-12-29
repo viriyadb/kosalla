@@ -1,11 +1,13 @@
 "use client";
 
+import { LIST_SURFACE } from "@/lib/surface";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Megaphone, Filter, List, Plus, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { PageHead, SectionCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
+import { fetchAllPages } from "@/lib/fetch-all-pages";
+import { PageHead, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
+import { cn } from "@/lib/utils";
 
 type Product = { id: number; name: string };
 type Paginated<T> = {
@@ -31,13 +33,6 @@ type Announcement = {
   updated_at: string;
 };
 
-type AdminProductsResponse = Product[] | { data?: Product[] };
-
-function parseProducts(json: AdminProductsResponse): Product[] {
-  if (Array.isArray(json)) return json;
-  return json?.data ?? [];
-}
-
 function fmtDayDate(ts?: string | null) {
   if (!ts) return "-";
   const d = new Date(ts);
@@ -48,6 +43,12 @@ function fmtDayDate(ts?: string | null) {
     month: "long",
     year: "numeric",
   }).format(d);
+}
+
+/** "24 Des 2026": tanggal saja, karena server selalu memakai awal dan akhir hari. */
+function fmtDate(ts: string | null) {
+  if (!ts) return "-";
+  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(new Date(ts));
 }
 
 function buildQuery(params: Record<string, any>) {
@@ -84,8 +85,7 @@ export default function AdminAnnouncementsPage() {
   async function loadProducts() {
     setLoadingProducts(true);
     try {
-      const json = await apiFetch<AdminProductsResponse>("/admin/master-products");
-      setProducts(parseProducts(json));
+      setProducts(await fetchAllPages<Product>("/admin/master-products"));
     } finally {
       setLoadingProducts(false);
     }
@@ -100,7 +100,7 @@ export default function AdminAnnouncementsPage() {
       // sync url
       router.replace(`/admin/announcements${queryString}`);
     } catch (e: any) {
-      setErr(e?.message || "Gagal load announcements");
+      setErr(e?.message || "Gagal memuat pengumuman.");
       setData(null);
     } finally {
       setLoading(false);
@@ -120,197 +120,178 @@ export default function AdminAnnouncementsPage() {
   const canPrev = (data?.current_page ?? 1) > 1;
   const canNext = (data?.current_page ?? 1) < (data?.last_page ?? 1);
 
-  async function onDelete(id: number) {
-    if (!confirm("Hapus announcement ini?")) return;
+  async function onDelete(a: Announcement) {
+    if (!window.confirm(`Hapus ${a.title}? Tindakan ini tidak bisa dibatalkan.`)) return;
+    setErr("");
     try {
-      await apiFetch(`/admin/announcements/${id}`, { method: "DELETE" });
+      await apiFetch(`/admin/announcements/${a.id}`, { method: "DELETE" });
       await load();
     } catch (e: any) {
-      alert(e?.message || "Gagal delete");
+      setErr(e?.message || "Gagal menghapus pengumuman.");
     }
   }
+
+  const rows = data?.data ?? [];
+  const filtered = !!q || !!scope || !!productId;
 
   return (
     <div className="space-y-6">
       <PageHead
-        icon={<Megaphone className="size-5" />}
-        title="Announcements"
-        subtitle="Pengumuman per produk · publish langsung"
+        title="Pengumuman"
+        subtitle="Pemberitahuan yang muncul saat customer membuka portal."
+        action={
+          <Link className={adminPrimaryBtn} href="/admin/announcements/new">
+            Buat pengumuman
+          </Link>
+        }
       />
 
       {err ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>
+        <div role="alert" className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {err}
+        </div>
       ) : null}
 
-      {/* Filter */}
-      <SectionCard
-        icon={<Filter className="size-4" />}
-        title="Filter"
-        action={
-          <div className="flex gap-2">
-            <button
-              className={adminGhostBtn}
-              onClick={() => {
+      {/* Saringan */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+        <Field label="Cari" htmlFor="announcement-search">
+          <input
+            id="announcement-search"
+            className={adminInput}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Judul atau isi pengumuman"
+          />
+        </Field>
+
+        <Field label="Untuk siapa" htmlFor="announcement-scope">
+          <select id="announcement-scope" className={adminInput} value={scope} onChange={(e) => setScope(e.target.value)}>
+            <option value="">Semua pengumuman</option>
+            <option value="global">Semua customer</option>
+            <option value="product">Customer produk tertentu</option>
+          </select>
+        </Field>
+
+        <Field label="Produk" htmlFor="announcement-product">
+          <select
+            id="announcement-product"
+            className={adminInput}
+            value={productId}
+            onChange={(e) => setProductId(e.target.value)}
+            disabled={loadingProducts}
+          >
+            <option value="">Semua produk</option>
+            {products.map((p) => (
+              <option key={p.id} value={String(p.id)}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <button
+          type="button"
+          className={adminGhostBtn}
+          onClick={() => {
+            setPage(1);
+            load().catch(() => {});
+          }}
+        >
+          Muat ulang
+        </button>
+      </div>
+
+      {/* Daftar */}
+      <div className={LIST_SURFACE}>
+        {loading || rows.length === 0 ? (
+          <p className="border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
+            {loading
+              ? "Memuat…"
+              : !data
+              ? "Daftar pengumuman belum bisa ditampilkan."
+              : filtered
+              ? "Tidak ada pengumuman yang cocok dengan saringan ini."
+              : "Belum ada pengumuman. Buat pengumuman pertama."}
+          </p>
+        ) : (
+          <ul>
+            {rows.map((a) => (
+              <li
+                key={a.id}
+                className="flex flex-col gap-3 border-b border-[var(--k-line)] py-4 lg:flex-row lg:items-center lg:gap-5"
+              >
+                <div className="min-w-0 lg:flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 break-words text-[15px] font-bold text-[var(--k-ink)]">{a.title}</span>
+                    <span
+                      className={cn(
+                        "inline-block rounded-full px-3 py-1 text-[13px] font-bold",
+                        a.scope === "global" ? "bg-slate-100 text-slate-700" : "bg-[var(--k-petrol-2)] text-[var(--k-petrol)]"
+                      )}
+                    >
+                      {a.scope === "global" ? "Semua customer" : a.product_name || "Produk tidak ditemukan"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-[var(--k-muted)]">{`Diterbitkan ${fmtDayDate(a.published_at || a.created_at)}`}</p>
+                </div>
+                <dl className="flex gap-6 text-sm">
+                  <div className="w-28">
+                    <dt className="text-[var(--k-muted)]">Mulai</dt>
+                    <dd className="text-[var(--k-ink)]">{fmtDate(a.starts_at)}</dd>
+                  </div>
+                  <div className="w-28">
+                    <dt className="text-[var(--k-muted)]">Berakhir</dt>
+                    <dd className="text-[var(--k-ink)]">{fmtDate(a.ends_at)}</dd>
+                  </div>
+                </dl>
+                <div className="flex flex-wrap gap-2">
+                  <Link className={adminGhostBtn} href={`/admin/announcements/${a.id}/edit`} aria-label={`Ubah ${a.title}`}>
+                    Ubah
+                  </Link>
+                  <button
+                    type="button"
+                    className={cn(adminGhostBtn, "border-[var(--k-line)] text-[var(--k-signal)] hover:bg-red-50")}
+                    aria-label={`Hapus ${a.title}`}
+                    onClick={() => onDelete(a)}
+                  >
+                    Hapus
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {data ? (
+        <div className="flex flex-col justify-between gap-3 text-sm text-[var(--k-muted)] md:flex-row md:items-center">
+          <p>{`Halaman ${data.current_page} dari ${data.last_page} · ${data.total} pengumuman`}</p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="announcements-per-page">Baris per halaman</label>
+            <select
+              id="announcements-per-page"
+              className={cn(adminInput, "w-auto")}
+              value={String(perPage)}
+              onChange={(e) => {
+                setPerPage(Number(e.target.value));
                 setPage(1);
-                load().catch(() => {});
               }}
             >
-              <RefreshCw className="size-3.5" />
-              Refresh
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+            </select>
+
+            <button type="button" className={adminGhostBtn} disabled={!canPrev} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+              Sebelumnya
             </button>
-            <Link className={adminPrimaryBtn} href="/admin/announcements/new">
-              <Plus className="size-4" />
-              Create
-            </Link>
+            <button type="button" className={adminGhostBtn} disabled={!canNext} onClick={() => setPage((p) => p + 1)}>
+              Berikutnya
+            </button>
           </div>
-        }
-      >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-          <div className="md:col-span-2">
-            <Field label="Search">
-              <input
-                className={adminInput}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Cari title/body..."
-              />
-            </Field>
-          </div>
-
-          <Field label="Scope">
-            <select className={adminInput} value={scope} onChange={(e) => setScope(e.target.value)}>
-              <option value="">All</option>
-              <option value="global">Global</option>
-              <option value="product">Product</option>
-            </select>
-          </Field>
-
-          <Field label="Product">
-            <select
-              className={adminInput}
-              value={productId}
-              onChange={(e) => setProductId(e.target.value)}
-              disabled={loadingProducts}
-            >
-              <option value="">All</option>
-              {products.map((p) => (
-                <option key={p.id} value={String(p.id)}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </Field>
         </div>
-      </SectionCard>
-
-      {/* List */}
-      <SectionCard
-        icon={<List className="size-4" />}
-        title="List"
-        subtitle={data ? `Total ${data.total}` : undefined}
-      >
-        <div className="overflow-auto rounded-xl border border-slate-200">
-          <table className="min-w-[980px] w-full text-sm">
-            <thead className="bg-slate-50">
-              <tr className="text-left text-slate-600">
-                <th className="px-4 py-3 font-semibold">Day / Date</th>
-                <th className="px-4 py-3 font-semibold">Title</th>
-                <th className="px-4 py-3 font-semibold">Target</th>
-                <th className="px-4 py-3 font-semibold">Window</th>
-                <th className="px-4 py-3 text-right font-semibold">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td className="px-4 py-6 text-slate-400" colSpan={5}>
-                    Loading...
-                  </td>
-                </tr>
-              ) : (data?.data?.length ?? 0) === 0 ? (
-                <tr>
-                  <td className="px-4 py-6 text-center text-slate-400" colSpan={5}>
-                    Tidak ada data.
-                  </td>
-                </tr>
-              ) : (
-                data!.data.map((a) => (
-                  <tr key={a.id} className="border-t border-slate-100">
-                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
-                      {fmtDayDate(a.published_at || a.created_at)}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-slate-900">
-                      <div className="line-clamp-2">{a.title}</div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      {a.scope === "global" ? (
-                        <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                          Global
-                        </span>
-                      ) : (
-                        <span className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                          {a.product_name || `Product #${a.product_id}`}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      <div className="text-xs">
-                        <div>Start: {a.starts_at ? new Date(a.starts_at).toLocaleString("id-ID") : "-"}</div>
-                        <div>End: {a.ends_at ? new Date(a.ends_at).toLocaleString("id-ID") : "-"}</div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex gap-2">
-                        <Link className={adminGhostBtn} href={`/admin/announcements/${a.id}/edit`}>
-                          Edit
-                        </Link>
-                        <button
-                          className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"
-                          onClick={() => onDelete(a.id)}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {data ? (
-          <div className="mt-4 flex flex-col justify-between gap-3 md:flex-row md:items-center">
-            <div className="text-xs text-slate-500">
-              Page {data.current_page} / {data.last_page} • Total {data.total}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <label htmlFor="announcements-per-page" className="text-xs text-slate-600">Per page</label>
-              <select
-                id="announcements-per-page"
-                className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-700"
-                value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
-              >
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="50">50</option>
-              </select>
-
-              <button className={adminGhostBtn} disabled={!canPrev} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-                Prev
-              </button>
-              <button className={adminGhostBtn} disabled={!canNext} onClick={() => setPage((p) => p + 1)}>
-                Next
-              </button>
-            </div>
-          </div>
-        ) : null}
-      </SectionCard>
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 // apps/client/src/components/portal/RichTextEditorClient.tsx
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { filterCandidates, mentionListPosition, mentionQueryAt, type MentionUser } from "@/lib/mentions";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Node, mergeAttributes, CommandProps } from "@tiptap/core";
@@ -29,10 +30,25 @@ const TableRow: any = (TableRowExt as any).TableRow ?? (TableRowExt as any).defa
 const TableHeader: any = (TableHeaderExt as any).TableHeader ?? (TableHeaderExt as any).default;
 const TableCell: any = (TableCellExt as any).TableCell ?? (TableCellExt as any).default;
 
+/**
+ * Mention rekan dengan mengetik "@" (fitur 14, hanya catatan internal).
+ * `load` memuat kandidat sekali; `exclude` = yang sudah disebut; `onPick` dipanggil saat dipilih.
+ */
+export type EditorMention = {
+  load: () => Promise<MentionUser[]>;
+  exclude: MentionUser[];
+  onPick: (u: MentionUser) => void;
+};
+
 type Props = {
   value: string;
   onChange: (html: string) => void;
+  mention?: EditorMention;
+  /** Area tulis pendek yang tumbuh mengikuti isi (balasan tiket, Buat tiket). */
+  compact?: boolean;
 };
+
+const AREA_CLASS = "overflow-y-auto w-full bg-white p-4 text-sm outline-none focus:outline-none border-t border-gray-200";
 
 // ============================
 // ✅ Image auto-compress helpers (NO URL, stays base64)
@@ -76,7 +92,7 @@ async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
     img.src = url;
     await new Promise<void>((res, rej) => {
       img.onload = () => res();
-      img.onerror = () => rej(new Error("Failed to load image"));
+      img.onerror = () => rej(new Error("Gambar gagal dimuat."));
     });
     return img;
   } finally {
@@ -394,7 +410,23 @@ function MenuItem({
   );
 }
 
-export default function RichTextEditorClient({ value, onChange }: Props) {
+export default function RichTextEditorClient({ value, onChange, mention, compact = false }: Props) {
+  // ── Mention "@" (fitur 14) ──────────────────────────────────────────────
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const mentionRef = useRef(mention);
+  const [people, setPeople] = useState<MentionUser[] | null>(null);
+  const [atQuery, setAtQuery] = useState<string | null>(null);
+  const [atPos, setAtPos] = useState<ReturnType<typeof mentionListPosition> | null>(null);
+  const [atIndex, setAtIndex] = useState(0);
+  const atRef = useRef<{ query: string | null; options: MentionUser[]; index: number }>({ query: null, options: [], index: 0 });
+
+  const atOptions = atQuery === null || !people || !mention ? [] : filterCandidates(people, atQuery, mention.exclude).slice(0, 6);
+  // Ref dibaca handler editor (dibuat sekali oleh useEditor); diperbarui setelah render.
+  useEffect(() => {
+    mentionRef.current = mention;
+    atRef.current = { query: atQuery, options: atOptions, index: atIndex };
+  });
+
   const [fontFamily, setFontFamily] = useState("Courier New");
   const [fontSize, setFontSize] = useState(12);
 
@@ -444,11 +476,32 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
     immediatelyRender: false,
     onUpdate({ editor }) {
       onChange(editor.getHTML());
+      detectMention(editor);
+    },
+    onSelectionUpdate({ editor }) {
+      detectMention(editor);
     },
     editorProps: {
+      handleKeyDown(_view, event) {
+        const at = atRef.current;
+        if (at.query === null || at.options.length === 0) return false;
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          setAtIndex((i) => (i + step + at.options.length) % at.options.length);
+          return true;
+        }
+        if (event.key === "Enter" || event.key === "Tab") {
+          pickRef.current?.(at.options[at.index] ?? at.options[0]);
+          return true;
+        }
+        if (event.key === "Escape") {
+          setAtQuery(null);
+          return true;
+        }
+        return false;
+      },
       attributes: {
-        class:
-          "h-[660px] overflow-y-auto w-full bg-white p-4 text-sm outline-none focus:outline-none border-t border-gray-200",
+        class: `${compact ? "min-h-[200px] max-h-[480px]" : "h-[660px]"} ${AREA_CLASS}`,
       },
 
       // ✅ Paste image: auto compress BEFORE insert
@@ -473,7 +526,7 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
                   });
 
                   editor.chain().focus().setImage({ src: dataUrl }).run();
-                  flashHint(`Image compressed: ${formatBytes(before)} → ${formatBytes(after)} (${mime})`);
+                  flashHint(`Gambar diperkecil: ${formatBytes(before)} → ${formatBytes(after)} (${mime})`);
                 } catch {
                   const reader = new FileReader();
                   reader.onload = (e) => {
@@ -483,7 +536,7 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
                     }
                   };
                   reader.readAsDataURL(file);
-                  flashHint("Compression failed, inserted original image.");
+                  flashHint("Gambar gagal diperkecil, jadi dimasukkan dengan ukuran asli.");
                 }
               })();
             }
@@ -515,15 +568,43 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
             });
 
             editor.chain().focus().setImage({ src: dataUrl }).run();
-            flashHint(`Image compressed: ${formatBytes(before)} → ${formatBytes(after)} (${mime})`);
+            flashHint(`Gambar diperkecil: ${formatBytes(before)} → ${formatBytes(after)} (${mime})`);
           } catch {
-            flashHint("Drop image failed to compress.");
+            flashHint("Gambar gagal diperkecil, jadi tidak dimasukkan.");
           }
         })();
 
         return true;
       },
     },
+  });
+
+  // Cari "@kata" tepat sebelum kursor; tampilkan daftar rekan di posisi kursor.
+  function detectMention(ed: NonNullable<typeof editor>) {
+    if (!mentionRef.current) return;
+    const { from, empty } = ed.state.selection;
+    const before = empty ? ed.state.doc.textBetween(Math.max(0, from - 45), from, "\n", "\n") : "";
+    const q = empty ? mentionQueryAt(before) : null;
+    setAtQuery(q);
+    setAtIndex(0);
+    if (q === null) return;
+    if (people === null) {
+      mentionRef.current.load().then(setPeople).catch(() => setPeople([]));
+    }
+    const box = wrapRef.current?.getBoundingClientRect();
+    const c = ed.view.coordsAtPos(from);
+    if (box) setAtPos(mentionListPosition(box, c));
+  }
+
+  const pickRef = useRef<((u: MentionUser) => void) | null>(null);
+  useEffect(() => {
+    pickRef.current = (u: MentionUser) => {
+      if (!editor || atQuery === null) return;
+      const { from } = editor.state.selection;
+      editor.chain().focus().deleteRange({ from: from - atQuery.length - 1, to: from }).insertContent(`@${u.name} `).run();
+      mention?.onPick(u);
+      setAtQuery(null);
+    };
   });
 
   // Sync value from parent
@@ -536,7 +617,7 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
   }, [value, editor]);
 
   if (!editor) {
-    return <div className="rounded border bg-white p-3 text-sm text-slate-500">Loading editor...</div>;
+    return <div className="rounded border bg-white p-3 text-sm text-slate-500">Memuat kotak tulis…</div>;
   }
 
   const ed = editor;
@@ -593,10 +674,10 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
     if (!inTable) return flashHint("Klik di dalam tabel dulu.");
 
     const ok = await setSelectionToNeighbor("right");
-    if (!ok) return flashHint("Tidak bisa merge ke kanan (kolom terakhir / cell sudah merge).");
+    if (!ok) return flashHint("Tidak bisa digabung ke kanan (kolom terakhir atau sel sudah digabung).");
 
     const merged = ed.commands.mergeCells();
-    if (!merged) flashHint("Merge gagal. Pastikan cell kanan masih tersedia.");
+    if (!merged) flashHint("Gagal menggabungkan. Pastikan sel di kanan masih ada.");
   }
 
   async function mergeDownOneClick() {
@@ -604,10 +685,10 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
     if (!inTable) return flashHint("Klik di dalam tabel dulu.");
 
     const ok = await setSelectionToNeighbor("down");
-    if (!ok) return flashHint("Tidak bisa merge ke bawah (baris terakhir / cell sudah merge).");
+    if (!ok) return flashHint("Tidak bisa digabung ke bawah (baris terakhir atau sel sudah digabung).");
 
     const merged = ed.commands.mergeCells();
-    if (!merged) flashHint("Merge gagal. Pastikan cell bawah masih tersedia.");
+    if (!merged) flashHint("Gagal menggabungkan. Pastikan sel di bawah masih ada.");
   }
 
   // can() checks
@@ -632,14 +713,13 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
 
   // ✅ Admonition insert helper
   const insertAdmonition = (type: AdmonitionType) => {
-    ed.chain().focus().command(({ editor }) => {
-      // @ts-ignore (command typed in extension)
-      return editor.commands.insertAdmonition(type);
-    }).run();
+    // Dirantai langsung = satu transaksi; editor.commands di dalam command() membuat transaksi kedua dan gagal.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- perintah ditambahkan ekstensi tanpa tipe
+    (ed.chain().focus() as any).insertAdmonition(type).run();
   };
 
   return (
-    <div className="w-full border border-gray-300 rounded overflow-hidden bg-white">
+    <div ref={wrapRef} className="relative w-full border border-gray-300 rounded overflow-hidden bg-white">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-white px-3 py-2">
         {/* Undo/Redo */}
@@ -647,7 +727,7 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
           type="button"
           className="p-1 hover:bg-gray-100 rounded transition-colors"
           onClick={() => ed.chain().focus().undo().run()}
-          title="Undo"
+          title="Urungkan"
         >
           ↶
         </button>
@@ -655,7 +735,7 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
           type="button"
           className="p-1 hover:bg-gray-100 rounded transition-colors"
           onClick={() => ed.chain().focus().redo().run()}
-          title="Redo"
+          title="Ulangi"
         >
           ↷
         </button>
@@ -713,8 +793,8 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
           className="px-2 py-1 border border-gray-300 rounded text-xs hover:bg-gray-50 cursor-pointer"
         >
           <option value="">≡</option>
-          <option value="bullet">Bullet List</option>
-          <option value="ordered">Numbered List</option>
+          <option value="bullet">Daftar berpoin</option>
+          <option value="ordered">Daftar bernomor</option>
         </select>
 
         <div className="w-px h-6 bg-gray-300" />
@@ -764,7 +844,7 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
           type="color"
           onChange={(e) => ed.chain().focus().setColor(e.target.value).run()}
           className="w-6 h-6 rounded cursor-pointer border border-gray-300"
-          title="Text Color"
+          title="Warna teks"
         />
 
         <div className="w-px h-6 bg-gray-300" />
@@ -776,7 +856,7 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
           className={`px-2 py-1 rounded text-xs transition-colors ${
             ed.isActive({ textAlign: "left" }) ? "bg-gray-200 text-black" : "hover:bg-gray-100"
           }`}
-          title="Align Left"
+          title="Rata kiri"
         >
           ⬅
         </button>
@@ -786,7 +866,7 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
           className={`px-2 py-1 rounded text-xs transition-colors ${
             ed.isActive({ textAlign: "center" }) ? "bg-gray-200 text-black" : "hover:bg-gray-100"
           }`}
-          title="Align Center"
+          title="Rata tengah"
         >
           ⬇
         </button>
@@ -796,7 +876,7 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
           className={`px-2 py-1 rounded text-xs transition-colors ${
             ed.isActive({ textAlign: "right" }) ? "bg-gray-200 text-black" : "hover:bg-gray-100"
           }`}
-          title="Align Right"
+          title="Rata kanan"
         >
           ➡
         </button>
@@ -808,67 +888,67 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
           type="button"
           className={`${btnBase} ${btnOk}`}
           onClick={() => ed.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
-          title="Insert Table (3x3)"
+          title="Sisipkan tabel (3x3)"
         >
-          ⊞ table
+          ⊞ Tabel
         </button>
 
         {/* ✅ Row dropdown */}
-        <Menu label="Row ▾" disabled={!inTable}>
+        <Menu label="Baris ▾" disabled={!inTable}>
           <MenuItem disabled={!canInsertRowAbove} onClick={() => ed.chain().focus().addRowBefore().run()}>
-            Insert row above
+            Tambah baris di atas
           </MenuItem>
           <MenuItem disabled={!canInsertRowBelow} onClick={() => ed.chain().focus().addRowAfter().run()}>
-            Insert row below
+            Tambah baris di bawah
           </MenuItem>
           <div className="my-1 h-px bg-slate-100" />
           <MenuItem disabled={!canDeleteRow} onClick={() => ed.chain().focus().deleteRow().run()}>
-            Delete row
+            Hapus baris
           </MenuItem>
         </Menu>
 
         {/* ✅ Column dropdown */}
-        <Menu label="Column ▾" disabled={!inTable}>
+        <Menu label="Kolom ▾" disabled={!inTable}>
           <MenuItem disabled={!canInsertColLeft} onClick={() => ed.chain().focus().addColumnBefore().run()}>
-            Insert column left
+            Tambah kolom di kiri
           </MenuItem>
           <MenuItem disabled={!canInsertColRight} onClick={() => ed.chain().focus().addColumnAfter().run()}>
-            Insert column right
+            Tambah kolom di kanan
           </MenuItem>
           <div className="my-1 h-px bg-slate-100" />
           <MenuItem disabled={!canDeleteCol} onClick={() => ed.chain().focus().deleteColumn().run()}>
-            Delete column
+            Hapus kolom
           </MenuItem>
         </Menu>
 
         {/* ✅ Merge dropdown */}
-        <Menu label="Merge ▾" disabled={!inTable}>
+        <Menu label="Gabung sel ▾" disabled={!inTable}>
           <MenuItem disabled={!canMerge} onClick={() => ed.chain().focus().mergeCells().run()}>
-            Merge selected
+            Gabungkan sel terpilih
           </MenuItem>
 
           <MenuItem disabled={!canMergeRight} onClick={() => void mergeRightOneClick()}>
-            Merge right (→)
+            Gabungkan ke kanan (→)
           </MenuItem>
 
           <MenuItem disabled={!canMergeDown} onClick={() => void mergeDownOneClick()}>
-            Merge down (↓)
+            Gabungkan ke bawah (↓)
           </MenuItem>
 
           <div className="my-1 h-px bg-slate-100" />
 
           <MenuItem disabled={!canSplit} onClick={() => ed.chain().focus().splitCell().run()}>
-            Split (unmerge)
+            Pisahkan sel
           </MenuItem>
         </Menu>
 
         {/* ✅ NEW: Admonition menu (di samping Delete) */}
-        <Menu label="Admonition ▾">
-          <MenuItem onClick={() => insertAdmonition("note")}>Note</MenuItem>
+        <Menu label="Catatan ▾">
+          <MenuItem onClick={() => insertAdmonition("note")}>Catatan</MenuItem>
           <MenuItem onClick={() => insertAdmonition("info")}>Info</MenuItem>
-          <MenuItem onClick={() => insertAdmonition("tip")}>Tip</MenuItem>
-          <MenuItem onClick={() => insertAdmonition("warning")}>Warning</MenuItem>
-          <MenuItem onClick={() => insertAdmonition("danger")}>Danger</MenuItem>
+          <MenuItem onClick={() => insertAdmonition("tip")}>Tips</MenuItem>
+          <MenuItem onClick={() => insertAdmonition("warning")}>Peringatan</MenuItem>
+          <MenuItem onClick={() => insertAdmonition("danger")}>Bahaya</MenuItem>
         </Menu>
 
         {/* ✅ NEW: Code Block / <pre> (toggle) */}
@@ -878,9 +958,9 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
             ed.isActive("codeBlock") ? "border-slate-400 bg-slate-100" : btnOk
           }`}
           onClick={() => ed.chain().focus().toggleCodeBlock().run()}
-          title="Code Block (<pre>)"
+          title="Blok kode"
         >
-          {"</>"} pre
+          {"</>"} Kode
         </button>
 
         {/* Delete table */}
@@ -889,15 +969,47 @@ export default function RichTextEditorClient({ value, onChange }: Props) {
           className={`${btnBase} ${inTable ? "border-red-300 text-red-700 hover:bg-red-50" : btnDis}`}
           disabled={!inTable}
           onClick={() => ed.chain().focus().deleteTable().run()}
-          title="Delete Table"
+          title="Hapus tabel"
         >
-          Delete
+          Hapus
         </button>
       </div>
 
       {hint ? <div className="border-b bg-slate-50 px-3 py-2 text-xs text-slate-600">{hint}</div> : null}
 
       <EditorContent editor={ed} />
+
+      {mention && atQuery !== null && atPos && (
+        <ul
+          role="listbox"
+          aria-label="Sebut rekan"
+          className="absolute z-30 w-64 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
+          style={atPos}
+        >
+          {people === null ? (
+            <li className="px-2 py-1.5 text-xs text-slate-500">Memuat rekan…</li>
+          ) : atOptions.length === 0 ? (
+            <li className="px-2 py-1.5 text-xs text-slate-500">Tidak ada rekan yang cocok.</li>
+          ) : (
+            atOptions.map((u, i) => (
+              <li
+                key={u.id}
+                ref={i === atIndex ? (el) => el?.scrollIntoView?.({ block: "nearest" }) : undefined}
+                role="option"
+                aria-selected={i === atIndex}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pickRef.current?.(u);
+                }}
+                className={`cursor-pointer rounded-md px-2 py-1.5 text-sm ${i === atIndex ? "bg-amber-50 text-amber-900" : "text-slate-800 hover:bg-slate-50"}`}
+              >
+                <span className="block">@{u.name}</span>
+                {u.team && <span className="block text-xs text-slate-500">{u.team}</span>}
+              </li>
+            ))
+          )}
+        </ul>
+      )}
     </div>
   );
 }

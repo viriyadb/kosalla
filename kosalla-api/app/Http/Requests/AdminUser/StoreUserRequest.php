@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\AdminUser;
 
+use App\Rules\UniqueEmail;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
@@ -16,7 +17,7 @@ class StoreUserRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'email', 'max:255', new UniqueEmail()],
 
             // ✅ Password policy: min 8, wajib upper+lower, angka, simbol
             'password' => [
@@ -31,6 +32,7 @@ class StoreUserRequest extends FormRequest
             'organization_id' => ['required', 'integer', 'exists:organizations,id'],
             'location_id' => ['nullable', 'integer', 'exists:locations,id'],
             'master_role_id' => ['required', 'integer', 'exists:master_roles,id'],
+            'is_ceo' => ['sometimes', 'boolean'],
         ];
     }
 

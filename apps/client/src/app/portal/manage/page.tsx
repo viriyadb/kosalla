@@ -1,34 +1,25 @@
 import Link from "next/link";
+import PageTitle from "@/components/portal/PageTitle";
+
+const CARD =
+  "block rounded-[14px] border border-[var(--k-line)] bg-white p-5 hover:bg-[var(--k-petrol-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-petrol)]";
 
 export default function ManageHomePage() {
   return (
-    <main className="p-6">
-      <div className="mx-auto max-w-6xl space-y-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Manage</h1>
-          <p className="text-sm text-slate-600">Portal Manage (Viriyastaff)</p>
-        </div>
+    <div className="max-w-[1040px]">
+      <PageTitle title="Kelola" subtitle="Tulis, tinjau, dan terbitkan artikel sesuai izin Anda." />
 
-        <div className="grid gap-3 md:grid-cols-2">
-          <Link
-            href="/portal/manage/tutorial"
-            className="rounded-xl border bg-white p-5 shadow-sm hover:bg-slate-50"
-          >
-            <div className="text-lg font-semibold">Tutorial</div>
-            <div className="mt-1 text-sm text-slate-600">Modul tutorial yang sudah ada</div>
-          </Link>
+      <div className="mt-7 grid gap-3 md:grid-cols-2">
+        <Link href="/portal/manage/tutorial" className={CARD}>
+          <span className="block text-lg font-bold">Pengetahuan</span>
+          <span className="mt-1 block text-sm text-[var(--k-muted)]">Artikel yang dibaca customer dan dipakai Sala saat menjawab.</span>
+        </Link>
 
-          <Link
-            href="/portal/manage/user-articles"
-            className="rounded-xl border bg-white p-5 shadow-sm hover:bg-slate-50"
-          >
-            <div className="text-lg font-semibold">User Articles</div>
-            <div className="mt-1 text-sm text-slate-600">
-              Create/Review/Publish sesuai permission flags
-            </div>
-          </Link>
-        </div>
+        <Link href="/portal/manage/user-articles" className={CARD}>
+          <span className="block text-lg font-bold">Artikel pengguna</span>
+          <span className="mt-1 block text-sm text-[var(--k-muted)]">Daftar artikel beserta penulisnya.</span>
+        </Link>
       </div>
-    </main>
+    </div>
   );
 }

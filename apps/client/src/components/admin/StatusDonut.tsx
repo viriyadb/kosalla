@@ -43,7 +43,7 @@ export function StatusDonut({ slices, total }: { slices: StatusSlice[]; total: n
       {/* center label */}
       <div className="pointer-events-none -ml-[168px] flex h-[168px] w-[168px] flex-col items-center justify-center">
         <span className="text-3xl font-extrabold leading-none text-slate-900">{total}</span>
-        <span className="mt-1 text-[11px] font-medium text-slate-500">Total Tiket</span>
+        <span className="mt-1 text-[11px] font-medium text-slate-500">Total tiket</span>
       </div>
     </div>
   );

@@ -16,12 +16,12 @@ type BusyAction = null | "draft" | "submit" | "publish";
 function SubmittingOverlay({ action }: { action: BusyAction }) {
   const text =
     action === "draft"
-      ? "Saving draft…"
+      ? "Menyimpan draf…"
       : action === "submit"
-      ? "Submitting review…"
+      ? "Mengajukan tinjauan…"
       : action === "publish"
-      ? "Publishing…"
-      : "Processing…";
+      ? "Menerbitkan…"
+      : "Memproses…";
 
   return (
     <div
@@ -35,7 +35,7 @@ function SubmittingOverlay({ action }: { action: BusyAction }) {
           <Loader2 className="size-5 animate-spin text-teal-600" />
           <p className="text-sm font-semibold text-slate-900">{text}</p>
         </div>
-        <p className="mt-1 text-xs text-slate-500">Please wait. Do not refresh / click again.</p>
+        <p className="mt-1 text-xs text-slate-500">Tunggu sebentar. Jangan muat ulang halaman atau klik lagi.</p>
       </div>
     </div>
   );
@@ -108,7 +108,7 @@ export default function ImplementasiForm() {
       setProducts(json?.data ?? []);
     } catch (e: any) {
       setProducts([]);
-      setError(e?.message ?? "Gagal load master products");
+      setError(e?.message ?? "Gagal memuat daftar produk.");
     } finally {
       setLoadingMeta(false);
     }
@@ -132,16 +132,16 @@ export default function ImplementasiForm() {
   if (!perms.canCreate) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-lg font-semibold text-slate-900">Unauthorized</h1>
-        <p className="mt-2 text-sm text-slate-600">Kamu tidak punya akses create.</p>
+        <h2 className="text-lg font-semibold text-slate-900">Anda tidak punya akses ke halaman ini</h2>
+        <p className="mt-2 text-sm text-slate-600">Anda belum diberi izin menulis artikel. Hubungi admin Kosalla kalau perlu.</p>
       </div>
     );
   }
 
   const validate = () => {
-    if (productId === "") return "Product wajib dipilih.";
-    if (!title.trim()) return "Title wajib diisi.";
-    if (!bodyHtml || bodyHtml.trim() === "<p></p>") return "Content masih kosong.";
+    if (productId === "") return "Produk wajib dipilih.";
+    if (!title.trim()) return "Judul wajib diisi.";
+    if (!bodyHtml || bodyHtml.trim() === "<p></p>") return "Isi artikel masih kosong.";
     return "";
   };
 
@@ -158,7 +158,7 @@ export default function ImplementasiForm() {
     });
 
     const id = json?.id ?? json?.data?.id;
-    if (!id) throw new Error("Create berhasil tapi id tidak ada di response.");
+    if (!id) throw new Error("Artikel tersimpan, tetapi server tidak mengirim nomornya. Cek daftar artikel.");
     return Number(id);
   }
 
@@ -180,7 +180,7 @@ export default function ImplementasiForm() {
       router.refresh();
       return;
     } catch (e: any) {
-      setError(e?.message ?? "Gagal create draft");
+      setError(e?.message ?? "Gagal menyimpan draf.");
       setSaving(false);
       setBusyAction(null);
     }
@@ -206,7 +206,7 @@ export default function ImplementasiForm() {
       router.refresh();
       return;
     } catch (e: any) {
-      setError(e?.message ?? "Gagal submit review");
+      setError(e?.message ?? "Gagal mengajukan tinjauan.");
       setSaving(false);
       setBusyAction(null);
     }
@@ -232,7 +232,7 @@ export default function ImplementasiForm() {
       router.refresh();
       return;
     } catch (e: any) {
-      setError(e?.message ?? "Gagal publish");
+      setError(e?.message ?? "Gagal menerbitkan artikel.");
       setSaving(false);
       setBusyAction(null);
     }
@@ -257,13 +257,13 @@ export default function ImplementasiForm() {
                     router.push(`/portal/manage/tutorial/${createdId}?return=${encodeURIComponent("/portal/manage/tutorial")}`)
                   }
                 >
-                  Open Draft (#{createdId})
+                  Buka draf #{createdId}
                 </button>
                 <button
                   className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   onClick={() => router.push("/portal/manage/tutorial")}
                 >
-                  Back to List
+                  Kembali ke daftar
                 </button>
               </div>
             ) : null}
@@ -271,14 +271,15 @@ export default function ImplementasiForm() {
         )}
 
         {/* Product */}
-        <SectionCard icon={<Package className="size-4" />} title="Product">
+        <SectionCard icon={<Package className="size-4" />} title="Produk">
           <select
+            aria-label="Produk"
             className={inputCls}
             value={productId === "" ? "" : String(productId)}
             onChange={(e) => setProductId(e.target.value ? Number(e.target.value) : "")}
             disabled={loadingMeta || saving}
           >
-            <option value="">— Select Product —</option>
+            <option value="">Pilih produk</option>
             {products.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -287,14 +288,15 @@ export default function ImplementasiForm() {
           </select>
           {products.length === 0 && !loadingMeta && (
             <p className="mt-2 text-xs text-red-600">
-              Product list kosong. Pastikan endpoint <b>/api/portal/master-products</b> bisa diakses.
+              Daftar produk kosong. Hubungi admin Kosalla.
             </p>
           )}
         </SectionCard>
 
         {/* Title */}
-        <SectionCard icon={<Type className="size-4" />} title="Title">
+        <SectionCard icon={<Type className="size-4" />} title="Judul">
           <input
+            aria-label="Judul"
             className={inputCls}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -304,7 +306,7 @@ export default function ImplementasiForm() {
         </SectionCard>
 
         {/* Content */}
-        <SectionCard icon={<FileText className="size-4" />} title="Content (HTML)">
+        <SectionCard icon={<FileText className="size-4" />} title="Isi">
           <div className="rounded-xl border border-slate-200 bg-white p-2">
             <RichTextEditor value={bodyHtml} onChange={setBodyHtml} />
           </div>
@@ -315,10 +317,10 @@ export default function ImplementasiForm() {
           <p className="text-xs text-slate-500">
             {isFullAccess ? (
               <>
-                Mode <b>Full Access</b>: kamu bisa <b>Publish langsung</b> (auto approve + publish).
+                Izin Anda lengkap: artikel bisa langsung diterbitkan tanpa menunggu peninjau.
               </>
             ) : (
-              <>Catatan: Publish hanya bisa dilakukan setelah artikel di-approve reviewer.</>
+              <>Artikel bisa diterbitkan setelah disetujui peninjau.</>
             )}
           </p>
 
@@ -330,7 +332,7 @@ export default function ImplementasiForm() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
             >
               <Save className="size-4" />
-              {saving && busyAction === "draft" ? "Saving…" : "Save Draft"}
+              {saving && busyAction === "draft" ? "Menyimpan…" : "Simpan draf"}
             </button>
 
             {canSubmitReview && (
@@ -341,7 +343,7 @@ export default function ImplementasiForm() {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:opacity-60"
               >
                 <Send className="size-4" />
-                {saving && busyAction === "submit" ? "Submitting…" : "Submit Review"}
+                {saving && busyAction === "submit" ? "Mengajukan…" : "Ajukan tinjauan"}
               </button>
             )}
 
@@ -353,7 +355,7 @@ export default function ImplementasiForm() {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:opacity-60"
               >
                 <UploadCloud className="size-4" />
-                {saving && busyAction === "publish" ? "Publishing…" : "Publish"}
+                {saving && busyAction === "publish" ? "Menerbitkan…" : "Terbitkan"}
               </button>
             )}
           </div>

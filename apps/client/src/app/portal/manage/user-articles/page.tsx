@@ -3,7 +3,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import PageTitle from "@/components/portal/PageTitle";
 import { apiFetch } from "@/lib/api";
+import { articleStatusLabel } from "@/lib/article-status";
 import { useClientSession } from "@/hooks/useClientSession";
 
 type UserArticle = {
@@ -26,17 +28,17 @@ type Paginated<T> = {
 };
 
 function fmtDate(iso?: string | null) {
-  if (!iso) return "-";
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return "-";
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 }
+
+const SECONDARY = "inline-flex min-h-11 items-center justify-center rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)] disabled:opacity-60";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-[10px] bg-[var(--k-petrol)] px-[18px] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60";
 
 export default function ManageUserArticlesPage() {
   const router = useRouter();
-  const { loading: sessLoading, perms, user } = useClientSession();
+  const { loading: sessLoading, perms } = useClientSession();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -57,7 +59,7 @@ export default function ManageUserArticlesPage() {
       const json = await apiFetch<Paginated<UserArticle>>(`/portal/user-articles?${qs.toString()}`);
       setRows(json?.data ?? []);
     } catch (e: any) {
-      setError(e?.message ?? "Gagal load user articles");
+      setError(e?.message ?? "Gagal memuat artikel.");
     } finally {
       setLoading(false);
     }
@@ -65,24 +67,24 @@ export default function ManageUserArticlesPage() {
 
   async function publish(id: number) {
     if (!perms.canPublish) return;
-    if (!confirm("Publish artikel ini?")) return;
+    if (!confirm("Terbitkan artikel ini?")) return;
     try {
       await apiFetch(`/portal/user-articles/${id}/publish`, { method: "POST" });
       await load();
     } catch (e: any) {
-      alert(e?.message ?? "Gagal publish");
+      alert(e?.message ?? "Gagal menerbitkan artikel.");
     }
   }
 
   // Submit review hanya untuk creator yang TIDAK punya publish right
   async function submitReview(id: number) {
     if (!perms.canCreate || perms.canPublish) return;
-    if (!confirm("Submit artikel ini untuk review?")) return;
+    if (!confirm("Ajukan artikel ini untuk ditinjau?")) return;
     try {
       await apiFetch(`/portal/user-articles/${id}/submit-review`, { method: "POST" });
       await load();
     } catch (e: any) {
-      alert(e?.message ?? "Gagal submit review");
+      alert(e?.message ?? "Gagal mengajukan tinjauan.");
     }
   }
 
@@ -102,55 +104,48 @@ export default function ManageUserArticlesPage() {
   }, [rows, q]);
 
   return (
-    <main className="p-6">
-      <div className="mx-auto max-w-6xl space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">User Articles</h1>
-            <p className="text-sm text-slate-600">
-              Portal Manage (Viriyastaff). Tombol muncul sesuai can_create/can_review/can_publish.
-            </p>
-          </div>
+    <div>
+      <div className="max-w-[1040px] space-y-5">
+        <PageTitle
+          title="Artikel pengguna"
+          subtitle="Daftar artikel beserta penulisnya."
+          action={
+            <div className="flex flex-wrap gap-2">
+              {perms.canReview && (
+                <Link href="/portal/manage/user-articles/reviewer" className={SECONDARY}>
+                  Antrean tinjauan
+                </Link>
+              )}
 
-          <div className="flex gap-2">
-            {perms.canReview && (
-              <Link
-                href="/portal/manage/user-articles/reviewer"
-                className="rounded-lg border bg-white px-3 py-2 text-sm hover:bg-slate-50"
-              >
-                Reviewer Queue
-              </Link>
-            )}
-
-            {perms.canCreate && (
-              <button
-                className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white hover:bg-slate-800"
-                onClick={() => router.push("/portal/manage/user-articles/new")}
-              >
-                Create Article
-              </button>
-            )}
-          </div>
-        </div>
+              {perms.canCreate && (
+                <button type="button" className={PRIMARY} onClick={() => router.push("/portal/manage/user-articles/new")}>
+                  Tulis artikel
+                </button>
+              )}
+            </div>
+          }
+        />
 
         <div className="rounded-xl border bg-white p-4 shadow-sm">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:flex-wrap">
             <input
               className="w-full md:w-[320px] rounded-lg border px-3 py-2 text-sm"
-              placeholder="Search title / author email"
+              aria-label="Cari judul atau email penulis"
+              placeholder="Cari judul atau email penulis"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
 
             <select
               className="w-full md:w-[180px] rounded-lg border px-3 py-2 text-sm bg-white"
+              aria-label="Status"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
             >
-              <option value="all">All Status</option>
-              <option value="draft">Draft</option>
-              <option value="review">In Review</option>
-              <option value="published">Published</option>
+              <option value="all">Semua status</option>
+              <option value="draft">Draf</option>
+              <option value="review">Menunggu tinjauan</option>
+              <option value="published">Terbit</option>
             </select>
 
             <button
@@ -158,14 +153,14 @@ export default function ManageUserArticlesPage() {
               onClick={load}
               disabled={loading}
             >
-              Refresh
+              Muat ulang
             </button>
           </div>
         </div>
 
         <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
           <div className="border-b px-4 py-3 text-sm font-semibold">
-            Articles ({filtered.length})
+            {filtered.length} artikel
           </div>
 
           {error && (
@@ -175,7 +170,7 @@ export default function ManageUserArticlesPage() {
           )}
 
           {loading ? (
-            <div className="p-6 text-sm text-slate-600">Loading...</div>
+            <div className="p-6 text-sm text-slate-600">Memuat…</div>
           ) : filtered.length === 0 ? (
             <div className="p-6 text-sm text-slate-600">Belum ada artikel.</div>
           ) : (
@@ -183,11 +178,11 @@ export default function ManageUserArticlesPage() {
               <table className="min-w-[980px] w-full text-sm">
                 <thead className="bg-slate-50 text-slate-700">
                   <tr>
-                    <th className="text-left px-4 py-3">Title</th>
+                    <th className="text-left px-4 py-3">Judul</th>
                     <th className="text-left px-4 py-3">Status</th>
-                    <th className="text-left px-4 py-3">Author</th>
-                    <th className="text-left px-4 py-3">Updated</th>
-                    <th className="text-right px-4 py-3">Action</th>
+                    <th className="text-left px-4 py-3">Penulis</th>
+                    <th className="text-left px-4 py-3">Diperbarui</th>
+                    <th className="text-right px-4 py-3">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -196,7 +191,7 @@ export default function ManageUserArticlesPage() {
                       <td className="px-4 py-3 font-medium">{r.title}</td>
                       <td className="px-4 py-3">
                         <span className="inline-flex rounded-full border px-2 py-0.5 text-xs">
-                          {r.status ?? "-"}
+                          {articleStatusLabel(r.status)}
                         </span>
                       </td>
                       <td className="px-4 py-3">{r.author_email ?? r.author?.email ?? "-"}</td>
@@ -207,7 +202,7 @@ export default function ManageUserArticlesPage() {
                             href={`/portal/manage/user-articles/${r.id}`}
                             className="rounded-lg border bg-white px-3 py-1.5 text-xs hover:bg-slate-50"
                           >
-                            View
+                            Lihat
                           </Link>
 
                           {/* Submit Review: hanya can_create true & can_publish false */}
@@ -216,7 +211,7 @@ export default function ManageUserArticlesPage() {
                               className="rounded-lg border bg-white px-3 py-1.5 text-xs hover:bg-slate-50"
                               onClick={() => submitReview(r.id)}
                             >
-                              Submit Review
+                              Ajukan tinjauan
                             </button>
                           )}
 
@@ -226,7 +221,7 @@ export default function ManageUserArticlesPage() {
                               className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs text-white hover:bg-slate-800"
                               onClick={() => publish(r.id)}
                             >
-                              Publish
+                              Terbitkan
                             </button>
                           )}
                         </div>
@@ -238,11 +233,7 @@ export default function ManageUserArticlesPage() {
             </div>
           )}
         </div>
-
-        <div className="text-xs text-slate-500">
-          {user?.email ?? "-"} | can_create={String(perms.canCreate)} can_review={String(perms.canReview)} can_publish={String(perms.canPublish)}
-        </div>
       </div>
-    </main>
+    </div>
   );
 }

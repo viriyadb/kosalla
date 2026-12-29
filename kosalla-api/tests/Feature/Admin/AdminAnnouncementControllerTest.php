@@ -158,7 +158,7 @@ class AdminAnnouncementControllerTest extends ApiTestCase
 
         $this->getJson('/api/admin/announcements/999999')
             ->assertStatus(404)
-            ->assertJsonPath('message', 'Announcement tidak ditemukan');
+            ->assertJsonPath('message', 'Pengumuman tidak ditemukan.');
     }
 
     public function test_update_changes_announcement(): void

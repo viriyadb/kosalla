@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { LIST_SURFACE } from "@/lib/surface";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Users,
-  UserPlus,
   ShieldCheck,
   User as UserIcon,
-  List,
-  Trash2,
   X,
   Mail,
   Building2,
@@ -20,8 +18,8 @@ import {
 } from "lucide-react";
 import { getOrganizations } from "@/lib/organizations";
 import { getLocations } from "@/lib/locations";
-import { createUser, deleteUser, getMasterRoles, getUsers, updateUser } from "@/lib/users";
-import { PageHead, StatCard, SectionCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
+import { createUser, deleteUser, getMasterRoles, getUsers, updateUser, type AdminUser } from "@/lib/users";
+import { PageHead, StatCard, Field, adminInput, adminPrimaryBtn, adminGhostBtn } from "@/components/admin/ui";
 import {
   Dialog,
   DialogContent,
@@ -31,6 +29,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { SlideOver } from "@/components/admin/SlideOver";
+import CeoToggle from "@/components/admin/CeoToggle";
+import AccountStatusPanel from "@/components/admin/AccountStatusPanel";
 
 type Org = { id: number; name: string };
 type Loc = { id: number; name: string; organization_id: number };
@@ -39,11 +40,15 @@ type Role = { id: number; name: string; description?: string | null };
 function userRoleName(u: any): string {
   return String(u?.masterRole?.name ?? u?.master_role?.name ?? "").toLowerCase();
 }
+/* Lencana status: bulat penuh, 13 px tebal (SPEC gaya baru). */
+const badgeCls = "inline-block rounded-full px-3 py-1 text-[13px] font-bold";
+const mutedBadge = "bg-slate-100 text-slate-700";
+
 function roleBadge(role: string): { label: string; cls: string } {
-  if (role === "superadmin") return { label: "Super Admin", cls: "bg-rose-50 text-rose-600 border border-rose-200" };
-  if (role === "viriyastaff") return { label: "Viriya Staff", cls: "bg-amber-50 text-amber-700 border border-amber-200" };
-  if (role === "custstaff") return { label: "Customer Staff", cls: "bg-slate-100 text-slate-600 border border-slate-200" };
-  return { label: role || "-", cls: "bg-slate-100 text-slate-600 border border-slate-200" };
+  if (role === "superadmin") return { label: "Superadmin", cls: "bg-[var(--k-marigold-2)] text-[#7a4a06]" };
+  if (role === "viriyastaff") return { label: "Staf Viriya", cls: "bg-[var(--k-petrol-2)] text-[var(--k-petrol)]" };
+  if (role === "custstaff") return { label: "Customer", cls: "border border-[var(--k-line)] bg-white text-[var(--k-ink)]" };
+  return { label: role || "-", cls: mutedBadge };
 }
 function userInitials(name?: string | null): string {
   return (
@@ -56,11 +61,13 @@ function fieldVal(value?: string | null): string {
 
 export default function AdminUsersPage() {
   const [error, setError] = useState<string>("");
+  const [notice, setNotice] = useState(""); // pesan berhasil di halaman
   const [loading, setLoading] = useState(true);
 
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [users, setUsers] = useState<any[]>([]);
+  const [listStatus, setListStatus] = useState<"loading" | "ready" | "failed">("loading");
 
   // drawer detail user (read-only)
   const [detailUser, setDetailUser] = useState<any | null>(null);
@@ -77,29 +84,41 @@ export default function AdminUsersPage() {
 
   // filter & search (eksekusi di backend)
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState(""); // "" = semua role
+  const [roleFilter, setRoleFilter] = useState(""); // "" = semua peran
   const [total, setTotal] = useState(0);
+  const [truncated, setTruncated] = useState(false);
+  // Permintaan daftar terakhir: jawaban pencarian lama yang datang terlambat diabaikan.
+  const lastRequest = useRef(0);
 
   // locations (hidden in UI, but used for auto-assign)
   const [locs, setLocs] = useState<Loc[]>([]);
   const [loadingLocs, setLoadingLocs] = useState(false);
 
-  // form
+  // panel "Tambah pengguna": isian disimpan di sini, jadi tetap ada walau panel ditutup
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [formError, setFormError] = useState("");
   const [selectedOrgId, setSelectedOrgId] = useState<number | "">("");
   const [masterRoleId, setMasterRoleId] = useState<number | "">("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Role CEO (fitur 15): penanda untuk Viriya Staff.
+  const [isCeo, setIsCeo] = useState(false);
 
   // hidden location_id (auto)
   const [locationId, setLocationId] = useState<number | "">("");
 
   const [creating, setCreating] = useState(false);
 
-  const selectedOrg = useMemo(
-    () => orgs.find((o) => o.id === selectedOrgId),
-    [orgs, selectedOrgId]
+  const staffRoleSelected = useMemo(
+    () => roles.find((r) => r.id === masterRoleId)?.name.toLowerCase() === "viriyastaff",
+    [roles, masterRoleId]
   );
+
+  function patchUser(saved: AdminUser) {
+    setDetailUser((d: typeof detailUser) => (d && d.id === saved?.id ? { ...d, ...saved } : d));
+    setUsers((list) => list.map((u) => (u.id === saved?.id ? { ...u, ...saved } : u)));
+  }
 
   const autoLocation = useMemo(() => {
     if (!selectedOrgId) return null;
@@ -110,9 +129,19 @@ export default function AdminUsersPage() {
   }, [selectedOrgId, locs, locationId]);
 
   async function refreshUsers(params?: { search?: string; role?: string }) {
-    const json = await getUsers(params);
+    const request = ++lastRequest.current;
+    let json;
+    try {
+      json = await getUsers(params);
+    } catch (e) {
+      if (request === lastRequest.current) throw e;
+      return;
+    }
+    if (request !== lastRequest.current) return;
+    setTruncated(Boolean(json?.truncated));
     setUsers(Array.isArray(json?.data) ? json.data : []);
     setTotal(typeof json?.total === "number" ? json.total : (Array.isArray(json?.data) ? json.data.length : 0));
+    setListStatus("ready");
   }
 
   useEffect(() => {
@@ -136,7 +165,7 @@ export default function AdminUsersPage() {
         setRoles(Array.isArray(roleJson) ? roleJson : []);
         // daftar user di-fetch oleh effect debounce (search/roleFilter) di bawah
       } catch (e: any) {
-        setError(e?.message ?? "Gagal load data");
+        setError(e?.message ?? "Gagal memuat data.");
       } finally {
         setLoading(false);
       }
@@ -146,9 +175,10 @@ export default function AdminUsersPage() {
   // fetch user saat search/roleFilter berubah (debounce 350ms) — termasuk load awal
   useEffect(() => {
     const t = setTimeout(() => {
-      refreshUsers({ search, role: roleFilter }).catch((e: any) =>
-        setError(e?.message ?? "Gagal load users")
-      );
+      refreshUsers({ search, role: roleFilter }).catch((e: any) => {
+        setError(e?.message ?? "Gagal memuat daftar pengguna.");
+        setListStatus("failed");
+      });
     }, 350);
     return () => clearTimeout(t);
   }, [search, roleFilter]);
@@ -167,7 +197,7 @@ export default function AdminUsersPage() {
   useEffect(() => {
     (async () => {
       try {
-        setError("");
+        setFormError("");
         setLocs([]);
         setLocationId("");
 
@@ -192,22 +222,50 @@ export default function AdminUsersPage() {
           setLocationId("");
         }
       } catch (e: any) {
-        setError(e?.message ?? "Gagal load locations");
+        setFormError(e?.message ?? "Gagal memuat lokasi.");
       } finally {
         setLoadingLocs(false);
       }
     })();
   }, [selectedOrgId]);
 
+  function openPanel() {
+    setFormError("");
+    setNotice("");
+    setPanelOpen(true);
+  }
+
+  // Selama menyimpan panel tetap terbuka, supaya pesan galatnya tidak luput.
+  function closePanel() {
+    if (!creating) setPanelOpen(false);
+  }
+
+  function resetForm() {
+    setSelectedOrgId("");
+    setMasterRoleId("");
+    setIsCeo(false);
+    setName("");
+    setEmail("");
+    setPassword("");
+  }
+
+  async function reloadAfterChange() {
+    try {
+      await refreshUsers({ search, role: roleFilter });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal memuat ulang daftar pengguna.");
+    }
+  }
+
   async function onCreate() {
     try {
-      setError("");
+      setFormError("");
 
-      if (!selectedOrgId) throw new Error("Organization wajib dipilih");
-      if (!masterRoleId) throw new Error("Role wajib dipilih");
-      if (!name.trim()) throw new Error("Name wajib diisi");
-      if (!email.trim()) throw new Error("Email wajib diisi");
-      if (!password.trim()) throw new Error("Password wajib diisi");
+      if (!selectedOrgId) throw new Error("Organisasi wajib dipilih.");
+      if (!masterRoleId) throw new Error("Peran wajib dipilih.");
+      if (!name.trim()) throw new Error("Nama wajib diisi.");
+      if (!email.trim()) throw new Error("Email wajib diisi.");
+      if (!password.trim()) throw new Error("Kata sandi wajib diisi.");
 
       // karena location hidden, kita wajib pastikan org punya minimal 1 location
       const resolvedLocationId =
@@ -218,7 +276,7 @@ export default function AdminUsersPage() {
           : null;
 
       if (!resolvedLocationId) {
-        throw new Error("Organization belum punya Location. Buat Location dulu.");
+        throw new Error("Organisasi ini belum punya lokasi. Buat lokasinya dulu.");
       }
 
       setCreating(true);
@@ -230,30 +288,34 @@ export default function AdminUsersPage() {
         organization_id: Number(selectedOrgId),
         location_id: resolvedLocationId, // tetap terisi walau UI disembunyikan
         master_role_id: Number(masterRoleId),
+        is_ceo: staffRoleSelected && isCeo,
       });
-
-      // reset field yang user input saja
-      setName("");
-      setEmail("");
-      setPassword("");
-      // jangan reset org/role/location -> biar bisa create cepat tanpa null lagi
-
-      await refreshUsers({ search, role: roleFilter });
     } catch (e: any) {
-      setError(e?.message ?? "Gagal create user");
+      setFormError(e?.message ?? "Gagal menambahkan pengguna.");
+      return;
     } finally {
       setCreating(false);
     }
+
+    // Akun sudah dibuat: tutup panel dulu, supaya gagal memuat daftar tidak mengundang simpan dua kali.
+    setPanelOpen(false);
+    setError("");
+    setNotice(`Pengguna ${name.trim()} berhasil ditambahkan.`);
+    resetForm();
+    await reloadAfterChange();
   }
 
-  async function onDelete(id: number) {
+  async function onDelete(u: Pick<AdminUser, "id" | "name">) {
+    if (!window.confirm(`Hapus pengguna ${u.name}? Tindakan ini tidak bisa dibatalkan.`)) return;
+    setError("");
+    setNotice("");
     try {
-      setError("");
-      await deleteUser(id);
-      await refreshUsers({ search, role: roleFilter });
+      await deleteUser(u.id);
     } catch (e: any) {
-      setError(e?.message ?? "Gagal delete user");
+      setError(e?.message ?? "Gagal menghapus pengguna.");
+      return;
     }
+    await reloadAfterChange();
   }
 
   function openReset(u: any) {
@@ -269,7 +331,7 @@ export default function AdminUsersPage() {
   // Validasi password selaras policy backend (UpdateUserRequest): min 8,
   // huruf besar+kecil, angka, simbol. Dicek di sini agar tidak hit API kalau lemah.
   function validatePw(pw: string): string | null {
-    if (pw.length < 8) return "Password minimal 8 karakter.";
+    if (pw.length < 8) return "Kata sandi minimal 8 karakter.";
     if (!/[a-z]/.test(pw)) return "Harus ada huruf kecil.";
     if (!/[A-Z]/.test(pw)) return "Harus ada huruf besar.";
     if (!/[0-9]/.test(pw)) return "Harus ada angka.";
@@ -287,7 +349,7 @@ export default function AdminUsersPage() {
       return;
     }
     if (newPw !== confirmPw) {
-      setResetError("Konfirmasi password tidak cocok.");
+      setResetError("Ulangan kata sandi tidak sama.");
       return;
     }
 
@@ -299,7 +361,7 @@ export default function AdminUsersPage() {
       setConfirmPw("");
       setTimeout(() => setResetUser(null), 1200);
     } catch (e: any) {
-      setResetError(e?.message ?? "Gagal reset password.");
+      setResetError(e?.message ?? "Gagal mengganti kata sandi.");
     } finally {
       setResetLoading(false);
     }
@@ -316,239 +378,266 @@ export default function AdminUsersPage() {
     // karena location hidden, kita require org punya minimal 1 location
     (locationId !== "" || locs.length >= 1);
 
-  if (loading) return <div className="py-10 text-center text-sm text-slate-400">Loading...</div>;
+  if (loading) return <div className="py-10 text-center text-sm text-[var(--k-muted)]">Memuat…</div>;
+
+  const filtered = !!search || !!roleFilter;
 
   return (
-    <div className="space-y-6">
-      <PageHead
-        icon={<Users className="size-5" />}
-        title="Users"
-        subtitle="Kelola akun pengguna sistem · 1 user = 1 organisasi"
-      />
+    <>
+      <div className="space-y-6">
+        <PageHead
+          title="Pengguna"
+          subtitle="Satu akun terhubung ke satu organisasi."
+          action={
+            <button type="button" className={adminPrimaryBtn} onClick={openPanel}>
+              Tambah pengguna
+            </button>
+          }
+        />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard icon={<Users className="size-5" />} tone="teal" value={users.length} label="Total users" />
-        <StatCard
-          icon={<ShieldCheck className="size-5" />}
-          tone="amber"
-          value={users.filter((u) => ["superadmin", "viriyastaff"].includes(userRoleName(u))).length}
-          label="Viriya staff & admin"
-        />
-        <StatCard
-          icon={<UserIcon className="size-5" />}
-          tone="blue"
-          value={users.filter((u) => userRoleName(u) === "custstaff").length}
-          label="Customer staff"
-        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatCard icon={<Users className="size-5" />} tone="teal" value={users.length} label="Total pengguna" />
+          <StatCard
+            icon={<ShieldCheck className="size-5" />}
+            tone="amber"
+            value={users.filter((u) => ["superadmin", "viriyastaff"].includes(userRoleName(u))).length}
+            label="Staf Viriya dan superadmin"
+          />
+          <StatCard
+            icon={<UserIcon className="size-5" />}
+            tone="blue"
+            value={users.filter((u) => userRoleName(u) === "custstaff").length}
+            label="Customer"
+          />
+        </div>
+
+        {notice ? (
+          <div role="status" className="rounded-[10px] bg-[var(--k-petrol-2)] px-4 py-3 text-sm font-semibold text-[var(--k-petrol)]">
+            {notice}
+          </div>
+        ) : null}
+        {error ? (
+          <div role="alert" className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        {/* Cari & saring */}
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="sm:w-72">
+            <Field label="Cari" htmlFor="users-search">
+              <input
+                id="users-search"
+                type="text"
+                className={adminInput}
+                placeholder="Nama atau email"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="sm:w-56">
+            <Field label="Peran" htmlFor="users-role-filter">
+              <select
+                id="users-role-filter"
+                className={adminInput}
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+              >
+                <option value="">Semua peran</option>
+                {roles.map((r) => (
+                  <option key={r.id} value={r.name}>
+                    {roleBadge(r.name.toLowerCase()).label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </div>
+
+        {/* Daftar */}
+        <div>
+          <div className={LIST_SURFACE}>
+            {users.length === 0 ? (
+              <p className="border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
+                {listStatus === "loading"
+                  ? "Memuat…"
+                  : listStatus === "failed"
+                  ? "Daftar pengguna belum bisa ditampilkan."
+                  : filtered
+                  ? "Tidak ada pengguna yang cocok dengan pencarian."
+                  : "Belum ada pengguna."}
+              </p>
+            ) : (
+              <ul>
+                {users.map((u) => {
+                  const rb = roleBadge(userRoleName(u));
+                  return (
+                    <li
+                      key={u.id}
+                      className="flex flex-col gap-3 border-b border-[var(--k-line)] py-4 xl:flex-row xl:items-center xl:gap-5"
+                    >
+                      <div className="min-w-0 xl:flex-1">
+                        <p className="break-words text-[15px] font-bold text-[var(--k-ink)]">{u.name}</p>
+                        <p className="break-words text-sm text-[var(--k-muted)]">{u.email}</p>
+                      </div>
+                      <p className="min-w-0 break-words text-sm text-[var(--k-ink)] xl:w-40">{u.organization?.name ?? "-"}</p>
+                      <div className="flex flex-wrap gap-2 xl:w-44">
+                        <span className={cn(badgeCls, rb.cls)}>{rb.label}</span>
+                        {u.is_ceo && <span className={cn(badgeCls, "bg-[var(--k-violet-2)] text-[var(--k-violet)]")}>CEO</span>}
+                        {u.is_active === false && <span className={cn(badgeCls, mutedBadge)}>Nonaktif</span>}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" className={adminGhostBtn} aria-label={`Detail ${u.name}`} onClick={() => setDetailUser(u)}>
+                          Detail
+                        </button>
+                        <button type="button" className={adminGhostBtn} aria-label={`Ganti kata sandi ${u.name}`} onClick={() => openReset(u)}>
+                          Ganti kata sandi
+                        </button>
+                        <button
+                          type="button"
+                          className={cn(adminGhostBtn, "border-[var(--k-line)] text-[var(--k-signal)] hover:bg-red-50")}
+                          aria-label={`Hapus ${u.name}`}
+                          onClick={() => onDelete(u)}
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          {users.length > 0 && (
+            <p className="mt-4 text-sm text-[var(--k-muted)]">
+              {truncated
+                ? `Menampilkan ${users.length} pertama dari ${total} pengguna`
+                : filtered
+                ? `Menampilkan ${users.length} dari ${total} pengguna`
+                : `${total} pengguna terdaftar`}
+            </p>
+          )}
+        </div>
       </div>
 
-      {error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
-      ) : null}
-
-      {/* Create */}
-      <SectionCard icon={<UserPlus className="size-4" />} title="Create User">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* Panel tambah pengguna */}
+      <SlideOver
+        open={panelOpen}
+        title="Tambah pengguna"
+        onClose={closePanel}
+        footer={
+          <>
+            {formError ? (
+              <p role="alert" className="w-full rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {formError}
+              </p>
+            ) : null}
+            <button type="button" className={adminGhostBtn} onClick={closePanel} disabled={creating}>
+              Batal
+            </button>
+            <button type="button" className={adminPrimaryBtn} onClick={onCreate} disabled={!canCreate}>
+              {creating ? "Menyimpan…" : "Simpan"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
           <div>
-            <Field label="Organization">
+            <Field label="Organisasi" htmlFor="user-org">
               <select
+                id="user-org"
                 className={adminInput}
                 value={selectedOrgId}
                 onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
               >
-                <option value="">— pilih organization —</option>
+                <option value="">Pilih organisasi</option>
                 {orgs.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.name} (ID: {o.id})
+                    {o.name}
                   </option>
                 ))}
               </select>
             </Field>
 
-            <div className="mt-1 text-xs text-slate-500">
-              Selected: <b>{selectedOrg?.name ?? "-"}</b>
-              {loadingLocs ? <span className="ml-2 text-slate-400">(loading location...)</span> : null}
-            </div>
-
             {selectedOrgId ? (
-              <div className="mt-1 text-xs text-slate-500">
-                Location:{" "}
-                {autoLocation ? (
-                  <b>
-                    {autoLocation.name} (ID: {autoLocation.id})
-                  </b>
+              <p className="mt-1.5 text-sm text-[var(--k-muted)]">
+                {loadingLocs ? (
+                  "Memuat lokasi…"
+                ) : autoLocation ? (
+                  <>
+                    Lokasi: <b>{autoLocation.name}</b>
+                    {locs.length > 1 ? " (otomatis memakai lokasi pertama)" : null}
+                  </>
                 ) : (
-                  <span className="text-red-600">
-                    Org ini belum punya location (Create user akan ditolak)
+                  <span className="text-red-700">
+                    Organisasi ini belum punya lokasi, jadi pengguna baru belum bisa dibuat.
                   </span>
                 )}
-                {locs.length > 1 ? (
-                  <span className="ml-2 text-amber-600">(auto pakai lokasi pertama)</span>
-                ) : locs.length === 1 ? (
-                  <span className="ml-2 text-slate-400">(auto-selected)</span>
-                ) : null}
-              </div>
+              </p>
             ) : null}
           </div>
 
-          <Field label="Role (master_role)">
+          <Field label="Peran" htmlFor="user-role">
             <select
+              id="user-role"
               className={adminInput}
               value={masterRoleId}
               onChange={(e) => setMasterRoleId(e.target.value ? Number(e.target.value) : "")}
             >
-              <option value="">— pilih role —</option>
+              <option value="">Pilih peran</option>
               {roles.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name} (ID: {r.id})
+                  {roleBadge(r.name.toLowerCase()).label}
                 </option>
               ))}
             </select>
           </Field>
 
-          <Field label="Name">
+          {staffRoleSelected && (
+            <label className="flex min-h-11 items-start gap-2 text-sm text-[var(--k-ink)]">
+              <input type="checkbox" className="mt-0.5" checked={isCeo} onChange={(e) => setIsCeo(e.target.checked)} />
+              <span>
+                <span className="font-semibold">CEO</span>: lihat dan balas semua tiket dari semua organisasi
+              </span>
+            </label>
+          )}
+
+          <Field label="Nama" htmlFor="user-name">
             <input
+              id="user-name"
               className={adminInput}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Nama user"
+              placeholder="Nama lengkap"
+              autoComplete="off"
             />
           </Field>
 
-          <Field label="Email">
+          <Field label="Email" htmlFor="user-email">
             <input
+              id="user-email"
               className={adminInput}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="email@domain.com"
+              autoComplete="off"
             />
           </Field>
 
-          <Field label="Password">
+          <Field label="Kata sandi" htmlFor="user-password">
             <input
+              id="user-password"
               className={adminInput}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="min 6 karakter"
+              placeholder="Min. 8, huruf besar/kecil, angka, simbol"
+              autoComplete="new-password"
               type="password"
             />
           </Field>
         </div>
-
-        <button
-          onClick={onCreate}
-          disabled={!canCreate}
-          className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <UserPlus className="size-4" />
-          {creating ? "Creating..." : "Create User"}
-        </button>
-      </SectionCard>
-
-      {/* List */}
-      <SectionCard
-        icon={<List className="size-4" />}
-        title="List"
-        subtitle={
-          search || roleFilter
-            ? `Menampilkan ${users.length} dari ${total} user`
-            : `${total} pengguna terdaftar`
-        }
-      >
-        {/* Filter & Search */}
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-          <input
-            type="text"
-            className={adminInput}
-            placeholder="Cari nama atau email…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <select
-            className={cn(adminInput, "sm:max-w-[14rem]")}
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-          >
-            <option value="">Semua role</option>
-            {roles.map((r) => (
-              <option key={r.id} value={r.name}>
-                {roleBadge(r.name.toLowerCase()).label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {users.length === 0 ? (
-          <div className="py-6 text-center text-sm text-slate-400">
-            {search || roleFilter
-              ? "Tidak ada user yang cocok dengan pencarian."
-              : "No users"}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {users.map((u) => {
-              const rb = roleBadge(userRoleName(u));
-              return (
-                <div
-                  key={u.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setDetailUser(u)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setDetailUser(u);
-                    }
-                  }}
-                  className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 transition-colors hover:border-teal-300 hover:bg-teal-50/40"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">
-                      {userInitials(u.name)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-slate-900">{u.name}</span>
-                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", rb.cls)}>
-                          {rb.label}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 truncate text-xs text-slate-500">
-                        <span className="text-teal-600">{u.email}</span> · ID: {u.id} · Org:{" "}
-                        {u.organization?.name ?? "-"} · Loc: {u.location?.name ?? "-"}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openReset(u);
-                      }}
-                      className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-400 transition-colors hover:bg-teal-50 hover:text-teal-600"
-                      aria-label="Reset password"
-                      title="Reset password"
-                    >
-                      <KeyRound className="size-4" />
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDelete(u.id);
-                      }}
-                      className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                      aria-label="Delete"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </SectionCard>
+      </SlideOver>
 
       {/* Drawer Detail User (read-only) */}
       <div
@@ -586,7 +675,8 @@ export default function AdminUsersPage() {
                     </p>
                     <span
                       className={cn(
-                        "mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                        badgeCls,
+                        "mt-1",
                         roleBadge(userRoleName(detailUser)).cls
                       )}
                     >
@@ -616,6 +706,23 @@ export default function AdminUsersPage() {
                   <DetailField icon={<MapPin className="size-4" />} label="Lokasi" value={fieldVal(detailUser.location?.name)} />
                 </section>
 
+                {/* Nonaktifkan akun (fitur 17) */}
+                <section className="space-y-3">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                    Status akun
+                  </h3>
+                  <AccountStatusPanel user={detailUser} onSaved={patchUser} />
+                </section>
+
+                {userRoleName(detailUser) === "viriyastaff" && (
+                  <section className="space-y-3">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                      Peran tambahan
+                    </h3>
+                    <CeoToggle user={detailUser} onSaved={patchUser} />
+                  </section>
+                )}
+
                 {/* Kontak */}
                 <section className="space-y-3">
                   <h3 className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
@@ -624,7 +731,7 @@ export default function AdminUsersPage() {
                   <DetailField icon={<Phone className="size-4" />} label="Telepon" value={fieldVal(detailUser.phone)} />
                   <DetailField icon={<Home className="size-4" />} label="Alamat" value={fieldVal(detailUser.address_line)} />
                   <DetailField icon={<Building2 className="size-4" />} label="Kota" value={fieldVal(detailUser.city)} />
-                  <DetailField icon={<MapPin className="size-4" />} label="Kode Pos" value={fieldVal(detailUser.postal_code)} />
+                  <DetailField icon={<MapPin className="size-4" />} label="Kode pos" value={fieldVal(detailUser.postal_code)} />
                 </section>
               </div>
             </>
@@ -637,17 +744,17 @@ export default function AdminUsersPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <KeyRound className="size-5 text-teal-600" /> Reset Password
+              <KeyRound className="size-5 text-teal-600" /> Ganti kata sandi
             </DialogTitle>
             <DialogDescription>
-              Set password baru untuk <b>{resetUser?.name}</b>. User akan login dengan password ini.
+              Buat kata sandi baru untuk <b>{resetUser?.name}</b>. Pengguna ini akan masuk dengan kata sandi tersebut.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             <div>
-              <label htmlFor="reset-new-password" className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">
-                New Password
+              <label htmlFor="reset-new-password" className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Kata sandi baru
               </label>
               <div className="relative">
                 <input
@@ -655,7 +762,7 @@ export default function AdminUsersPage() {
                   type={showNewPw ? "text" : "password"}
                   value={newPw}
                   onChange={(e) => setNewPw(e.target.value)}
-                  placeholder="Min 8 char, huruf besar/kecil, angka, simbol"
+                  placeholder="Min. 8, huruf besar/kecil, angka, simbol"
                   className={cn(adminInput, "pr-10")}
                   autoComplete="new-password"
                 />
@@ -663,7 +770,7 @@ export default function AdminUsersPage() {
                   type="button"
                   onClick={() => setShowNewPw((v) => !v)}
                   className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600"
-                  aria-label={showNewPw ? "Sembunyikan password" : "Tampilkan password"}
+                  aria-label={showNewPw ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                   tabIndex={-1}
                 >
                   {showNewPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -671,8 +778,8 @@ export default function AdminUsersPage() {
               </div>
             </div>
             <div>
-              <label htmlFor="reset-confirm-password" className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">
-                Confirm New Password
+              <label htmlFor="reset-confirm-password" className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Ulangi kata sandi baru
               </label>
               <div className="relative">
                 <input
@@ -680,7 +787,7 @@ export default function AdminUsersPage() {
                   type={showConfirmPw ? "text" : "password"}
                   value={confirmPw}
                   onChange={(e) => setConfirmPw(e.target.value)}
-                  placeholder="Ulangi password baru"
+                  placeholder="Ketik sekali lagi"
                   className={cn(adminInput, "pr-10")}
                   autoComplete="new-password"
                 />
@@ -688,7 +795,7 @@ export default function AdminUsersPage() {
                   type="button"
                   onClick={() => setShowConfirmPw((v) => !v)}
                   className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600"
-                  aria-label={showConfirmPw ? "Sembunyikan password" : "Tampilkan password"}
+                  aria-label={showConfirmPw ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                   tabIndex={-1}
                 >
                   {showConfirmPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -696,20 +803,20 @@ export default function AdminUsersPage() {
               </div>
             </div>
             {resetError && <p className="text-sm text-red-600">{resetError}</p>}
-            {resetOk && <p className="text-sm text-teal-600">Password berhasil diubah.</p>}
+            {resetOk && <p className="text-sm text-teal-600">Kata sandi berhasil diganti.</p>}
           </div>
 
           <DialogFooter>
             <button className={adminGhostBtn} onClick={() => setResetUser(null)} disabled={resetLoading}>
-              Cancel
+              Batal
             </button>
             <button className={adminPrimaryBtn} onClick={onResetSubmit} disabled={resetLoading}>
-              {resetLoading ? "Menyimpan..." : "Save Password"}
+              {resetLoading ? "Menyimpan…" : "Simpan kata sandi"}
             </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
 

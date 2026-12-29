@@ -6,9 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Ticket\TransferTicketRequest;
 use App\Models\Ticket;
 use App\Notifications\TicketTransferredNotification;
+use App\Services\Assignment\TicketAssignmentService;
+use App\Services\NotificationRecipientService;
 use App\Services\TicketTransferService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
@@ -23,7 +24,7 @@ class PortalTicketTransferController extends Controller
     public function targets(Request $request, Ticket $ticket)
     {
         if (!$this->service->canTransfer($request->user(), $ticket)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         return response()->json(['data' => $this->service->targetsFor($ticket)]);
@@ -31,14 +32,14 @@ class PortalTicketTransferController extends Controller
 
     /**
      * PATCH /api/portal/tickets/{ticket}/transfer
-     * Lempar tiket: assigned_to → Team Lead aktif team tujuan. team_group_id TETAP.
+     * Lempar tiket: team_group_id → team tujuan, PIC dipilih otomatis di sana.
      */
     public function transfer(TransferTicketRequest $request, Ticket $ticket)
     {
         $user = $request->user();
 
         if (!$this->service->canTransfer($user, $ticket)) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $data = $request->validated();
@@ -67,36 +68,30 @@ class PortalTicketTransferController extends Controller
         $fromTeamName = $this->service->currentHandlingTeamName($ticket);
         $note = (string) $data['note'];
 
-        DB::transaction(function () use ($ticket, $lead) {
-            // Hanya assigned_to yang berubah. team_group_id TETAP.
-            $ticket->update([
-                'assigned_to'      => $lead->id,
-                'last_activity_at' => now(),
-            ]);
-        });
+        // Paket penugasan: divisi pindah ke tujuan, tercatat di riwayat, lalu
+        // PIC dipilih otomatis di divisi tujuan (bisa menunggu bila tak ada
+        // yang tersedia). Satu transaksi.
+        $result = app(TicketAssignmentService::class)
+            ->transfer($ticket, $user, (int) $toTeam->id, $note);
+        $ticket->refresh();
 
-        // Audit trail via log file (tanpa tabel).
+        // Audit tambahan di log file (riwayat utama ada di ticket_events).
         Log::info('ticket.transferred', [
             'ticket_id'           => $ticket->id,
             'by_user_id'          => $user->id,
-            'from_team_group_id'  => $ticket->team_group_id, // raw (bisa null)
-            'from_team_group_ids' => $fromTeamIds,           // derivasi dari handler bila null
+            'from_team_group_ids' => $fromTeamIds,
             'to_team_group_id'    => $toTeam->id,
-            'new_assignee_id'     => $lead->id,
+            'new_assignee_id'     => $ticket->assigned_to,
             'note'                => $note,
             'at'                  => now()->toISOString(),
         ]);
 
-        // Email ke member aktif team tujuan. Filter keamanan multi-tenant sama
-        // dengan resolver utama: internal vendor (role 1/2) ATAU org == org tiket.
-        $recipientService = app(\App\Services\NotificationRecipientService::class);
-        $orgId = (int) $ticket->organization_id;
-        $recipients = $toTeam->users()
-            ->wherePivot('is_active', true)
-            ->get()
-            ->filter(fn ($u) => $u && !empty($u->email) && $recipientService->mayReceive($u, $orgId))
-            ->unique('id')
-            ->values();
+        // Email cukup ke PIC baru; menunggu PIC → Team Lead aktif divisi tujuan.
+        $recipientService = app(NotificationRecipientService::class);
+        $recipients = $result->user
+            ? collect([$result->user])
+            : $recipientService->divisionLeads((int) $toTeam->id, (int) $ticket->organization_id);
+        $recipients = $recipients->filter(fn ($u) => $u && !empty($u->email))->unique('id')->values();
 
         if ($recipients->isNotEmpty()) {
             $recipientService->logDispatch(

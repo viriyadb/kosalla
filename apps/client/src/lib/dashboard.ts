@@ -1,5 +1,6 @@
 import type { Ticket } from "@/types";
 import { downloadWithAuth } from "@/lib/api";
+import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "https://api.kosalla.viriyadb.com";
 
@@ -14,6 +15,8 @@ export type RawTicket = Ticket & {
   closed_by_name?: string | null;
   /** durasi SLA (ms) — dihitung backend (TicketSlaService) */
   duration_ms?: number | null;
+  /** true = durasi berasal dari jam pengerjaan yang diisi staf */
+  duration_manual?: boolean | null;
   /** status SLA per tiket — dihitung backend: within | breached | pending */
   sla_status?: "within" | "breached" | "pending" | null;
 };
@@ -54,12 +57,12 @@ export async function fetchOrgTickets(orgId: number): Promise<DashboardData> {
   const token = getToken();
   if (!token) throw new Error("Unauthenticated");
 
-  const res = await fetch(`${API_URL}/api/admin/organizations/${orgId}/tickets?per_page=200`, {
+  const res = await fetchOrExplain(`${API_URL}/api/admin/organizations/${orgId}/tickets?per_page=200`, {
     headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(json?.message ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(httpErrorMessage(res.status, json));
   return {
     tickets: normalizeTickets(json),
     summary: (json?.sla_summary as SlaSummary | undefined) ?? null,
@@ -116,6 +119,7 @@ export type ActivityRow = {
   closedAt: string | null; // waktu tiket di-close (null bila belum)
   closedBy: string | null; // siapa yang menutup (null bila belum/data lama)
   durationMs: number | null; // closed−created, atau elapsed (now−created) bila belum closed
+  durationManual: boolean; // true = durasi dari jam pengerjaan yang diisi staf
   pending: boolean; // true = belum closed
   breached: boolean;
 };
@@ -163,6 +167,7 @@ export function buildMetrics(data: DashboardData): DashboardMetrics {
       closedAt: t.closed_at ?? null,
       closedBy: t.closed_by_name ?? null,
       durationMs: t.duration_ms ?? null,
+      durationManual: t.duration_manual ?? false,
       pending: status === "pending",
       breached: status === "breached",
     };
@@ -176,8 +181,8 @@ export function buildMetrics(data: DashboardData): DashboardMetrics {
 
   // Hanya dua status: Open & Closed
   const slices: StatusSlice[] = [
-    { key: "open", label: "Open", color: STATUS_META.open.color, count: openCount },
-    { key: "closed", label: "Closed", color: STATUS_META.closed.color, count: closedCount },
+    { key: "open", label: "Terbuka", color: STATUS_META.open.color, count: openCount },
+    { key: "closed", label: "Ditutup", color: STATUS_META.closed.color, count: closedCount },
   ];
 
   return {

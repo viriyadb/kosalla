@@ -17,7 +17,7 @@ class EnsureActiveContract
     {
         $user = $request->user();
         if (!$user?->organization_id) {
-            return response()->json(['message' => 'User tidak memiliki organization.'], 403);
+            return response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 403);
         }
 
         // Cache boolean per-org TTL 60s (disengaja pendek: penonaktifan kontrak bisa
@@ -34,7 +34,7 @@ class EnsureActiveContract
         });
 
         if (!$hasActive) {
-            return response()->json(['message' => 'Kontrak organisasi sudah expired atau tidak ada. Hubungi admin untuk perpanjang.'], 403);
+            return response()->json(['message' => 'Kontrak organisasi Anda sudah berakhir atau belum ada. Hubungi admin Viriya untuk perpanjangan.'], 403);
         }
 
         return $next($request);

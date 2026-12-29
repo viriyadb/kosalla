@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\OwnedMasterProductService;
 use App\Support\HtmlSanitizer;
+use App\Support\Like;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -28,14 +29,14 @@ class PortalKbController extends Controller
             $reqOrg = (int) $request->query('org_id', 0);
             if ($reqOrg <= 0) {
                 abort(response()->json([
-                    'message' => 'Superadmin wajib memilih org_id (contoh: ?org_id=6)'
+                    'message' => 'Pilih organisasi terlebih dahulu.'
                 ], 422));
             }
             return $reqOrg;
         }
 
         if (!$user?->organization_id) {
-            abort(response()->json(['message' => 'User belum punya organization_id'], 422));
+            abort(response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422));
         }
 
         $orgId = (int) $user->organization_id;
@@ -55,6 +56,81 @@ class PortalKbController extends Controller
     private function ownedMasterProductIds(int $orgId): array
     {
         return $this->ownedProducts->ownedMasterProductIds($orgId);
+    }
+
+    /** Kata umum yang dibuang dari subject sebelum dicari (fitur 12, sama dengan mockup). */
+    private const SUGGEST_STOPWORDS = [
+        'yang', 'dan', 'di', 'ke', 'dari', 'setelah', 'sebelum', 'tidak', 'bisa', 'saat', 'untuk', 'pada',
+        'ini', 'itu', 'ada', 'sudah', 'saya', 'kami', 'dengan', 'atau', 'jadi', 'juga', 'masih', 'sejak',
+        'tolong', 'mohon', 'kenapa', 'gimana', 'bagaimana', 'tiap', 'setiap',
+    ];
+
+    /**
+     * GET /api/portal/kb/suggest?q=<subject>
+     * Saran sampai 3 artikel terbit dari produk milik org, dicocokkan per kata kunci:
+     * judul +3, isi +1. Tanpa AI (fitur 12 fase 2).
+     */
+    public function suggest(Request $request)
+    {
+        $orgId = $this->resolveOrgId($request);
+
+        $keywords = collect(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower((string) $request->query('q', '')), -1, PREG_SPLIT_NO_EMPTY))
+            ->filter(fn ($w) => mb_strlen($w) >= 3 && !in_array($w, self::SUGGEST_STOPWORDS, true))
+            ->unique()
+            ->values()
+            ->all();
+
+        $ownedProductIds = $this->ownedMasterProductIds($orgId);
+        if (empty($keywords) || empty($ownedProductIds)) {
+            return response()->json(['data' => []]);
+        }
+
+        $candidates = DB::table('kb_articles as k')
+            ->leftJoin('master_products as mp', 'mp.id', '=', 'k.product_id')
+            ->select(['k.id', 'k.title', 'k.slug', 'k.body_html', 'k.published_at', DB::raw('mp.name as product_name')])
+            ->where('k.status', 'published')
+            ->whereNotNull('k.published_at')
+            ->whereIn('k.product_id', $ownedProductIds)
+            ->where(function ($q) use ($keywords) {
+                foreach ($keywords as $w) {
+                    // Tanpa klausa ESCAPE: PDO di PHP 8.2 (production) salah membaca '\' dan kuerinya gagal.
+                    // Backslash memang karakter escape bawaan PostgreSQL.
+                    $q->orWhere('k.title', 'ilike', Like::contains($w))
+                      ->orWhere('k.body_html', 'ilike', Like::contains($w));
+                }
+            })
+            ->orderByDesc('k.published_at')
+            ->limit(50)
+            ->get();
+
+        $data = $candidates
+            ->map(function ($a) use ($keywords) {
+                $title = mb_strtolower($a->title);
+                $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $a->body_html))));
+                $body = mb_strtolower($text);
+                $score = 0;
+                foreach ($keywords as $w) {
+                    if (str_contains($title, $w)) $score += 3;
+                    if (str_contains($body, $w)) $score += 1;
+                }
+                $excerpt = $this->excerptAround($text, $body, $keywords);
+
+                return ['score' => $score, 'published_at' => $a->published_at, 'item' => [
+                    'id' => $a->id,
+                    'title' => $a->title,
+                    'slug' => $a->slug,
+                    'product_name' => $a->product_name,
+                    'excerpt' => $excerpt,
+                    'keywords' => $keywords,
+                ]];
+            })
+            ->filter(fn ($r) => $r['score'] > 0)
+            ->sort(fn ($x, $y) => [$y['score'], $y['published_at']] <=> [$x['score'], $x['published_at']])
+            ->take(3)
+            ->pluck('item')
+            ->values();
+
+        return response()->json(['data' => $data]);
     }
 
     /**
@@ -109,7 +185,7 @@ class PortalKbController extends Controller
         }
 
         if ($qText !== '') {
-            $q->where('k.title', 'ilike', '%' . $qText . '%');
+            $q->where('k.title', 'ilike', \App\Support\Like::contains($qText));
         }
 
         $q->orderByDesc('k.published_at');
@@ -144,10 +220,10 @@ class PortalKbController extends Controller
                 DB::raw('COALESCE(k.updated_at, k.published_at, k.created_at) as updated_at'),
             ]);
 
-        if (!$row) return response()->json(['message' => 'Not found'], 404);
+        if (!$row) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
 
         if (!in_array((int) $row->product_id, $ownedProductIds, true)) {
-            return response()->json(['message' => 'Forbidden (product not owned)'], 403);
+            return response()->json(['message' => 'Produk ini bukan milik organisasi Anda.'], 403);
         }
 
         return response()->json($row);
@@ -189,11 +265,11 @@ class PortalKbController extends Controller
             ]);
 
         if (!$row) {
-            return response()->json(['message' => 'Not found'], 404);
+            return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
         }
 
         if (!in_array((int) $row->product_id, $ownedProductIds, true)) {
-            return response()->json(['message' => 'Forbidden (product not owned)'], 403);
+            return response()->json(['message' => 'Produk ini bukan milik organisasi Anda.'], 403);
         }
 
         // Privasi: custstaff (role 3) tidak perlu lihat reviewer/publisher internal.
@@ -241,5 +317,33 @@ class PortalKbController extends Controller
             ->setOption('defaultFont', 'DejaVu Sans');
 
         return $pdf->download($filename);
+    }
+
+    /**
+     * Cuplikan isi artikel maks 140 huruf. Kalau kata yang cocok baru muncul
+     * jauh di dalam isi, cuplikan diambil di sekitar kata itu (diawali "…")
+     * supaya customer melihat kenapa artikel ini disarankan.
+     *
+     * @param  array<int,string>  $keywords
+     */
+    private function excerptAround(string $text, string $lower, array $keywords): string
+    {
+        $len = mb_strlen($text);
+        if ($len <= 140) {
+            return $text;
+        }
+
+        $hit = null;
+        foreach ($keywords as $w) {
+            $pos = mb_strpos($lower, $w);
+            if ($pos !== false && ($hit === null || $pos < $hit)) {
+                $hit = $pos;
+            }
+        }
+
+        $start = ($hit === null || $hit < 100) ? 0 : max(0, min($hit - 40, $len - 140));
+        $piece = trim(mb_substr($text, $start, 140));
+
+        return ($start > 0 ? '…' : '') . $piece . ($start + 140 < $len ? '…' : '');
     }
 }

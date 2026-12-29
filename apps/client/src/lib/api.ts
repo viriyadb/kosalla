@@ -1,3 +1,4 @@
+import { fetchOrExplain, httpErrorMessage } from "@/lib/http-error";
 // src/lib/api.ts
 
 const RAW =
@@ -24,7 +25,7 @@ function getCookie(name: string) {
 // - Cookie/session (Sanctum SPA) -> credentials include sudah cukup
 // - Bearer token -> simpan di localStorage "kosalla_token"
 // Fallback: kalau localStorage kosong, ambil dari cookie "kosalla_token"
-function getToken() {
+export function getToken() {
   if (typeof window === "undefined") return null;
   return localStorage.getItem("kosalla_token") || getCookie("kosalla_token");
 }
@@ -61,7 +62,7 @@ export async function apiFetch<T>(
   }
   // =========================
 
-  const res = await fetch(url, {
+  const res = await fetchOrExplain(url, {
     ...options,
     method, // ? override biar konsisten
     headers,
@@ -70,18 +71,34 @@ export async function apiFetch<T>(
   });
 
   if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
+    let data: unknown = null;
     try {
-      const data = await res.json();
-      msg = data?.message ?? msg;
+      data = await res.json();
     } catch {}
-    throw new Error(msg);
+    // status + errors (422 per kolom) ikut, supaya form bisa menaruh pesan di dekat kolomnya.
+    throw Object.assign(new Error(httpErrorMessage(res.status, data)), {
+      status: res.status,
+      errors: (data as { errors?: Record<string, string[]> } | null)?.errors,
+    });
   }
 
   // kalau response 204, jangan json()
   if (res.status === 204) return undefined as T;
 
   return res.json() as Promise<T>;
+}
+
+/** Error dari apiUpload: pesan server + status + body JSON (mis. `missing_upload_ids`). */
+export class ApiError extends Error {
+  status: number;
+  data: unknown;
+
+  constructor(message: string, status: number, data: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data;
+  }
 }
 
 export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
@@ -93,7 +110,7 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
 
   const url = `${API_BASE}${path}`;
 
-  const res = await fetch(url, {
+  const res = await fetchOrExplain(url, {
     method: "POST",
     body: formData,
     headers,
@@ -102,12 +119,11 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
   });
 
   if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
+    let data: unknown = null;
     try {
-      const data = await res.json();
-      msg = data?.message ?? msg;
+      data = await res.json();
     } catch {}
-    throw new Error(msg);
+    throw new ApiError(httpErrorMessage(res.status, data), res.status, data);
   }
 
   if (res.status === 204) return undefined as T;
@@ -115,24 +131,30 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
   return res.json() as Promise<T>;
 }
 
+/** Nama file dari header Content-Disposition ("attachment; filename=log-error-K7F2Q9.txt"). */
+export function filenameFromDisposition(header: string | null | undefined): string | null {
+  const m = header?.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
 // untuk download via fetch (kalau Bearer token)
 export async function downloadWithAuth(url: string, filename?: string) {
   const token = getToken();
 
-  const res = await fetch(url, {
+  const res = await fetchOrExplain(url, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     credentials: "include",
     cache: "no-store",
   });
 
-  if (!res.ok) throw new Error(`Download gagal: ${res.status}`);
+  if (!res.ok) throw new Error(httpErrorMessage(res.status));
 
   const blob = await res.blob();
   const blobUrl = URL.createObjectURL(blob);
 
   const a = document.createElement("a");
   a.href = blobUrl;
-  a.download = filename ?? "file";
+  a.download = filename ?? filenameFromDisposition(res.headers?.get?.("content-disposition")) ?? "file";
   document.body.appendChild(a);
   a.click();
   a.remove();

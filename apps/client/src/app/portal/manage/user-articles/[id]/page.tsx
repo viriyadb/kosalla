@@ -2,8 +2,13 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import PageTitle from "@/components/portal/PageTitle";
 import { apiFetch } from "@/lib/api";
+import { articleStatusLabel } from "@/lib/article-status";
 import { useClientSession } from "@/hooks/useClientSession";
+
+const SECONDARY = "inline-flex min-h-11 items-center justify-center rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)] disabled:opacity-60";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-[10px] bg-[var(--k-petrol)] px-[18px] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60";
 
 type Row = {
   id: number;
@@ -46,7 +51,7 @@ export default function ManageUserArticleDetailPage() {
       setTitle(json?.title ?? "");
       setContent(json?.content ?? "");
     } catch (e: any) {
-      setError(e?.message ?? "Gagal load detail");
+      setError(e?.message ?? "Gagal memuat artikel.");
     } finally {
       setLoading(false);
     }
@@ -54,8 +59,8 @@ export default function ManageUserArticleDetailPage() {
 
   async function save() {
     if (!canEditDraft) return;
-    if (!title.trim()) return alert("Title wajib diisi");
-    if (!content.trim()) return alert("Content wajib diisi");
+    if (!title.trim()) return alert("Judul wajib diisi.");
+    if (!content.trim()) return alert("Isi artikel wajib diisi.");
 
     setSaving(true);
     try {
@@ -65,7 +70,7 @@ export default function ManageUserArticleDetailPage() {
       });
       await load();
     } catch (e: any) {
-      alert(e?.message ?? "Gagal save");
+      alert(e?.message ?? "Gagal menyimpan artikel.");
     } finally {
       setSaving(false);
     }
@@ -73,23 +78,23 @@ export default function ManageUserArticleDetailPage() {
 
   async function submitReview() {
     if (!perms.canCreate || perms.canPublish) return;
-    if (!confirm("Submit artikel ini untuk review?")) return;
+    if (!confirm("Ajukan artikel ini untuk ditinjau?")) return;
     try {
       await apiFetch(`/portal/user-articles/${id}/submit-review`, { method: "POST" });
       await load();
     } catch (e: any) {
-      alert(e?.message ?? "Gagal submit review");
+      alert(e?.message ?? "Gagal mengajukan tinjauan.");
     }
   }
 
   async function publish() {
     if (!perms.canPublish) return;
-    if (!confirm("Publish artikel ini?")) return;
+    if (!confirm("Terbitkan artikel ini?")) return;
     try {
       await apiFetch(`/portal/user-articles/${id}/publish`, { method: "POST" });
       await load();
     } catch (e: any) {
-      alert(e?.message ?? "Gagal publish");
+      alert(e?.message ?? "Gagal menerbitkan artikel.");
     }
   }
 
@@ -100,54 +105,37 @@ export default function ManageUserArticleDetailPage() {
   }, [id]);
 
   return (
-    <main className="p-6">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">Article Detail</h1>
-            <p className="text-sm text-slate-600">
-              Status: <span className="font-semibold">{row?.status ?? "-"}</span>
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              className="rounded-lg border bg-white px-3 py-2 text-sm hover:bg-slate-50"
-              onClick={() => router.push("/portal/manage/user-articles")}
-              disabled={saving}
-            >
-              Back
-            </button>
-
-            {canEditDraft && (
-              <button
-                className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white hover:bg-slate-800 disabled:opacity-60"
-                onClick={save}
-                disabled={saving}
-              >
-                {saving ? "Saving..." : "Save"}
+    <div>
+      <div className="max-w-3xl space-y-4">
+        <PageTitle
+          title="Detail artikel"
+          subtitle={`Status: ${articleStatusLabel(row?.status)}`}
+          action={
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={SECONDARY} onClick={() => router.push("/portal/manage/user-articles")} disabled={saving}>
+                Kembali
               </button>
-            )}
 
-            {perms.canCreate && !perms.canPublish && (row?.status === "draft" || !row?.status) && (
-              <button
-                className="rounded-lg border bg-white px-3 py-2 text-sm hover:bg-slate-50"
-                onClick={submitReview}
-              >
-                Submit Review
-              </button>
-            )}
+              {canEditDraft && (
+                <button type="button" className={PRIMARY} onClick={save} disabled={saving}>
+                  {saving ? "Menyimpan…" : "Simpan"}
+                </button>
+              )}
 
-            {perms.canPublish && (row?.status === "draft" || row?.status === "review") && (
-              <button
-                className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white hover:bg-slate-800"
-                onClick={publish}
-              >
-                Publish
-              </button>
-            )}
-          </div>
-        </div>
+              {perms.canCreate && !perms.canPublish && (row?.status === "draft" || !row?.status) && (
+                <button type="button" className={SECONDARY} onClick={submitReview}>
+                  Ajukan tinjauan
+                </button>
+              )}
+
+              {perms.canPublish && (row?.status === "draft" || row?.status === "review") && (
+                <button type="button" className={PRIMARY} onClick={publish}>
+                  Terbitkan
+                </button>
+              )}
+            </div>
+          }
+        />
 
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -156,13 +144,13 @@ export default function ManageUserArticleDetailPage() {
         )}
 
         {loading ? (
-          <div className="rounded-xl border bg-white p-6 text-sm text-slate-600">Loading...</div>
+          <div className="rounded-xl border bg-white p-6 text-sm text-slate-600">Memuat…</div>
         ) : !row ? (
-          <div className="rounded-xl border bg-white p-6 text-sm text-slate-600">Not found.</div>
+          <div className="rounded-xl border bg-white p-6 text-sm text-slate-600">Data tidak ditemukan atau sudah dihapus.</div>
         ) : (
           <div className="rounded-xl border bg-white p-5 shadow-sm space-y-3">
             <div>
-              <label htmlFor="ua-title" className="text-sm font-medium text-slate-700">Title</label>
+              <label htmlFor="ua-title" className="text-sm font-medium text-slate-700">Judul</label>
               <input
                 id="ua-title"
                 className="mt-1 w-full rounded-lg border px-3 py-2 text-sm disabled:bg-slate-50"
@@ -173,7 +161,7 @@ export default function ManageUserArticleDetailPage() {
             </div>
 
             <div>
-              <label htmlFor="ua-content" className="text-sm font-medium text-slate-700">Content</label>
+              <label htmlFor="ua-content" className="text-sm font-medium text-slate-700">Isi</label>
               <textarea
                 id="ua-content"
                 className="mt-1 w-full min-h-[320px] rounded-lg border px-3 py-2 text-sm disabled:bg-slate-50"
@@ -185,6 +173,6 @@ export default function ManageUserArticleDetailPage() {
           </div>
         )}
       </div>
-    </main>
+    </div>
   );
 }

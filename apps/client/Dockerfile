@@ -25,8 +25,11 @@ COPY packages/shared packages/shared
 
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_API_BASE_URL
+# Kunci situs captcha (publik). Kosong = kotak captcha tidak tampil; RECAPTCHA_SECRET_KEY di API juga harus kosong.
+ARG NEXT_PUBLIC_RECAPTCHA_SITE_KEY=
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
-    NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
+    NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL} \
+    NEXT_PUBLIC_RECAPTCHA_SITE_KEY=${NEXT_PUBLIC_RECAPTCHA_SITE_KEY}
 
 RUN test -n "$NEXT_PUBLIC_API_URL" || { echo "Build arg NEXT_PUBLIC_API_URL wajib diisi" >&2; exit 1; } \
  && test -n "$NEXT_PUBLIC_API_BASE_URL" || { echo "Build arg NEXT_PUBLIC_API_BASE_URL wajib diisi" >&2; exit 1; }

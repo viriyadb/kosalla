@@ -7,10 +7,10 @@ export type StepState = "done" | "active" | "todo" | "locked";
 export type Step = { id: string; label: string };
 
 const BADGE: Record<StepState, { text: string; cls: string }> = {
-  done: { text: "DONE", cls: "bg-teal-100 text-teal-700" },
-  active: { text: "IN PROGRESS", cls: "bg-amber-100 text-amber-700" },
-  todo: { text: "TODO", cls: "bg-slate-100 text-slate-400" },
-  locked: { text: "LOCKED", cls: "bg-slate-100 text-slate-400" },
+  done: { text: "Selesai", cls: "bg-teal-100 text-teal-700" },
+  active: { text: "Dikerjakan", cls: "bg-amber-100 text-amber-700" },
+  todo: { text: "Belum", cls: "bg-slate-100 text-slate-400" },
+  locked: { text: "Terkunci", cls: "bg-slate-100 text-slate-400" },
 };
 
 const CIRCLE: Record<StepState, string> = {

@@ -23,6 +23,9 @@ class User extends Authenticatable
         'location_id',
         'master_role_id',
 
+        // Role CEO (fitur 15 fase 2): hanya berlaku untuk viriyastaff
+        'is_ceo',
+
         // ✅ User Article access flags
         'can_create',
         'can_review',
@@ -44,7 +47,66 @@ class User extends Authenticatable
         'can_create' => 'boolean',
         'can_review' => 'boolean',
         'can_publish' => 'boolean',
+        'is_ceo' => 'boolean',
+        'deactivated_at' => 'datetime',
+        'ceo_changed_at' => 'datetime',
     ];
+
+    /** Revisi B9a: Admin yang terakhir mengubah role CEO user ini. */
+    public function ceoChanger(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'ceo_changed_by');
+    }
+
+    /** Nonaktifkan akun (fitur 17): ikut di payload Admin Users. */
+    protected $appends = ['is_active'];
+
+    /**
+     * Cari akun dari email tanpa membedakan huruf besar/kecil. Ketikan persis didahulukan;
+     * kalau ada akun kembar (hanya beda huruf) dan tidak ada yang persis, hasilnya null.
+     */
+    public static function findByEmail(string $email): ?self
+    {
+        $found = static::emailMatches($email)->orderBy('id')->get();
+
+        return $found->firstWhere('email', $email) ?? ($found->count() === 1 ? $found->first() : null);
+    }
+
+    public function scopeEmailMatches($query, string $email)
+    {
+        return $query->whereRaw('lower(email) = ?', [mb_strtolower($email)]);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->deactivated_at === null;
+    }
+
+    public function getIsActiveAttribute(): bool
+    {
+        return $this->isActive();
+    }
+
+    /** Hanya akun aktif. */
+    public function scopeActive($query)
+    {
+        return $query->whereNull($query->getModel()->getTable() . '.deactivated_at');
+    }
+
+    /**
+     * Akun nonaktif tidak pernah dikirimi email (fitur 17). MailChannel
+     * melewati notifiable tanpa alamat, jadi ini menjaga semua jalur kirim.
+     */
+    public function routeNotificationForMail($notification = null): ?string
+    {
+        return $this->isActive() ? $this->email : null;
+    }
+
+    /** CEO (fitur 15): viriyastaff yang melihat dan membalas semua tiket. */
+    public function isCeo(): bool
+    {
+        return (int) $this->master_role_id === 2 && (bool) $this->is_ceo;
+    }
 
     public function masterRole()
     {

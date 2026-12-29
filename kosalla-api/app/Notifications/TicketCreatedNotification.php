@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Ticket;
+use App\Support\EmailFormat;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -21,17 +22,17 @@ class TicketCreatedNotification extends Notification implements ShouldQueue
 
     public function toMail($notifiable): MailMessage
     {
-        $t = $this->ticket->loadMissing(['creator:id,name,email','organization:id,name','location:id,name','inventoryItem:id,name']);
+        $t = $this->ticket->loadMissing(['creator:id,name,email', 'organization:id,name', 'location:id,name', 'inventoryItem:id,name']);
 
-        $subject = "[Kosalla] {$t->ticket_number} | subject : {$t->subject}";
+        $subject = "[{$t->ticket_number}] Tiket baru: {$t->subject}";
 
         return (new MailMessage)
             ->subject($subject)
             ->view('emails.ticket-created', [
-    'ticket' => $t,
-    'subjectLine' => $subject,
-    'frontendUrl' => rtrim(config('app.frontend_url', ''), '/') . "/portal/tickets/{$t->id}",
-]);
-
+                'ticket' => $t,
+                'subjectLine' => $subject,
+                'frontendUrl' => EmailFormat::ticketUrl($t),
+                'reason' => EmailFormat::ticketReason($notifiable, $t),
+            ]);
     }
 }

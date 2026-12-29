@@ -19,7 +19,8 @@ jobs:
     # Service Postgres utk test (fidelitas produksi). DB test = kosalla_test.
     services:
       postgres:
-        image: postgres:16
+        # pgvector: migrasi dokumen AI memakai CREATE EXTENSION vector.
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_DB: kosalla_test
           POSTGRES_USER: postgres

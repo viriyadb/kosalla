@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { apiFetch, apiUpload, downloadWithAuth, API_BASE } from "./api";
+import { apiFetch, apiUpload, downloadWithAuth, filenameFromDisposition, API_BASE, ApiError } from "./api";
 
 function mockFetch(
   resolved: Partial<{
@@ -85,7 +85,17 @@ describe("lib/api apiFetch", () => {
     await expect(apiFetch("/oops")).rejects.toThrow("Boom");
   });
 
-  it("throws HTTP <status> when the error body has no message", async () => {
+  it("attaches status and field errors to the thrown error (revisi F2)", async () => {
+    mockFetch({ ok: false, status: 422, json: async () => ({ message: "Isian salah.", errors: { name: ["Wajib."] } }) });
+
+    const err = (await apiFetch("/x").catch((e) => e)) as Error & { status?: number; errors?: Record<string, string[]> };
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toBe("Isian salah.");
+    expect(err.status).toBe(422);
+    expect(err.errors?.name[0]).toBe("Wajib.");
+  });
+
+  it("throws a plain status message when the error body has no message", async () => {
     mockFetch({
       ok: false,
       status: 418,
@@ -94,7 +104,7 @@ describe("lib/api apiFetch", () => {
       },
     });
 
-    await expect(apiFetch("/teapot")).rejects.toThrow("HTTP 418");
+    await expect(apiFetch("/teapot")).rejects.toThrow("Permintaan gagal (kode 418). Coba lagi.");
   });
 
   it("returns undefined on 204 without calling json()", async () => {
@@ -133,6 +143,18 @@ describe("lib/api apiUpload", () => {
 
     await expect(apiUpload("/upload", new FormData())).rejects.toThrow("Bad file");
   });
+
+  it("error membawa status dan body JSON server (mis. missing_upload_ids)", async () => {
+    const body = { message: "Lampiran tidak ditemukan", missing_upload_ids: [7] };
+    mockFetch({ ok: false, status: 422, json: async () => body });
+
+    const err = (await apiUpload("/upload", new FormData()).catch((e) => e)) as ApiError;
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toBe("Lampiran tidak ditemukan");
+    expect(err.status).toBe(422);
+    expect(err.data).toEqual(body);
+  });
 });
 
 describe("lib/api downloadWithAuth", () => {
@@ -140,7 +162,7 @@ describe("lib/api downloadWithAuth", () => {
     mockFetch({ ok: false, status: 403 });
 
     await expect(downloadWithAuth("https://x/file")).rejects.toThrow(
-      "Download gagal: 403"
+      "Anda tidak punya akses untuk tindakan ini."
     );
   });
 
@@ -168,5 +190,13 @@ describe("lib/api downloadWithAuth", () => {
     expect(clickSpy).toHaveBeenCalledTimes(1);
     // anchor should be cleaned up after click
     expect(document.querySelector("a[download]")).toBeNull();
+  });
+});
+
+describe("lib/api filenameFromDisposition", () => {
+  it("reads the server file name", () => {
+    expect(filenameFromDisposition("attachment; filename=log-error-K7F2Q9.txt")).toBe("log-error-K7F2Q9.txt");
+    expect(filenameFromDisposition('attachment; filename="laravel-2026-12-08.log"')).toBe("laravel-2026-12-08.log");
+    expect(filenameFromDisposition(null)).toBeNull();
   });
 });

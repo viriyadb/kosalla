@@ -41,7 +41,7 @@ class TicketCloseControllerTest extends ApiTestCase
             ->assertOk()
             ->assertJsonFragment([
                 'ok'      => true,
-                'message' => 'Ticket berhasil di-close.',
+                'message' => 'Tiket berhasil ditutup.',
             ]);
 
         $fresh = $ticket->fresh();
@@ -66,7 +66,7 @@ class TicketCloseControllerTest extends ApiTestCase
             ->assertOk()
             ->assertJsonFragment([
                 'ok'      => true,
-                'message' => 'Ticket sudah closed.',
+                'message' => 'Tiket ini sudah ditutup.',
             ]);
     }
 }

@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { sessionRedirect } from "@/lib/session-redirect";
 
-const publicRoutes = ["/", "/login", "/register", "/unauthorized"];
+const publicRoutes = ["/", "/login", "/register", "/unauthorized", "/forgot-password", "/reset-password"];
 
 /**
  * Normalize role string:
@@ -126,7 +127,7 @@ export async function middleware(req: NextRequest) {
     meRes = await fetchMeWithToken(token);
   } catch (e) {
     console.log("❌ [MW] fetch /me FAILED:", String(e));
-    const res = NextResponse.redirect(new URL("/login", req.url));
+    const res = NextResponse.redirect(new URL(sessionRedirect(0, null, pathname), req.url));
     res.cookies.delete("kosalla_token");
     return res;
   }
@@ -134,7 +135,9 @@ export async function middleware(req: NextRequest) {
   console.log("🤷‍♂️ [MW] fetch /me status:", meRes.status);
 
   if (!meRes.ok) {
-    const res = NextResponse.redirect(new URL("/login", req.url));
+    // Akun dinonaktifkan → login dengan alasan, supaya pesannya tampil (bukan login kosong).
+    const body = await meRes.json().catch(() => null);
+    const res = NextResponse.redirect(new URL(sessionRedirect(meRes.status, body, pathname), req.url));
     res.cookies.delete("kosalla_token");
     return res;
   }

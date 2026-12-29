@@ -26,14 +26,14 @@ class PortalUserArticleController extends Controller
             $reqOrg = (int) $request->query('org_id', 0);
             if ($reqOrg <= 0) {
                 abort(response()->json([
-                    'message' => 'Superadmin wajib memilih org_id (contoh: ?org_id=6)'
+                    'message' => 'Pilih organisasi terlebih dahulu.'
                 ], 422));
             }
             return $reqOrg;
         }
 
         if (!$user?->organization_id) {
-            abort(response()->json(['message' => 'User belum punya organization_id'], 422));
+            abort(response()->json(['message' => 'Akun Anda belum terhubung ke organisasi. Hubungi admin Viriya.'], 422));
         }
 
         $orgId = (int) $user->organization_id;
@@ -232,7 +232,7 @@ class PortalUserArticleController extends Controller
 
         if ($readyPublish) {
             if (!$this->isInternal($request) || !$this->canPublish($request)) {
-                return response()->json(['message' => 'Forbidden (publisher only)'], 403);
+                return response()->json(['message' => 'Hanya publisher yang bisa melakukan ini.'], 403);
             }
 
             $q->where('a.status', 'review')
@@ -241,7 +241,7 @@ class PortalUserArticleController extends Controller
                 ->orderByDesc('a.reviewed_at');
         } elseif ($reviewedByMe) {
             if (!$this->canReview($request)) {
-                return response()->json(['message' => 'Forbidden (reviewer only)'], 403);
+                return response()->json(['message' => 'Hanya reviewer yang bisa melakukan ini.'], 403);
             }
 
             $q->where(function ($w) use ($user) {
@@ -254,7 +254,7 @@ class PortalUserArticleController extends Controller
                 !$this->isInternal($request) ||
                 (!$this->canReview($request) && !$this->canPublish($request))
             ) {
-                return response()->json(['message' => 'Forbidden (internal reviewer/publisher only)'], 403);
+                return response()->json(['message' => 'Hanya reviewer atau publisher internal Viriya yang bisa melakukan ini.'], 403);
             }
 
             $orgId = $this->resolveOrgId($request);
@@ -271,7 +271,7 @@ class PortalUserArticleController extends Controller
                 !$this->isInternal($request) ||
                 (!$this->canReview($request) && !$this->canPublish($request))
             ) {
-                return response()->json(['message' => 'Forbidden (internal only)'], 403);
+                return response()->json(['message' => 'Hanya staf Viriya yang bisa melakukan ini.'], 403);
             }
 
             $orgId = $this->resolveOrgId($request);
@@ -312,7 +312,7 @@ class PortalUserArticleController extends Controller
         }
 
         if ($qText !== '') {
-            $q->where('a.title', 'ilike', '%' . $qText . '%');
+            $q->where('a.title', 'ilike', \App\Support\Like::contains($qText));
         }
         if ($productId > 0) {
             $q->where('a.product_id', $productId);
@@ -352,7 +352,7 @@ class PortalUserArticleController extends Controller
             'pu.email as published_by_email',
         ]);
 
-        if (!$row) return response()->json(['message' => 'Not found'], 404);
+        if (!$row) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
 
         $mine = ((int) $row->created_by === (int) $user->id);
 
@@ -374,13 +374,13 @@ class PortalUserArticleController extends Controller
 
         if (!$mine && !$isReviewer && !$isPublisher) {
             if ($row->status !== 'published') {
-                return response()->json(['message' => 'Forbidden'], 403);
+                return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
             }
 
             $orgId = $this->resolveOrgId($request);
             $ownedProductIds = $this->ownedMasterProductIds($orgId);
             if (!in_array((int) $row->product_id, $ownedProductIds, true)) {
-                return response()->json(['message' => 'Forbidden (product not owned)'], 403);
+                return response()->json(['message' => 'Produk ini bukan milik organisasi Anda.'], 403);
             }
         }
 
@@ -395,7 +395,7 @@ class PortalUserArticleController extends Controller
     public function store(Request $request)
     {
         if (!$this->canCreate($request)) {
-            return response()->json(['message' => 'Forbidden (can_create=false)'], 403);
+            return response()->json(['message' => 'Anda belum diberi izin membuat artikel.'], 403);
         }
 
         $user = $request->user();
@@ -444,7 +444,7 @@ class PortalUserArticleController extends Controller
         $internalPublisher = $this->isInternalPublisher($request);
 
         if (!$this->canCreate($request) && !$internalPublisher) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $orgId = $this->resolveOrgId($request);
@@ -454,10 +454,10 @@ class PortalUserArticleController extends Controller
             ->where('organization_id', $orgId)
             ->first();
 
-        if (!$current) return response()->json(['message' => 'Not found'], 404);
+        if (!$current) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
 
         if ((int) $current->created_by !== (int) $user->id && !$internalPublisher) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $status = strtolower((string) ($current->status ?? ''));
@@ -547,7 +547,7 @@ class PortalUserArticleController extends Controller
         $internalPublisher = $this->isInternalPublisher($request);
 
         if (!$this->canCreate($request) && !$internalPublisher) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         $orgId = $this->resolveOrgId($request);
@@ -557,10 +557,10 @@ class PortalUserArticleController extends Controller
             ->where('organization_id', $orgId)
             ->first();
 
-        if (!$article) return response()->json(['message' => 'Not found'], 404);
+        if (!$article) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
 
         if ((int) $article->created_by !== (int) $user->id && !$internalPublisher) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
 
         if (!in_array($article->status, ['draft', 'rejected'], true)) {
@@ -611,11 +611,11 @@ class PortalUserArticleController extends Controller
 
         // publisher only
         if (!$this->isInternal($request) || !$this->canPublish($request)) {
-            return response()->json(['message' => 'Forbidden (publisher only)'], 403);
+            return response()->json(['message' => 'Hanya publisher yang bisa melakukan ini.'], 403);
         }
 
         $article = DB::table('user_articles')->where('id', $id)->first();
-        if (!$article) return response()->json(['message' => 'Not found'], 404);
+        if (!$article) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
 
         $status = strtolower((string) ($article->status ?? ''));
 
@@ -637,7 +637,7 @@ class PortalUserArticleController extends Controller
             }
 
             if ((int) $article->created_by !== (int) $user->id) {
-                return response()->json(['message' => 'Draft hanya boleh dipublish oleh author-nya'], 403);
+                return response()->json(['message' => 'Draf hanya bisa diterbitkan oleh penulisnya.'], 403);
             }
 
             DB::table('user_articles')->where('id', $id)->update([
@@ -706,11 +706,11 @@ class PortalUserArticleController extends Controller
         $user = $request->user();
 
         if (!$this->isInternal($request) || !$this->canPublish($request)) {
-            return response()->json(['message' => 'Forbidden (publisher only)'], 403);
+            return response()->json(['message' => 'Hanya publisher yang bisa melakukan ini.'], 403);
         }
 
         $article = DB::table('user_articles')->where('id', $id)->first();
-        if (!$article) return response()->json(['message' => 'Not found'], 404);
+        if (!$article) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
 
         if ($article->status !== 'published' || !$article->published_at) {
             return response()->json(['message' => 'Hanya artikel published yang bisa di-edit via endpoint ini'], 422);
@@ -754,7 +754,7 @@ class PortalUserArticleController extends Controller
         $internalPublisher = $this->isInternalPublisher($request);
 
         $article = DB::table('user_articles')->where('id', $id)->first();
-        if (!$article) return response()->json(['message' => 'Not found'], 404);
+        if (!$article) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
 
         $status = strtolower((string) ($article->status ?? ''));
 
@@ -762,18 +762,18 @@ class PortalUserArticleController extends Controller
         if (in_array($status, ['draft', 'rejected'], true) && is_null($article->published_at)) {
             $orgId = $this->resolveOrgId($request);
             if ((int) $article->organization_id !== (int) $orgId) {
-                return response()->json(['message' => 'Forbidden'], 403);
+                return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
             }
 
             $isOwner = ((int) $article->created_by === (int) $user->id);
 
             if (!$isOwner && !$internalPublisher) {
-                return response()->json(['message' => 'Forbidden'], 403);
+                return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
             }
 
             // owner but can_create must be true; internalPublisher bypass can_create
             if ($isOwner && !$this->canCreate($request) && !$internalPublisher) {
-                return response()->json(['message' => 'Forbidden'], 403);
+                return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
             }
 
             DB::transaction(function () use ($id) {
@@ -791,7 +791,7 @@ class PortalUserArticleController extends Controller
 
         // CASE B: published/archived hard delete (publisher only)
         if (!$this->isInternal($request) || !$this->canPublish($request)) {
-            return response()->json(['message' => 'Forbidden (publisher only)'], 403);
+            return response()->json(['message' => 'Hanya publisher yang bisa melakukan ini.'], 403);
         }
 
         if (!in_array($status, ['published', 'archived'], true)) {

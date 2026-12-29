@@ -28,6 +28,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Captcha klik (fitur 8 fase 2). Secret kosong = pemeriksaan dilewati.
+    'captcha' => [
+        'secret' => env('RECAPTCHA_SECRET_KEY', ''),
+        'verify_url' => 'https://www.google.com/recaptcha/api/siteverify',
+        'timeout' => 5,
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

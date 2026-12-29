@@ -17,7 +17,7 @@ class PortalUserArticleReviewController extends Controller
     public function queue(Request $request)
     {
         if (!$this->canReview($request)) {
-            return response()->json(['message' => 'Forbidden (can_review=false)'], 403);
+            return response()->json(['message' => 'Anda belum diberi izin me-review artikel.'], 403);
         }
 
         $user = $request->user();
@@ -61,7 +61,7 @@ class PortalUserArticleReviewController extends Controller
     public function approve(Request $request, int $id)
     {
         if (!$this->canReview($request)) {
-            return response()->json(['message' => 'Forbidden (can_review=false)'], 403);
+            return response()->json(['message' => 'Anda belum diberi izin me-review artikel.'], 403);
         }
 
         $user = $request->user();
@@ -86,14 +86,14 @@ class PortalUserArticleReviewController extends Controller
 
         if ($affected === 0) {
             $article = DB::table('user_articles')->where('id', $id)->first();
-            if (!$article) return response()->json(['message' => 'Not found'], 404);
+            if (!$article) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
 
             if ($article->status !== 'review' || $article->reviewed_at) {
                 return response()->json(['message' => 'Status tidak valid untuk approve'], 422);
             }
 
             if ((int)$article->created_by === (int)$user->id) {
-                return response()->json(['message' => 'Reviewer tidak boleh sama dengan author'], 422);
+                return response()->json(['message' => 'Reviewer tidak boleh orang yang sama dengan penulis artikel.'], 422);
             }
 
             if ($article->reviewer_id !== null && (int)$article->reviewer_id !== (int)$user->id) {
@@ -110,7 +110,7 @@ class PortalUserArticleReviewController extends Controller
     public function reject(Request $request, int $id)
     {
         if (!$this->canReview($request)) {
-            return response()->json(['message' => 'Forbidden (can_review=false)'], 403);
+            return response()->json(['message' => 'Anda belum diberi izin me-review artikel.'], 403);
         }
 
         $user = $request->user();
@@ -144,14 +144,14 @@ class PortalUserArticleReviewController extends Controller
 
         if ($affected === 0) {
             $article = DB::table('user_articles')->where('id', $id)->first();
-            if (!$article) return response()->json(['message' => 'Not found'], 404);
+            if (!$article) return response()->json(['message' => 'Data tidak ditemukan atau sudah dihapus.'], 404);
 
             if ($article->status !== 'review' || $article->reviewed_at) {
                 return response()->json(['message' => 'Status tidak valid untuk reject'], 422);
             }
 
             if ((int)$article->created_by === (int)$user->id) {
-                return response()->json(['message' => 'Reviewer tidak boleh sama dengan author'], 422);
+                return response()->json(['message' => 'Reviewer tidak boleh orang yang sama dengan penulis artikel.'], 422);
             }
 
             if ($article->reviewer_id !== null && (int)$article->reviewer_id !== (int)$user->id) {

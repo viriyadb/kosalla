@@ -43,7 +43,8 @@ class PortalTicketTransferControllerTest extends ApiTestCase
 
         $lead = null;
         if ($withLead) {
-            $lead = User::factory()->create(['organization_id' => $org->id]);
+            // Team Lead = staf Viriya (syarat kandidat PIC otomatis, paket penugasan).
+            $lead = $this->userWithRole('viriyastaff', ['organization_id' => $org->id]);
             $team->users()->attach($lead->id, ['role' => 'team-lead', 'is_active' => true]);
         }
 
@@ -102,7 +103,7 @@ class PortalTicketTransferControllerTest extends ApiTestCase
 
         $this->getJson("/api/portal/transfer-targets/{$ticket->id}")
             ->assertStatus(403)
-            ->assertJsonPath('message', 'Forbidden');
+            ->assertJsonPath('message', 'Anda tidak punya akses untuk tindakan ini.');
     }
 
     // ---------------------------------------------------------------------

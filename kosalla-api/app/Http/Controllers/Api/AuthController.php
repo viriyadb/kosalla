@@ -17,11 +17,17 @@ class AuthController extends Controller
     public function login(LoginRequest $request)
     {
         // Find user by email
-        $user = User::where('email', $request->email)->first();
+        $user = User::findByEmail((string) $request->email);
 
         // Check if user exists and password matches
         if (!$user || !Hash::check($request->password, $user->password)) {
-            return response()->json(['message' => 'Invalid credentials'], 422);
+            return response()->json(['message' => 'Email atau kata sandi salah.'], 422);
+        }
+
+        // Nonaktifkan akun (fitur 17): dicek setelah password benar, supaya
+        // tidak membocorkan email mana yang terdaftar.
+        if (!$user->isActive()) {
+            return response()->json(['message' => \App\Http\Middleware\EnsureUserIsActive::MESSAGE], 403);
         }
 
         // Generate token for the user
@@ -49,7 +55,7 @@ class AuthController extends Controller
         ]);
 
         if (!$request->user()) {
-            return response()->json(['message' => 'Unauthenticated'], 401);
+            return response()->json(['message' => 'Sesi Anda sudah berakhir. Silakan masuk lagi.'], 401);
         }
 
         return response()->json([
@@ -67,7 +73,7 @@ class AuthController extends Controller
     public function changePassword(Request $request)
     {
         if (!$request->user()) {
-            return response()->json(['message' => 'Unauthenticated'], 401);
+            return response()->json(['message' => 'Sesi Anda sudah berakhir. Silakan masuk lagi.'], 401);
         }
 
         $validated = $request->validate([
@@ -84,7 +90,7 @@ class AuthController extends Controller
                     ->symbols(),  // simbol
             ],
         ], [
-            'password.confirmed' => 'Konfirmasi password tidak sama.',
+            'password.confirmed' => 'Ulangan kata sandi baru tidak sama.',
         ]);
 
         $user = $request->user();
@@ -92,7 +98,7 @@ class AuthController extends Controller
         // cek current password
         if (!Hash::check($validated['current_password'], $user->password)) {
             throw ValidationException::withMessages([
-                'current_password' => ['Current password salah.'],
+                'current_password' => ['Kata sandi lama salah.'],
             ]);
         }
 
@@ -150,6 +156,17 @@ class AuthController extends Controller
             'can_review'  => (bool) $user->can_review,
             'can_publish' => (bool) $user->can_publish,
             'organization_id' => $user->organization_id,
+
+            // Paket penugasan: menu Ketersediaan PIC (fitur 10)
+            'is_team_lead' => !empty(app(\App\Services\Assignment\TeamLeadScope::class)->ledTeamIds($user)),
+            // Routing via PM (fitur 12): menu Distribusi Tiket
+            'is_pm' => \App\Models\Project::where('pm_user_id', $user->id)->where('is_active', true)->exists(),
+            // Role CEO (fitur 15)
+            'is_ceo' => $user->isCeo(),
+            // SLA dua arah (fitur 18): menu Penilaian SLA
+            'can_see_sla' => app(\App\Services\Sla\SlaReportService::class)->canSee($user),
+            // Dokumen sumber AI (G4 fitur 27): tombol unggah/ganti/hapus
+            'can_manage_ai_documents' => app(\App\Services\Ai\AiDocumentAccess::class)->isManager($user),
 
             // optional (kalau nanti pakai spatie lagi)
             'roles' => $user->getRoleNames(),

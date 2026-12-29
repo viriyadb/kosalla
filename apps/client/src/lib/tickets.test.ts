@@ -65,6 +65,6 @@ describe("lib/tickets", () => {
     localStorage.setItem("kosalla_token", "tok-123");
     mockFetch(null, false, 503);
 
-    await expect(listPortalTickets()).rejects.toThrow("Request failed (503)");
+    await expect(listPortalTickets()).rejects.toThrow("Terjadi gangguan di server");
   });
 });

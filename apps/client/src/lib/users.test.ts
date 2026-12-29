@@ -5,6 +5,8 @@ import {
   updateUser,
   deleteUser,
   getMasterRoles,
+  deactivateUser,
+  activateUser,
 } from "./users";
 
 function mockFetch(data: unknown, ok = true, status = 200) {
@@ -31,6 +33,19 @@ describe("lib/users", () => {
     expect(fetchMock.mock.calls[0][0]).toContain("/api/admin/users");
   });
 
+  it("getUsers memuat semua halaman dengan pencarian yang sama", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const page = Number(new URL(url).searchParams.get("page") ?? 1);
+      return { ok: true, status: 200, json: async () => ({ data: [{ id: page }], current_page: page, last_page: 2, total: 2 }) };
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const res = await getUsers({ search: "bob" });
+
+    expect(res.data).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(fetchMock.mock.calls.map(([url]) => new URL(url).search)).toEqual(["?search=bob&page=1", "?search=bob&page=2"]);
+  });
+
   it("getUsers encodes search and role query params", async () => {
     const fetchMock = mockFetch({ data: [] });
 
@@ -41,12 +56,12 @@ describe("lib/users", () => {
     expect(url).toContain("role=admin");
   });
 
-  it("getUsers omits the query string when no params", async () => {
+  it("getUsers hanya mengirim nomor halaman bila tanpa saringan", async () => {
     const fetchMock = mockFetch({ data: [] });
 
     await getUsers();
 
-    expect(fetchMock.mock.calls[0][0]).not.toContain("?");
+    expect(new URL(fetchMock.mock.calls[0][0]).search).toBe("?page=1");
   });
 
   it("createUser sends a POST with the payload", async () => {
@@ -85,6 +100,25 @@ describe("lib/users", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toContain("/api/admin/users/7");
     expect(init.method).toBe("DELETE");
+  });
+
+  it("deactivateUser POSTs the reason and unwraps data", async () => {
+    const fetchMock = mockFetch({ data: { id: 7, is_active: false } });
+
+    expect(await deactivateUser(7, "Keluar")).toEqual({ id: 7, is_active: false });
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain("/api/admin/users/7/deactivate");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ reason: "Keluar" });
+  });
+
+  it("activateUser POSTs to the activate path and unwraps data", async () => {
+    const fetchMock = mockFetch({ data: { id: 7, is_active: true } });
+
+    expect(await activateUser(7)).toEqual({ id: 7, is_active: true });
+
+    expect(fetchMock.mock.calls[0][0]).toContain("/api/admin/users/7/activate");
   });
 
   it("getMasterRoles GETs the master-roles endpoint", async () => {

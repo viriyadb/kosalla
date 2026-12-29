@@ -1,25 +1,29 @@
 "use client";
 
 import React from "react";
+import { SURFACE } from "@/lib/surface";
 import { cn } from "@/lib/utils";
+
+/* Warna var(--k-*) di berkas ini membawa warna cadangan: tombol dan isian juga dipakai di dialog,
+   yang dirender ke <body> di luar .portal-theme. */
 
 /* Input / select base style */
 export const adminInput =
-  "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 " +
-  "placeholder-slate-400 transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30 disabled:opacity-60";
+  "h-11 w-full rounded-[10px] border border-[var(--k-line,#dbe3e3)] bg-white px-3 text-sm text-[var(--k-ink,#17262a)] " +
+  "placeholder:text-[var(--k-muted,#5a6b6e)] transition focus:border-[var(--k-petrol,#0e4a4f)] focus:outline-none focus:ring-2 focus:ring-[var(--k-petrol,#0e4a4f)]/30 disabled:opacity-60";
 
-/* Primary (teal) button */
+/* Tombol utama */
 export const adminPrimaryBtn =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 disabled:opacity-60 disabled:cursor-not-allowed";
+  "inline-flex items-center justify-center gap-1.5 min-h-11 rounded-[10px] bg-[var(--k-petrol,#0e4a4f)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0b3d41] disabled:opacity-60 disabled:cursor-not-allowed";
 
-/* Outline button (Edit / secondary) */
+/* Tombol sekunder (garis) */
 export const adminGhostBtn =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60";
+  "inline-flex items-center justify-center gap-1.5 min-h-11 rounded-[10px] border border-[var(--k-petrol,#0e4a4f)] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--k-petrol,#0e4a4f)] transition-colors hover:bg-[var(--k-petrol-2,#e3eeee)] disabled:opacity-60";
 
 type Tone = "teal" | "amber" | "sky" | "emerald" | "rose" | "slate" | "blue";
 
 const TONES: Record<Tone, string> = {
-  teal: "bg-teal-50 text-teal-600",
+  teal: "bg-[var(--k-petrol-2,#e3eeee)] text-[var(--k-petrol,#0e4a4f)]",
   amber: "bg-amber-50 text-amber-600",
   sky: "bg-sky-50 text-sky-600",
   emerald: "bg-emerald-50 text-emerald-600",
@@ -29,25 +33,23 @@ const TONES: Record<Tone, string> = {
 };
 
 export function PageHead({
-  icon,
   title,
   subtitle,
+  action,
 }: {
-  icon: React.ReactNode;
+  /** Tidak digambar lagi; tetap diterima supaya halaman lama tidak perlu diubah. */
+  icon?: React.ReactNode;
   title: string;
   subtitle?: string;
+  action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex items-center gap-3">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600">
-          {icon}
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-          {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
-        </div>
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-[-0.035em] text-[var(--k-ink,#17262a)]">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-[620px] text-base text-[var(--k-muted,#5a6b6e)]">{subtitle}</p>}
       </div>
+      {action}
     </div>
   );
 }
@@ -64,13 +66,13 @@ export function StatCard({
   label: string;
 }) {
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className={cn(SURFACE, "flex items-center gap-4 p-4")}>
       <div className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", TONES[tone])}>
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="text-2xl font-extrabold leading-tight text-slate-900">{value}</p>
-        <p className="truncate text-sm text-slate-500">{label}</p>
+        <p className="text-2xl font-extrabold leading-tight text-[var(--k-ink,#17262a)]">{value}</p>
+        <p className="text-sm leading-snug text-[var(--k-muted,#5a6b6e)]">{label}</p>
       </div>
     </div>
   );
@@ -92,16 +94,16 @@ export function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+    <div className={cn(SURFACE, "overflow-hidden")}>
+      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--k-line,#dbe3e3)] px-5 py-4">
         {icon && (
           <div className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", TONES[iconTone])}>
             {icon}
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="text-xs font-bold uppercase tracking-widest text-slate-600">{title}</h3>
-          {subtitle && <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>}
+          <h3 className="text-base font-bold text-[var(--k-ink,#17262a)]">{title}</h3>
+          {subtitle && <p className="mt-0.5 text-sm text-[var(--k-muted,#5a6b6e)]">{subtitle}</p>}
         </div>
         {action}
       </div>
@@ -113,21 +115,37 @@ export function SectionCard({
 export function Field({
   label,
   required,
+  error,
+  htmlFor,
   children,
 }: {
   label: string;
   required?: boolean;
+  /** Pesan error kolom ini (mis. dari 422 server), tampil tepat di bawah isian. */
+  error?: string;
+  /** id isian di dalamnya, supaya label terbaca pembaca layar dan bisa diklik. */
+  htmlFor?: string;
   children: React.ReactNode;
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold text-[var(--k-ink,#17262a)]">
         {label}
         {required && <span className="text-red-500"> *</span>}
       </label>
       {children}
+      {error ? (
+        <p data-field-error className="mt-1 text-xs text-rose-700">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
+}
+
+/* Keterangan di bawah daftar yang berhenti di batas aman (lihat lib/fetch-all-pages). */
+export function TruncatedNote({ shown }: { shown: number }) {
+  return <p className="mt-3 text-sm text-[var(--k-muted)]">{`Menampilkan ${shown.toLocaleString("id-ID")} pertama.`}</p>;
 }
 
 /* Small round icon avatar for list rows */

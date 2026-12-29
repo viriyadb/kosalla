@@ -23,7 +23,7 @@ return [
 
   'allowed_headers' => ['*'],
 
-  'exposed_headers' => [],
+  'exposed_headers' => ['Content-Disposition'], // nama file unduhan PDF (fitur 6)
 
   'max_age' => 0,
 

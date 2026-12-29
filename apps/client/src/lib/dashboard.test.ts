@@ -180,6 +180,19 @@ describe("lib/dashboard buildMetrics", () => {
     expect(m.activity[0].subject).toBe("Tiket #1"); // default subject
   });
 
+  it("meneruskan duration_manual per baris, bawaan false", () => {
+    const m = buildMetrics({
+      tickets: [
+        { id: 1, created_at: "2026-02-02 10:00:00", duration_ms: 12_600_000, duration_manual: true } as any,
+        { id: 2, created_at: "2026-02-01 10:00:00", duration_manual: false } as any,
+        { id: 3, created_at: "2026-01-01 10:00:00" } as any,
+      ],
+      summary: null,
+    });
+
+    expect(m.activity.map((r) => r.durationManual)).toEqual([true, false, false]);
+  });
+
   it("tolerates missing tickets array", () => {
     const m = buildMetrics({ tickets: undefined as any, summary: null });
     expect(m.total).toBe(0);

@@ -13,6 +13,7 @@ use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 // Import middleware buatan sendiri
 use App\Http\Middleware\MasterRole;
 use App\Http\Middleware\EnsureActiveContract;
+use App\Http\Middleware\VerifyCaptcha;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -38,9 +39,16 @@ return Application::configure(basePath: dirname(__DIR__))
             // Master role dan kontrak aktif
             'master_role' => MasterRole::class,
             'active_contract' => EnsureActiveContract::class,
+
+            // Captcha klik (Google reCAPTCHA v2) di login dan lupa password
+            'captcha' => VerifyCaptcha::class,
+
+            // Nonaktifkan akun (fitur 17)
+            'active_user' => \App\Http\Middleware\EnsureUserIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Pesan error API yang mudah dimengerti (bukan SQL mentah / teks Inggris).
+        \App\Exceptions\FriendlyApiErrors::register($exceptions);
     })->create();
 
