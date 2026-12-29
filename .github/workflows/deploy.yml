@@ -1,10 +1,11 @@
-name: Deploy (production)
+name: Deploy cPanel (LAMA - jangan dijalankan)
 
-# Jalan otomatis saat ada push/merge ke `main`.
-# Bisa juga dijalankan manual dari tab Actions (workflow_dispatch).
+# TIDAK DIPAKAI LAGI: cPanel sudah tidak dipakai sejak 16 Des 2026 (Kosalla
+# pindah ke server dev / Dokploy); jangan dijalankan.
+# Deploy produksi sekarang otomatis lewat .github/workflows/build-images.yml
+# (merge ke main -> build image GHCR -> SSH -> Dokploy).
+# File ini disimpan hanya sebagai arsip/jalan mundur; trigger otomatis dicabut.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

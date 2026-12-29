@@ -39,9 +39,11 @@ dist/
 .env
 .env.*
 !.env.example
+!.env.dokploy.example
 **/.env
 **/.env.*
 !**/.env.example
+!/.env.dokploy.example
 
 # ============================================================
 # OS / Editor

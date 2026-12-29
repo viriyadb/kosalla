@@ -1,0 +1,28 @@
+# Konteks build image web (root repo). Image API memakai konteks kosalla-api/
+# dengan .dockerignore sendiri.
+.git
+.github
+.worktrees
+.superpowers
+.claude
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+kosalla-api
+deploy
+docs
+*.md
+!apps/client/README.md
+.env
+.env.*
+**/.env
+**/.env.*
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.sql
+*.dump
+*.log
