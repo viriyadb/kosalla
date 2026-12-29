@@ -69,7 +69,7 @@ class PasswordResetController extends Controller
 
         $status = Password::broker()->reset(
             [
-                'email' => $validated['email'],
+                'email' => User::findByEmail($validated['email'])?->email ?? $validated['email'],
                 'token' => $validated['token'],
                 'password' => $validated['password'],
             ],

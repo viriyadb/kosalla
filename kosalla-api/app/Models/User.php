@@ -61,6 +61,22 @@ class User extends Authenticatable
     /** Nonaktifkan akun (fitur 17): ikut di payload Admin Users. */
     protected $appends = ['is_active'];
 
+    /**
+     * Cari akun dari email tanpa membedakan huruf besar/kecil. Ketikan persis didahulukan;
+     * kalau ada akun kembar (hanya beda huruf) dan tidak ada yang persis, hasilnya null.
+     */
+    public static function findByEmail(string $email): ?self
+    {
+        $found = static::emailMatches($email)->orderBy('id')->get();
+
+        return $found->firstWhere('email', $email) ?? ($found->count() === 1 ? $found->first() : null);
+    }
+
+    public function scopeEmailMatches($query, string $email)
+    {
+        return $query->whereRaw('lower(email) = ?', [mb_strtolower($email)]);
+    }
+
     public function isActive(): bool
     {
         return $this->deactivated_at === null;

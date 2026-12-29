@@ -67,7 +67,7 @@ class AdminUserArticleReviewerController extends Controller
                 return response()->json(['message' => 'reviewer_user_id atau reviewer_email wajib diisi'], 422);
             }
 
-            $u = DB::table('users')->where('email', $data['reviewer_email'])->first(['id']);
+            $u = \App\Models\User::findByEmail($data['reviewer_email']);
             if (!$u) {
                 return response()->json(['message' => 'Email reviewer belum terdaftar sebagai pengguna.'], 422);
             }
@@ -108,7 +108,7 @@ class AdminUserArticleReviewerController extends Controller
         $reviewerId = $data['reviewer_user_id'] ?? null;
 
         if (!$reviewerId && !empty($data['reviewer_email'])) {
-            $u = DB::table('users')->where('email', $data['reviewer_email'])->first(['id']);
+            $u = \App\Models\User::findByEmail($data['reviewer_email']);
             if (!$u) return response()->json(['message' => 'Email reviewer belum terdaftar sebagai pengguna.'], 422);
             $reviewerId = (int) $u->id;
         }

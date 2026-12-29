@@ -17,7 +17,7 @@ class AuthController extends Controller
     public function login(LoginRequest $request)
     {
         // Find user by email
-        $user = User::where('email', $request->email)->first();
+        $user = User::findByEmail((string) $request->email);
 
         // Check if user exists and password matches
         if (!$user || !Hash::check($request->password, $user->password)) {

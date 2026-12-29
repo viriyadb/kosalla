@@ -26,7 +26,7 @@ class SendPasswordResetLink implements ShouldQueue
     public function handle(): void
     {
         Password::broker()->sendResetLink(
-            ['email' => $this->email],
+            ['email' => User::findByEmail($this->email)?->email ?? $this->email],
             fn (User $user, string $token) => $user->notify(new PasswordResetLinkNotification($token))
         );
     }

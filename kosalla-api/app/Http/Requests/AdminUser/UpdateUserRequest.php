@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\AdminUser;
 
+use App\Rules\UniqueEmail;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class UpdateUserRequest extends FormRequest
@@ -15,8 +15,6 @@ class UpdateUserRequest extends FormRequest
 
     public function rules(): array
     {
-        $userId = $this->route('user')?->id;
-
         return [
             'name' => ['sometimes', 'string', 'max:255'],
 
@@ -24,7 +22,7 @@ class UpdateUserRequest extends FormRequest
                 'sometimes',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')->ignore($userId),
+                new UniqueEmail($this->route('user')),
             ],
 
             // ✅ kalau admin isi password saat update => wajib policy baru
