@@ -105,7 +105,8 @@ class PortalSlaController extends Controller
         if (!$this->report->canSee($request->user())) {
             return response()->json(['message' => 'Anda tidak punya akses untuk tindakan ini.'], 403);
         }
-        $days = max(1, min(366, (int) $request->query('days', 30)));
+        // days=all: tanpa batas rentang (pilihan "Semua").
+        $days = $request->query('days') === 'all' ? null : max(1, min(366, (int) $request->query('days', 30)));
 
         return response()->json(['data' => $this->report->assessment($days), 'days' => $days]);
     }

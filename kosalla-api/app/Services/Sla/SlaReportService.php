@@ -85,21 +85,21 @@ class SlaReportService
     }
 
     /**
-     * Per organisasi: giliran yang selesai di rentang $days hari terakhir,
+     * Per organisasi: giliran yang selesai di rentang $days hari terakhir (null = semua),
      * plus giliran berjalan yang sudah lewat target. Tiket yang dinilai dari jam
      * pengerjaan hanya menyumbang satu giliran Viriya, pada waktu tutupnya.
      *
      * @return array<int, array<string,mixed>>
      */
-    public function assessment(int $days = 30): array
+    public function assessment(?int $days = 30): array
     {
         $set = SlaSetting::current();
         $now = now();
-        $from = $now->copy()->subDays($days);
+        $from = $days === null ? null : $now->copy()->subDays($days);
 
         $tickets = Ticket::query()
             ->where('created_at', '<=', $now)
-            ->where(fn ($q) => $q->whereNull('closed_at')->orWhere('closed_at', '>=', $from))
+            ->when($from, fn ($qq) => $qq->where(fn ($q) => $q->whereNull('closed_at')->orWhere('closed_at', '>=', $from)))
             ->with('organization:id,name')
             ->get(['id', 'organization_id', 'created_at', 'updated_at', 'closed_at', 'status', 'is_internal', 'work_minutes']);
 
@@ -114,7 +114,7 @@ class SlaReportService
                 if (!in_array($turn['side'], ['viriya', 'customer'], true) || !in_array($turn['status'], ['on_time', 'late'], true)) {
                     continue;
                 }
-                $endedInRange = !$turn['running'] && Carbon::parse($turn['end'])->greaterThanOrEqualTo($from);
+                $endedInRange = !$turn['running'] && ($from === null || Carbon::parse($turn['end'])->greaterThanOrEqualTo($from));
                 if (!$endedInRange && !$turn['running']) {
                     continue;
                 }

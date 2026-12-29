@@ -19,6 +19,9 @@ class AssistantConversationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        // Rentang hari menurut waktu terakhir percakapan; kosong = semua.
+        $days = $request->validate(['days' => ['nullable', 'integer', 'min:1', 'max:366']])['days'] ?? null;
+
         $page = $this->visible($request)
             ->with(['organization:id,name', 'user:id,name', 'ticket:id,ticket_number'])
             ->addSelect(['first_question' => \App\Models\AssistantMessage::query()
@@ -28,6 +31,7 @@ class AssistantConversationController extends Controller
                 ->orderBy('id')
                 ->limit(1)])
             ->when($request->boolean('belum_terjawab'), fn (Builder $q) => $q->where('outcome', 'belum_terjawab'))
+            ->when($days, fn (Builder $q) => $q->where('updated_at', '>=', now()->subDays((int) $days)))
             ->orderByDesc('updated_at')->orderByDesc('id')
             ->paginate(20);
 

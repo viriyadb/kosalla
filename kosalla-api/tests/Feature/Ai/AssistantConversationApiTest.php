@@ -64,6 +64,20 @@ class AssistantConversationApiTest extends ApiTestCase
             ->assertJsonPath('data.0.outcome', 'belum_terjawab');
     }
 
+    public function test_rentang_hari_membatasi_daftar_menurut_waktu_terakhir(): void
+    {
+        $baru = $this->conv($this->org, null, 'Baru');
+        $lama = $this->conv($this->org, null, 'Lama');
+        AssistantConversation::withoutTimestamps(fn () => $lama->forceFill(['updated_at' => now()->subDays(8)])->save());
+        $this->teamStaffFor($this->org);
+        $ids = fn (string $qs) => collect($this->getJson("/api/assistant-conversations{$qs}")->assertOk()->json('data'))->pluck('id')->all();
+
+        $this->assertSame([$baru->id], $ids('?days=7'));
+        $this->assertEqualsCanonicalizing([$baru->id, $lama->id], $ids('?days=30'));
+        $this->assertEqualsCanonicalizing([$baru->id, $lama->id], $ids(''));
+        $this->getJson('/api/assistant-conversations?days=abc')->assertUnprocessable();
+    }
+
     public function test_superadmin_sees_all(): void
     {
         $a = $this->conv($this->org, null, 'Satu');

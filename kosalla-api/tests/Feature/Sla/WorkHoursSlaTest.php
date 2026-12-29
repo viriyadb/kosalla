@@ -116,6 +116,18 @@ class WorkHoursSlaTest extends ApiTestCase
         $this->assertSame(['viriya' => '4 jam kerja', 'customer' => '2 hari kerja'], $data['targets']);
     }
 
+    public function test_rentang_semua_memuat_giliran_lebih_dari_setahun_lalu(): void
+    {
+        $this->ticket(210);
+        $this->travelTo($this->wib('2028-06-01 09:00'));
+
+        $this->assertSame(0, $this->assessment(366)['viriya']['turns']);
+        Sanctum::actingAs($this->admin);
+        $res = $this->getJson('/api/portal/sla/assessment?days=all')->assertOk();
+        $this->assertNull($res->json('days'));
+        $this->assertSame(1, collect($res->json('data'))->firstWhere('organization_id', $this->org->id)['viriya']['turns']);
+    }
+
     public function test_tepat_di_target_tepat_waktu_satu_menit_lebih_lewat(): void
     {
         $this->assertSame('on_time', $this->sla($this->ticket(240))['turns'][0]['status']);
