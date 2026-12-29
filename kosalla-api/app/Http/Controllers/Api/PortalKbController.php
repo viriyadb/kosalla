@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\OwnedMasterProductService;
 use App\Support\HtmlSanitizer;
+use App\Support\Like;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -84,19 +85,18 @@ class PortalKbController extends Controller
             return response()->json(['data' => []]);
         }
 
-        // Escape wildcard LIKE supaya '%' / '_' di subject diperlakukan sebagai huruf biasa.
-        $like = fn (string $w) => '%' . addcslashes($w, '\\%_') . '%';
-
         $candidates = DB::table('kb_articles as k')
             ->leftJoin('master_products as mp', 'mp.id', '=', 'k.product_id')
             ->select(['k.id', 'k.title', 'k.slug', 'k.body_html', 'k.published_at', DB::raw('mp.name as product_name')])
             ->where('k.status', 'published')
             ->whereNotNull('k.published_at')
             ->whereIn('k.product_id', $ownedProductIds)
-            ->where(function ($q) use ($keywords, $like) {
+            ->where(function ($q) use ($keywords) {
                 foreach ($keywords as $w) {
-                    $q->orWhereRaw("k.title ILIKE ? ESCAPE '\\'", [$like($w)])
-                      ->orWhereRaw("k.body_html ILIKE ? ESCAPE '\\'", [$like($w)]);
+                    // Tanpa klausa ESCAPE: PDO di PHP 8.2 (production) salah membaca '\' dan kuerinya gagal.
+                    // Backslash memang karakter escape bawaan PostgreSQL.
+                    $q->orWhere('k.title', 'ilike', Like::contains($w))
+                      ->orWhere('k.body_html', 'ilike', Like::contains($w));
                 }
             })
             ->orderByDesc('k.published_at')
