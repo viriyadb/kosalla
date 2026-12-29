@@ -1,5 +1,6 @@
 "use client";
 
+import { LIST_SURFACE } from "@/lib/surface";
 import { useEffect, useState } from "react";
 import { Wrench, CircleCheck, CircleSlash } from "lucide-react";
 import { createEngineer, deleteEngineer, getEngineerCandidates, getEngineers } from "@/lib/engineers";
@@ -188,7 +189,7 @@ export default function EngineersPage() {
         ) : null}
 
         {/* Daftar */}
-        <div className="border-t-2 border-[var(--k-ink)]">
+        <div className={LIST_SURFACE}>
           {engineers.length === 0 ? (
             <p className="border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
               {listStatus === "failed"

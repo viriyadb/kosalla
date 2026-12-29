@@ -1,5 +1,6 @@
 "use client";
 
+import { SURFACE } from "@/lib/surface";
 import React, { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import { getTicketHistory, type TicketHistoryItem } from "@/lib/ticket-assignment";
@@ -67,7 +68,7 @@ export default function TicketHistory({
   }, [ticketId, refreshKey]);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className={`${SURFACE} overflow-hidden`}>
       <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
         <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
           <History className="size-4" />

@@ -1,5 +1,6 @@
 "use client";
 
+import { LIST_SURFACE } from "@/lib/surface";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import PageTitle from "@/components/portal/PageTitle";
@@ -493,7 +494,7 @@ export default function ManageUserArticlesPage() {
         </div>
       </div>
 
-      <div className="mt-6 border-t-2 border-[var(--k-ink)]">{body}</div>
+      <div className={`${LIST_SURFACE} mt-6`}>{body}</div>
 
       {!error && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--k-muted)]">

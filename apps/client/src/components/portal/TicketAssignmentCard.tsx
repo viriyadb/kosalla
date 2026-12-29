@@ -1,5 +1,6 @@
 "use client";
 
+import { SURFACE } from "@/lib/surface";
 import React, { useState } from "react";
 import { Loader2, UserCheck, XCircle } from "lucide-react";
 import {
@@ -123,7 +124,7 @@ export default function TicketAssignmentCard({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className={`${SURFACE} overflow-hidden`}>
       <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
         <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-100 text-teal-600">
           <UserCheck className="size-4" />

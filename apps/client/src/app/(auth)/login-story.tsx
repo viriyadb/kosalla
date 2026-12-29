@@ -1,5 +1,3 @@
-import { ViriyaLogo } from "@/components/ViriyaLogo";
-
 const DOT = "size-4 rounded-full bg-[#e8a33d] shadow-[inset_0_0_0_2px_#e8a33d]";
 const TRACK = "h-[3px] overflow-hidden rounded-[2px] bg-[#2f6f74]";
 const BAR = "block h-full origin-left bg-[#e8a33d]";
@@ -14,14 +12,9 @@ const CAPTION = { gridArea: "1 / 1" } as const;
 export function LoginStory() {
   return (
     <section className="flex flex-col justify-between gap-5 bg-[#0e4a4f] p-5 text-white sm:px-8 lg:min-h-screen lg:w-1/2 lg:gap-8 lg:p-14">
-      <div className="flex items-center gap-3">
-        <span className="rounded-lg bg-white px-2.5 py-1.5 [&_img]:!h-7 [&_img]:!w-auto">
-          <ViriyaLogo size="sm" />
-        </span>
-        <div>
-          <p className="text-[22px] font-extrabold leading-tight tracking-[-0.02em]">Kosalla</p>
-          <p className="mt-0.5 text-[13px] font-semibold text-[#c4dadb]">Ticketing dan KMS</p>
-        </div>
+      <div>
+        <p className="text-[22px] font-extrabold leading-tight tracking-[-0.02em]">Kosalla</p>
+        <p className="mt-0.5 text-[13px] font-semibold text-[#c4dadb]">Ticketing dan KMS</p>
       </div>
 
       <div className="sm:max-lg:flex sm:max-lg:items-center sm:max-lg:gap-8">
@@ -131,7 +124,7 @@ export function LoginStory() {
         </div>
       </div>
 
-      <p className="hidden text-[13px] text-[#c4dadb] lg:block">PT Viriya</p>
+      <p className="hidden text-[13px] text-[#c4dadb] lg:block">PT Viriya Teknologi Data</p>
     </section>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { SURFACE } from "@/lib/surface";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
@@ -31,7 +32,7 @@ const INPUT = `min-h-11 w-full rounded-[10px] border border-[var(--k-line)] bg-w
 const LABEL = "mb-1.5 block text-sm font-semibold text-[var(--k-ink)]";
 const PRIMARY = `inline-flex min-h-11 items-center justify-center rounded-[10px] bg-[var(--k-petrol)] px-[18px] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60 ${FOCUS}`;
 const SECONDARY = `inline-flex min-h-11 items-center justify-center rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)] disabled:opacity-60 ${FOCUS}`;
-const SECTION = "border-t border-[var(--k-line)] pt-8";
+const SECTION = `${SURFACE} p-5 sm:p-6`;
 const H2 = "text-lg font-extrabold text-[var(--k-ink)]";
 
 /** Label peran di layar; nilai lain tampil apa adanya. */
@@ -295,7 +296,7 @@ export default function ProfilePage() {
         <p className="mt-8 text-[var(--k-muted)]">Memuat profil…</p>
       ) : (
         profile && (
-          <div className="mt-8 space-y-8">
+          <div className="mt-6 space-y-5">
             <section aria-labelledby="profil-akun" className={SECTION}>
               <h2 id="profil-akun" className={H2}>
                 Data akun

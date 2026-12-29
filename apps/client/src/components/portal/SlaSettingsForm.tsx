@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { X } from "lucide-react";
 import { adminGhostBtn, adminPrimaryBtn } from "@/components/admin/ui";
 import { durationLabel, saveSlaSettings, type SlaSettings, type SlaSettingsInput, type SlaUnit } from "@/lib/sla";
+import { SURFACE } from "@/lib/surface";
 import { cn } from "@/lib/utils";
 
 const input = "w-20 rounded-md border border-slate-200 px-2 py-1.5 text-sm disabled:bg-slate-50";
@@ -33,6 +34,16 @@ function fmtDateTime(iso: string): string {
   const date = d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
   const time = d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
   return `${date} ${time}`;
+}
+
+/** Satu kelompok pengaturan dalam kotaknya sendiri. */
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className={cn(SURFACE, "space-y-4 p-5")}>
+      <h2 className="text-base font-bold text-[var(--k-ink)]">{title}</h2>
+      {children}
+    </section>
+  );
 }
 
 /** Pengaturan SLA dua arah (fitur 18). Hanya superadmin yang bisa menyimpan; CEO melihat saja. */
@@ -104,21 +115,30 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
           <option value="hari">hari</option>
         </select>
       </div>
-      <p className="text-xs text-slate-500">{hint}</p>
+      <p className="text-[13px] text-slate-500">{hint}</p>
     </div>
   );
 
   return (
-    <div className="space-y-4">
-      {value.updated_by_name && value.updated_at && (
-        <p className="text-xs text-slate-500">
-          Terakhir diubah oleh <b className="text-slate-700">{value.updated_by_name}</b> · {fmtDateTime(value.updated_at)}
-        </p>
-      )}
-      {row("viriya", "SLA Viriya", "Jam berjalan sejak pesan customer sampai Viriya membalas.")}
-      {row("customer", "SLA customer", "Jam berjalan sejak balasan Viriya sampai customer membalas.")}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-[var(--k-muted)]">
+        <p>Berlaku untuk semua organisasi.</p>
+        {value.updated_by_name && value.updated_at && (
+          <p>
+            Terakhir diubah oleh <b className="text-slate-700">{value.updated_by_name}</b> · {fmtDateTime(value.updated_at)}
+          </p>
+        )}
+      </div>
+
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Block title="Target balasan">
+          {row("viriya", "SLA Viriya", "Jam berjalan sejak pesan customer sampai Viriya membalas.")}
+          {row("customer", "SLA customer", "Jam berjalan sejak balasan Viriya sampai customer membalas.")}
+        </Block>
+
+        <Block title="Cara menghitung dan pengingat">
       <fieldset className={ro ? "space-y-1 text-sm opacity-60 cursor-not-allowed" : "space-y-1 text-sm"} disabled={ro}>
-        <legend className="font-semibold text-slate-800">Cara menghitung</legend>
+        <legend className="sr-only">Cara menghitung</legend>
         <label className="flex items-center gap-2">
           <input type="radio" name="sla-mode" disabled={ro} checked={form.business_hours} onChange={() => set("business_hours", true)} />
           Jam kerja
@@ -132,25 +152,28 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2 text-sm text-slate-800">
           <span className="font-semibold">Pengingat bila belum ada kabar ke customer setelah</span>
-          <input
-            type="number"
-            min={1}
-            max={10}
-            aria-label="Hari pengingat"
-            className={input}
-            disabled={ro}
-            value={form.hold_reminder_days ?? 1}
-            onChange={(e) => set("hold_reminder_days", Number(e.target.value))}
-          />
-          <span>hari kerja</span>
+          <span className="inline-flex items-center gap-2">
+            <input
+              type="number"
+              min={1}
+              max={10}
+              aria-label="Hari pengingat"
+              className={input}
+              disabled={ro}
+              value={form.hold_reminder_days ?? 1}
+              onChange={(e) => set("hold_reminder_days", Number(e.target.value))}
+            />
+            <span>hari kerja</span>
+          </span>
         </div>
-        <p className="text-xs text-slate-500">Untuk balasan &quot;Masih kami kerjakan&quot;: PIC dan Team Lead mendapat lonceng sekali. Tidak dinilai sebagai SLA.</p>
+        <p className="text-[13px] text-slate-500">Untuk balasan &quot;Masih kami kerjakan&quot;: PIC dan Team Lead mendapat lonceng sekali. Tidak dinilai sebagai SLA.</p>
       </div>
 
-      {form.business_hours && (
-        <div className="space-y-4 rounded-xl border border-slate-200 p-4">
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-slate-800">Hari kerja</p>
+        </Block>
+
+        {form.business_hours && (
+          <>
+          <Block title="Hari dan jam kerja (WIB)">
             <div className="flex flex-wrap gap-1.5">
               {DAYS.map(([d, name]) => {
                 const on = form.work_days.includes(d);
@@ -171,22 +194,19 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
                 );
               })}
             </div>
-          </div>
-
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-slate-800">Jam kerja (WIB)</p>
+            <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <input type="time" step={900} aria-label="Jam mulai" className={field} disabled={ro} value={form.work_start} onChange={(e) => set("work_start", e.target.value)} />
               <span className="text-slate-500">sampai</span>
               <input type="time" step={900} aria-label="Jam selesai" className={field} disabled={ro} value={form.work_end} onChange={(e) => set("work_end", e.target.value)} />
               <span className="rounded-md bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-700">1 hari kerja = {durationLabel(perDay)}</span>
             </div>
-            <p className="text-xs text-slate-500">Berlaku sama untuk semua hari kerja. Target bersatuan &quot;hari&quot; memakai panjang 1 hari kerja ini.</p>
-          </div>
+            <p className="text-[13px] text-slate-500">Berlaku sama untuk semua hari kerja. Target bersatuan &quot;hari&quot; memakai panjang 1 hari kerja ini.</p>
+            </div>
+          </Block>
 
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-slate-800">Hari libur</p>
-            <p className="text-xs text-slate-500">Tanggal ini tidak dihitung, sama seperti hari Minggu. Isi libur nasional dan cuti bersama.</p>
+          <Block title="Hari libur">
+            <p className="text-[13px] text-slate-500">Tanggal ini tidak dihitung, sama seperti hari Minggu. Isi libur nasional dan cuti bersama.</p>
             {form.holidays.length === 0 ? (
               <p className="text-xs text-slate-400">Belum ada tanggal libur.</p>
             ) : (
@@ -216,11 +236,12 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
                 </button>
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </Block>
+          </>
+        )}
+      </div>
 
-      <p className="text-xs text-slate-500">
+      <p className="text-[13px] text-slate-500">
         Catatan internal tidak menghentikan jam. Balasan yang ditandai &quot;masih kami kerjakan&quot; belum memindahkan giliran ke customer. Target dan jam kerja baru juga dipakai untuk menilai ulang giliran lama.
       </p>
       {ro ? (
@@ -237,8 +258,7 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
 
       {/* Revisi B12: riwayat perubahan pengaturan. */}
       {value.history && value.history.length > 0 && (
-        <div className="space-y-1.5 border-t border-slate-100 pt-3">
-          <p className="text-sm font-semibold text-slate-800">Riwayat perubahan</p>
+        <Block title="Riwayat perubahan">
           <ul className="space-y-1 text-xs text-slate-600">
             {value.history.map((h, i) => (
               <li key={i} className="grid gap-x-3 sm:grid-cols-[9rem_7rem_1fr]">
@@ -248,7 +268,7 @@ export default function SlaSettingsForm({ value, onSaved }: { value: SlaSettings
               </li>
             ))}
           </ul>
-        </div>
+        </Block>
       )}
     </div>
   );

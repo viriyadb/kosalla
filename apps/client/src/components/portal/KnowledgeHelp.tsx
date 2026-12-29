@@ -1,5 +1,6 @@
 "use client";
 
+import { SURFACE } from "@/lib/surface";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { openSala } from "@/components/portal/home/CustomerHome";
@@ -23,7 +24,7 @@ export default function KnowledgeHelp({ title }: { title: string }) {
   }, []);
 
   return (
-    <section className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-[var(--k-line)] bg-white p-5">
+    <section className={`${SURFACE} flex flex-wrap items-center justify-between gap-4 p-5`}>
       <div className="min-w-0">
         <h2 className="text-base font-bold text-[var(--k-ink)]">{title}</h2>
         <p className="mt-1 text-sm text-[var(--k-muted)]">
@@ -32,7 +33,7 @@ export default function KnowledgeHelp({ title }: { title: string }) {
       </div>
       <div className="flex flex-wrap gap-2">
         {sala && (
-          <button type="button" onClick={openSala} className={`${BTN} border-[#c9bdea] bg-[var(--k-violet-2)] text-[#4a3492] hover:opacity-90`}>
+          <button type="button" onClick={() => openSala()} className={`${BTN} border-[#c9bdea] bg-[var(--k-violet-2)] text-[#4a3492] hover:opacity-90`}>
             Tanya Sala
           </button>
         )}

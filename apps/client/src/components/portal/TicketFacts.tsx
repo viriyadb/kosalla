@@ -8,7 +8,7 @@ export function TicketFacts({ facts, onWorkHours }: { facts: TicketFact[]; onWor
   if (facts.length === 0) return null;
 
   return (
-    <dl aria-label="Ringkasan tiket" className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-[var(--k-line)] py-4 md:grid-cols-4">
+    <dl aria-label="Ringkasan tiket" className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[var(--k-line)] pt-4 first:border-t-0 first:pt-0 md:grid-cols-4">
       {facts.map((f) => (
         <div key={f.label} className="grid min-w-0 content-start gap-0.5">
           <dt className="text-[13px] text-[var(--k-muted)]">{f.label}</dt>

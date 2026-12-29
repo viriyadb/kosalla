@@ -14,6 +14,7 @@ import ProjectSelect, { projectError } from "@/components/portal/ProjectSelect";
 import { getPortalProjects, type PortalProject } from "@/lib/projects";
 import { apiFetch } from "@/lib/api";
 import { CATEGORY_OPTIONS } from "@/lib/ticket-labels";
+import { SURFACE } from "@/lib/surface";
 import { cn } from "@/lib/utils";
 import { KbSuggestions } from "@/components/portal/KbSuggestions";
 import PicField from "@/components/portal/PicField";
@@ -511,9 +512,9 @@ export default function CreateTicketPage() {
             </div>
           )}
 
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
             {/* Kolom kiri: isi masalah */}
-            <div className="min-w-0 space-y-6">
+            <div className={cn(SURFACE, "min-w-0 space-y-6 p-5")}>
               <Field label="Judul" htmlFor="ticket-subject" required>
                 <input
                   id="ticket-subject"
@@ -541,7 +542,7 @@ export default function CreateTicketPage() {
             </div>
 
             {/* Kolom kanan: data tiket */}
-            <div className="space-y-4 rounded-[14px] border border-[var(--k-line)] bg-white p-5">
+            <div className={cn(SURFACE, "space-y-4 p-5")}>
               <Field label="Produk" htmlFor="ticket-product" required>
                 <select
                   id="ticket-product"

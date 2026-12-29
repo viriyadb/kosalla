@@ -1,5 +1,6 @@
 "use client";
 
+import { LIST_SURFACE } from "@/lib/surface";
 import { useEffect, useState } from "react";
 import { Boxes } from "lucide-react";
 import {
@@ -166,7 +167,7 @@ export default function MasterProductsPage() {
         ) : null}
 
         {/* Daftar */}
-        <div className="border-t-2 border-[var(--k-ink)]">
+        <div className={LIST_SURFACE}>
           {masters.length === 0 ? (
             <p className="border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
               {listStatus === "failed"

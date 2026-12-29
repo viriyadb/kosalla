@@ -77,7 +77,7 @@ export async function saveSlaSettings(input: SlaSettingsInput): Promise<SlaSetti
   return res.data;
 }
 
-export async function getSlaAssessment(days = 30): Promise<SlaOrgRow[]> {
+export async function getSlaAssessment(days: number | "all" = 30): Promise<SlaOrgRow[]> {
   const res = await apiFetch<{ data?: SlaOrgRow[] }>(`/portal/sla/assessment?days=${days}`);
   return res?.data ?? [];
 }

@@ -60,6 +60,7 @@ describe("CustomerHome", () => {
     expect(await screen.findByText(/Ada kendala apa hari ini\?/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tanya Sala" }));
     expect(opened).toHaveBeenCalled();
+    expect(opened.mock.calls[0][0].detail).toEqual({ question: "" });
     window.removeEventListener("kosalla:open-sala", opened);
   });
 
@@ -68,8 +69,10 @@ describe("CustomerHome", () => {
     render(<CustomerHome now={NOW} />);
 
     await screen.findByText("Koneksi putus");
-    expect(screen.queryByText(/Ada kendala apa hari ini\?/)).toBeNull();
-    expect(screen.getAllByRole("link", { name: /Buat tiket/ }).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toContain("Sala");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Ada kendala? Laporkan ke engineer kami" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Buat tiket" }).getAttribute("href")).toBe("/portal/tickets/new");
   });
 
   it("organisasi tanpa tiket", async () => {
@@ -78,5 +81,19 @@ describe("CustomerHome", () => {
 
     expect(await screen.findByText("Belum ada tiket yang berjalan.")).toBeTruthy();
     expect(screen.getByText("–")).toBeTruthy();
+  });
+
+  it("pertanyaan bisa ditulis langsung di beranda dan diteruskan ke Sala", async () => {
+    const opened = vi.fn();
+    window.addEventListener("kosalla:open-sala", opened);
+    render(<CustomerHome now={NOW} />);
+
+    const box = (await screen.findByLabelText("Ada kendala apa hari ini?")) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "  DB lambat " } });
+    fireEvent.submit(box.form!);
+
+    expect(opened.mock.calls[0][0].detail).toEqual({ question: "DB lambat" });
+    expect(box.value).toBe("");
+    window.removeEventListener("kosalla:open-sala", opened);
   });
 });

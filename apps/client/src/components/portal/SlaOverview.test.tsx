@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 vi.mock("@/lib/sla", async (orig) => ({
   ...(await orig<typeof import("@/lib/sla")>()),
@@ -54,5 +54,30 @@ describe("SlaOverview", () => {
     expect(await screen.findByText("Server sibuk")).toBeTruthy();
     expect(screen.queryByText("Anda tidak punya akses ke halaman ini.")).toBeNull();
     expect(screen.getByLabelText("Organisasi")).toBeTruthy();
+  });
+
+  it("pengaturan ada di tab sendiri, terpisah dari penilaian", async () => {
+    render(<SlaOverview />);
+    const form = await screen.findByText("formulir target");
+    const panel = (name: string) => document.getElementById(screen.getByRole("tab", { name }).getAttribute("aria-controls")!)!;
+
+    expect(panel("Penilaian").hidden).toBe(false);
+    expect(panel("Pengaturan").hidden).toBe(true);
+    expect(panel("Pengaturan").contains(form)).toBe(true);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Pengaturan" }));
+    expect(panel("Penilaian").hidden).toBe(true);
+    expect(panel("Pengaturan").hidden).toBe(false);
+  });
+
+  it("rentang Semua meminta penilaian tanpa batas waktu", async () => {
+    render(<SlaOverview />);
+    await screen.findByText("formulir target");
+    expect(getSlaAssessment).toHaveBeenLastCalledWith(30);
+
+    fireEvent.click(screen.getByRole("button", { name: "Semua" }));
+
+    await waitFor(() => expect(getSlaAssessment).toHaveBeenLastCalledWith("all"));
+    expect(await screen.findByText(/^Semua waktu · satu giliran/)).toBeTruthy();
   });
 });

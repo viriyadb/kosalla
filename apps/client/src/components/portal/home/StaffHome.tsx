@@ -5,6 +5,8 @@ import Link from "next/link";
 import PageTitle from "@/components/portal/PageTitle";
 import TicketTrack from "@/components/portal/TicketTrack";
 import TopTopicsCard from "@/components/ai-topics/TopTopicsCard";
+import { SURFACE } from "@/lib/surface";
+import { cn } from "@/lib/utils";
 import { durationLabel } from "@/lib/sla";
 import { SLA_TONE_CLS, slaLabel } from "@/lib/sla-label";
 import { activityNote, formatMinutes, getStaffHome, greetingFor, type StaffHome as Home } from "@/lib/portal-home";
@@ -34,43 +36,45 @@ export default function StaffHome({ now }: { now?: Date }) {
         (data.late_count > 0 ? ` ${data.late_count} sudah lewat SLA, mulai dari sana.` : "");
 
   return (
-    <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_260px]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <main className="min-w-0">
         <PageTitle title={`${greetingFor(today)}, ${data?.first_name ?? "Anda"}.`} subtitle={summary} />
 
-        <div className="mt-8 flex items-baseline justify-between border-b-2 border-[var(--k-ink)] pb-2.5">
-          <h2 className="text-[22px] font-bold tracking-[-0.02em]">Paling mendesak</h2>
-          <Link href="/portal/tickets" className="font-semibold text-[var(--k-petrol)] hover:underline">
-            Buka semua tiket
-          </Link>
-        </div>
-
-        {error && <p className="mt-4 text-sm text-[var(--k-signal)]">{error}</p>}
-        {data && data.urgent.length === 0 && <p className="py-8 text-[var(--k-muted)]">Tidak ada tiket yang menunggu tim Anda.</p>}
-        {data?.urgent.map((t) => {
-          const label = slaLabel(t.sla);
-          return (
-            <Link
-              key={t.id}
-              href={`/portal/tickets/${t.id}`}
-              className="grid items-center gap-5 border-b border-[var(--k-line)] py-[18px] hover:bg-white/60 md:grid-cols-[minmax(0,1fr)_270px_110px]"
-            >
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-base font-bold">{t.subject}</span>
-                <span className="text-[13.5px] text-[var(--k-muted)]">
-                  {t.organization ? `${t.organization} · ` : ""}
-                  {t.ticket_number ?? `#${t.id}`}. {activityNote(t, today)}.
-                </span>
-              </div>
-              <TicketTrack stage={t.stage} tone={label.tone === "late" ? "late" : "petrol"} />
-              <span className={`text-center text-[13.5px] font-bold ${TONE[label.tone]}`}>{label.text}</span>
+        <section className={cn(SURFACE, "mt-6 overflow-hidden")}>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-[var(--k-line)] px-5 py-4">
+            <h2 className="text-[22px] font-bold tracking-[-0.02em]">Paling mendesak</h2>
+            <Link href="/portal/tickets" className="font-semibold text-[var(--k-petrol)] hover:underline">
+              Buka semua tiket
             </Link>
-          );
-        })}
+          </div>
+
+          {error && <p className="px-5 py-4 text-sm text-[var(--k-signal)]">{error}</p>}
+          {data && data.urgent.length === 0 && <p className="px-5 py-8 text-[var(--k-muted)]">Tidak ada tiket yang menunggu tim Anda.</p>}
+          {data?.urgent.map((t) => {
+            const label = slaLabel(t.sla);
+            return (
+              <Link
+                key={t.id}
+                href={`/portal/tickets/${t.id}`}
+                className="grid items-center gap-5 border-b border-[var(--k-line)] px-5 py-[18px] last:border-b-0 hover:bg-[var(--k-paper)]/60 md:grid-cols-[minmax(0,1fr)_270px_110px]"
+              >
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className="text-base font-bold">{t.subject}</span>
+                  <span className="text-[13.5px] text-[var(--k-muted)]">
+                    {t.organization ? `${t.organization} · ` : ""}
+                    {t.ticket_number ?? `#${t.id}`}. {activityNote(t, today)}.
+                  </span>
+                </div>
+                <TicketTrack stage={t.stage} tone={label.tone === "late" ? "late" : "petrol"} />
+                <span className={`text-center text-[13.5px] font-bold ${TONE[label.tone]}`}>{label.text}</span>
+              </Link>
+            );
+          })}
+        </section>
       </main>
 
-      <aside className="flex flex-col gap-7 pt-1.5">
-        <div className="grid grid-cols-2 gap-[18px]">
+      <aside className="flex flex-col gap-5">
+        <div className={cn(SURFACE, "grid grid-cols-2 gap-[18px] p-5")}>
           <div>
             <span className="block text-[38px] font-extrabold leading-none tracking-[-0.04em]">{data ? data.open_count : "…"}</span>
             <span className="text-[var(--k-muted)]">tiket terbuka</span>
@@ -88,9 +92,7 @@ export default function StaffHome({ now }: { now?: Date }) {
             </span>
           </div>
         </div>
-        <div className="border-t border-[var(--k-line)] pt-5">
-          <TopTopicsCard href="/portal/ai-topics" />
-        </div>
+        <TopTopicsCard href="/portal/ai-topics" />
       </aside>
     </div>
   );

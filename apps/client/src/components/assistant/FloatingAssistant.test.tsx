@@ -10,9 +10,11 @@ vi.mock("@/lib/assistant", async (orig) => ({
   ...(await orig<typeof import("@/lib/assistant")>()),
   getAiCapabilities: vi.fn(),
   getConversation: vi.fn(),
+  startConversation: vi.fn(),
+  sendMessage: vi.fn(),
 }));
 
-import { getAiCapabilities, getConversation } from "@/lib/assistant";
+import { getAiCapabilities, getConversation, sendMessage, startConversation } from "@/lib/assistant";
 import FloatingAssistant, { STORAGE_KEY } from "./FloatingAssistant";
 
 const caps = vi.mocked(getAiCapabilities);
@@ -90,5 +92,32 @@ describe("FloatingAssistant", () => {
 
     window.dispatchEvent(new CustomEvent("kosalla:open-sala"));
     expect(await screen.findByLabelText("Pertanyaan untuk Sala")).toBeTruthy();
+  });
+
+  it("pertanyaan dari beranda langsung dikirim sekali, tidak terulang saat panel dibuka lagi", async () => {
+    const conv = { id: 9, outcome: null, ticket_id: null, offer_ticket: false, messages: [] };
+    vi.mocked(startConversation).mockReset().mockResolvedValue(conv);
+    vi.mocked(sendMessage).mockReset().mockResolvedValue(conv);
+    render(<FloatingAssistant />);
+    await screen.findByRole("button", { name: "Tanya Sala" });
+
+    window.dispatchEvent(new CustomEvent("kosalla:open-sala", { detail: { question: "DB lambat" } }));
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith(9, "DB lambat"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Tutup Sala" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tanya Sala" }));
+    await screen.findByLabelText("Pertanyaan untuk Sala");
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("Sala gagal menjawab: tulisan customer kembali ke kotak pertanyaan", async () => {
+    vi.mocked(startConversation).mockReset().mockRejectedValue(new Error("Asisten sedang tidak tersedia, coba lagi nanti."));
+    render(<FloatingAssistant />);
+    await screen.findByRole("button", { name: "Tanya Sala" });
+
+    window.dispatchEvent(new CustomEvent("kosalla:open-sala", { detail: { question: "DB lambat" } }));
+
+    expect(await screen.findByText("Asisten sedang tidak tersedia, coba lagi nanti.")).toBeTruthy();
+    expect((screen.getByLabelText("Pertanyaan untuk Sala") as HTMLTextAreaElement).value).toBe("DB lambat");
   });
 });

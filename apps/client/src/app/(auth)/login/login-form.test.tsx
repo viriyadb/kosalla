@@ -15,7 +15,7 @@ vi.mock("@/components/CaptchaWidget", () => ({
   captchaSiteKey: () => captcha.siteKey,
 }));
 vi.mock("@/lib/auth", () => ({ login: vi.fn() }));
-vi.mock("@/components/ViriyaLogo", () => ({ ViriyaLogo: () => null }));
+vi.mock("@/components/ViriyaLogo", () => ({ ViriyaLogo: () => <img alt="Viriya Logo" /> }));
 vi.mock("@/lib/fonts", () => ({ onest: { variable: "font-onest-var" } }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
@@ -114,5 +114,18 @@ describe("LoginForm gaya baru", () => {
     expect(await screen.findByText("Email tidak valid")).toBeTruthy();
     expect(screen.getByText("Password harus diisi")).toBeTruthy();
     expect(loginMock).not.toHaveBeenCalled();
+  });
+
+  it("logo di atas judul Masuk, rata tengah, dengan sambutan", () => {
+    render(<LoginForm />);
+
+    const logo = screen.getAllByAltText("Viriya Logo");
+    expect(logo).toHaveLength(1);
+    const h1 = screen.getByRole("heading", { level: 1, name: "Masuk" });
+    expect(logo[0].compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect((h1.parentElement as HTMLElement).className).toContain("text-center");
+    expect(screen.getByText("Selamat datang")).toBeTruthy();
+    expect(screen.queryByText(/didaftarkan admin/)).toBeNull();
+    expect(screen.getByText("PT Viriya Teknologi Data")).toBeTruthy();
   });
 });

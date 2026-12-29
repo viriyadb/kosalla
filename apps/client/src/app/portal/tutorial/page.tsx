@@ -1,5 +1,6 @@
 "use client";
 
+import { LIST_SURFACE } from "@/lib/surface";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -216,7 +217,7 @@ export default function TutorialListPage() {
         />
       </div>
 
-      <div className="mt-6 border-t-2 border-[var(--k-ink)]">{body}</div>
+      <div className={`${LIST_SURFACE} mt-6`}>{body}</div>
 
       <div className="mt-7">
         <KnowledgeHelp title="Belum menemukan jawabannya?" />

@@ -24,6 +24,9 @@ type Props = {
   onUpdate?(c: ConvRow): void;
   /** true selama Sala menyiapkan jawaban (untuk wajah berpikir di kepala panel). */
   onBusy?(busy: boolean): void;
+  /** Pertanyaan dari luar chat (beranda), langsung dikirim lalu dilaporkan lewat onQuestionTaken. */
+  question?: string | null;
+  onQuestionTaken?(): void;
   footer?: React.ReactNode;
   className?: string;
 };
@@ -33,12 +36,14 @@ type Props = {
  * kotak di halaman Buat tiket. Galat server (503/429/403) tampil sebagai catatan abu-abu;
  * input tetap aktif supaya customer bisa mencoba lagi.
  */
-export default function AssistantChat({ conversationId, onConversation, onOfferTicket, onUpdate, onBusy, footer, className }: Props) {
+export default function AssistantChat({ conversationId, onConversation, onOfferTicket, onUpdate, onBusy, question, onQuestionTaken, footer, className }: Props) {
   const [conv, setConv] = useState<ConvRow | null>(null);
   const [text, setText] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [examples, setExamples] = useState<string[]>([]);
+  // Muatan awal yang terlambat tidak boleh menimpa jawaban yang lebih baru.
+  const sent = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -55,7 +60,7 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
     if (!conversationId || conv?.id === conversationId) return;
     let alive = true;
     getConversation(conversationId)
-      .then((c) => alive && update(c))
+      .then((c) => alive && !sent.current && update(c))
       .catch((e: { status?: number }) => {
         if (alive && e?.status === 404) onConversation(null);
       });
@@ -97,9 +102,13 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
         setConv(started);
         onConversation(id);
       }
-      update(await sendMessage(id, question));
+      const answered = await sendMessage(id, question);
+      sent.current = true;
+      update(answered);
     } catch (err) {
       setNote((err as Error).message || "Sala sedang tidak tersedia, coba lagi nanti.");
+      // Tulisan customer jangan sampai hilang; bisa dikirim ulang.
+      setText((t) => t || question);
       if (conv?.id || conversationId) {
         getConversation((conv?.id ?? conversationId) as number).then(update).catch(() => {});
       }
@@ -115,6 +124,21 @@ export default function AssistantChat({ conversationId, onConversation, onOfferT
       setNote((err as Error).message);
     }
   }
+
+  const taken = useRef<string | null>(null);
+  useEffect(() => {
+    if (!question) {
+      taken.current = null;
+      return;
+    }
+    if (taken.current === question) return;
+    taken.current = question;
+    onQuestionTaken?.();
+    // Sala masih menjawab yang sebelumnya: taruh di kotak tulis supaya tidak hilang.
+    if (pending) setText(question);
+    else void ask(question);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question]);
 
   const messages = conv?.messages ?? [];
 

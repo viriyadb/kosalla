@@ -17,8 +17,8 @@ type Props = {
 
 /**
  * Kotak Asisten di atas halaman Buat tiket (G4 fitur 23). Formulir baru dibuka lewat
- * "Belum terjawab, lanjut buat tiket" (terisi dari percakapan) atau "Langsung isi
- * formulir". "Masalah selesai" = tidak ada tiket.
+ * "Belum terjawab, lanjut buat tiket" (terisi dari percakapan) atau "Langsung buat
+ * tiket". "Masalah selesai" = tidak ada tiket.
  */
 export default function CreateTicketAssistant({ initialConversationId = null, autoDraft = false, onUseForm, onSolved }: Props) {
   const [conversationId, setConversationId] = useState<number | null>(initialConversationId);
@@ -60,12 +60,19 @@ export default function CreateTicketAssistant({ initialConversationId = null, au
 
   return (
     <div className="overflow-hidden rounded-[18px] border-[1.5px] border-[var(--k-petrol)] bg-white">
-      <div className="flex items-center gap-3 border-b border-[var(--k-line)] bg-[var(--k-petrol-2)] px-5 py-4">
+      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--k-line)] bg-[var(--k-petrol-2)] px-5 py-4">
         <SalaAvatar size={30} thinking={busy || answering} />
-        <div>
+        <div className="min-w-0 flex-1 basis-56">
           <p className="text-base font-bold text-[var(--k-ink)]">Tanya Sala dulu</p>
           <p className="text-[13.5px] text-[var(--k-muted)]">Mungkin jawabannya sudah ada, tanpa perlu menunggu tiket.</p>
         </div>
+        <button
+          type="button"
+          onClick={() => onUseForm(null, conversationId, false)}
+          className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-paper)] max-sm:w-full"
+        >
+          Langsung buat tiket
+        </button>
       </div>
       <AssistantChat
         className="max-h-[420px]"
@@ -75,14 +82,13 @@ export default function CreateTicketAssistant({ initialConversationId = null, au
         onBusy={setAnswering}
         onOfferTicket={(c) => continueToForm(c.id)}
       />
+      {answered && (
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3">
-        {answered && (
-          <>
             <button
               type="button"
               disabled={busy}
               onClick={solved}
-              className="rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+              className="min-h-11 rounded-[10px] border border-teal-300 bg-white px-4 text-sm font-semibold text-teal-700 hover:bg-teal-50"
             >
               Masalah selesai
             </button>
@@ -90,20 +96,12 @@ export default function CreateTicketAssistant({ initialConversationId = null, au
               type="button"
               disabled={busy}
               onClick={() => continueToForm(conversationId)}
-              className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+              className="min-h-11 rounded-[10px] bg-teal-600 px-4 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
             >
               {busy ? "Menyiapkan formulir…" : "Belum terjawab, lanjut buat tiket"}
             </button>
-          </>
-        )}
-        <button
-          type="button"
-          onClick={() => onUseForm(null, conversationId, false)}
-          className="ml-auto text-xs font-medium text-slate-500 underline hover:text-slate-700"
-        >
-          Langsung buat tiket
-        </button>
       </div>
+      )}
     </div>
   );
 }

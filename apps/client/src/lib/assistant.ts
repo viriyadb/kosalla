@@ -89,9 +89,10 @@ export const resolveConversation = (id: number) => apiFetch<ConvRow>(`${P}/conve
 
 export const getTicketDraft = (id: number) => apiFetch<TicketDraft>(`${P}/conversations/${id}/ticket-draft`, { method: "POST" });
 
-export const listStaffConversations = (opts: { unanswered?: boolean; page?: number } = {}) => {
+export const listStaffConversations = (opts: { unanswered?: boolean; page?: number; days?: number | null } = {}) => {
   const q = new URLSearchParams();
   if (opts.unanswered) q.set("belum_terjawab", "1");
+  if (opts.days) q.set("days", String(opts.days));
   if (opts.page && opts.page > 1) q.set("page", String(opts.page));
   const qs = q.toString();
   return apiFetch<{ data: StaffConvRow[]; meta: { current_page: number; last_page: number; total: number } }>(

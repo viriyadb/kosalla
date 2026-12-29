@@ -15,11 +15,19 @@ export type CustomerTicketPage = {
   per_page: number;
   total: number;
   stage_counts: Record<ListStage, number>;
+  /** Tahun (WIB) yang bisa dipilih, dari server, terbaru dulu. */
+  years?: number[];
 };
 
-export function getCustomerTickets({ stage, q, page }: { stage: ListStage; q: string; page: number }) {
+/** "" = tidak disaring. */
+export type CustomerTicketFilters = { year: string; priority: string; category: string };
+
+export function getCustomerTickets({ stage, q, page, year, priority, category }: { stage: ListStage; q: string; page: number } & CustomerTicketFilters) {
   const qs = new URLSearchParams({ page: String(page), per_page: "20" });
   if (stage !== "semua") qs.set("stage", stage);
   if (q.trim()) qs.set("q", q.trim());
+  if (year) qs.set("year", year);
+  if (priority) qs.set("priority", priority);
+  if (category) qs.set("category", category);
   return apiFetch<CustomerTicketPage>(`/portal/tickets?${qs.toString()}`);
 }

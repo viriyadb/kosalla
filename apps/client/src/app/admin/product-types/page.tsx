@@ -1,5 +1,6 @@
 "use client";
 
+import { LIST_SURFACE } from "@/lib/surface";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Package } from "lucide-react";
 import { getOrganizations } from "@/lib/organizations";
@@ -217,7 +218,7 @@ export default function ProductTypesPage() {
         ) : null}
 
         {/* Daftar */}
-        <div className="border-t-2 border-[var(--k-ink)]">
+        <div className={LIST_SURFACE}>
           {baseStatus === "failed" ? (
             <div className="flex flex-col items-center gap-3 border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
               <p>Daftar produk belum bisa ditampilkan.</p>

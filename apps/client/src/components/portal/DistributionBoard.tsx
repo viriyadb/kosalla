@@ -1,5 +1,6 @@
 "use client";
 
+import { SURFACE } from "@/lib/surface";
 import React, { useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -56,12 +57,12 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
       )}
 
       <section>
-        <div className="flex items-baseline justify-between gap-3 border-b-2 border-[var(--k-ink)] pb-2.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 className="text-[22px] font-bold tracking-[-0.02em]">Menunggu distribusi</h2>
           <span className="text-sm text-[var(--k-muted)]">Pilih divisi, lalu sistem memilih PIC di divisi itu.</span>
         </div>
         {data.waiting.length === 0 ? (
-          <p className="py-8 text-[var(--k-muted)]">Semua tiket sudah didistribusikan.</p>
+          <p className={cn(SURFACE, "mt-4 px-5 py-8 text-[var(--k-muted)]")}>Semua tiket sudah didistribusikan.</p>
         ) : (
           <div className="mt-4 flex flex-col gap-4">
             {data.waiting.map((t) => {
@@ -69,7 +70,7 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
               // Masalah di luar proyek: produk ditangani divisi yang tidak ada di proyek.
               const outside = t.product_team && !t.team_groups.some((g) => g.id === t.product_team!.id) ? t.product_team : null;
               return (
-                <article key={t.id} className="rounded-[14px] border border-[var(--k-line)] bg-white p-5">
+                <article key={t.id} className={cn(SURFACE, "p-5")}>
                   <div className="flex flex-wrap items-center gap-2 text-[13px]">
                     <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold", PRIORITY_CLS[t.priority] ?? PRIORITY_CLS.low)}>
                       {priorityLabel(t.priority)}
@@ -121,8 +122,8 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
         )}
       </section>
 
-      <section>
-        <h2 className="border-b-2 border-[var(--k-ink)] pb-2.5 text-[22px] font-bold tracking-[-0.02em]">
+      <section className={cn(SURFACE, "px-5 pt-4 pb-1")}>
+        <h2 className="border-b border-[var(--k-line)] pb-4 text-[22px] font-bold tracking-[-0.02em]">
           {`Sudah didistribusikan hari ini · ${data.done_today.length}`}
         </h2>
         {data.done_today.length === 0 ? (
@@ -130,7 +131,7 @@ export default function DistributionBoard({ data, onChanged, now }: { data: Dist
         ) : (
           <ul>
             {data.done_today.map((d) => (
-              <li key={d.ticket_id} className="flex flex-col gap-1 border-b border-[var(--k-line)] py-3 sm:flex-row sm:items-center sm:justify-between">
+              <li key={d.ticket_id} className="flex flex-col gap-1 border-b border-[var(--k-line)] py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
                 <span className="min-w-0">
                   <span className="mr-2 font-mono text-xs text-[var(--k-muted)]">{d.ticket_number ?? `#${d.ticket_id}`}</span>
                   <Link href={`/portal/tickets/${d.ticket_id}`} className="font-semibold text-[var(--k-ink)] hover:text-[var(--k-petrol)] hover:underline">

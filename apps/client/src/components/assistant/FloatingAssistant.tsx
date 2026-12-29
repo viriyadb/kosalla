@@ -41,11 +41,17 @@ export default function FloatingAssistant() {
   const [open, setOpen] = useState(false);
   const [wide, setWide] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Pertanyaan yang ditulis di beranda; dikosongkan begitu diambil chat supaya tidak terkirim dua kali.
+  const [question, setQuestion] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<number | null>(null);
 
   // Tombol "Tanya Sala" di halaman lain (mis. beranda) membuka panel ini.
   useEffect(() => {
-    const open = () => setOpen(true);
+    const open = (e: Event) => {
+      setOpen(true);
+      const q = (e as CustomEvent<{ question?: string } | null>).detail?.question;
+      if (q) setQuestion(q);
+    };
     window.addEventListener("kosalla:open-sala", open);
     return () => window.removeEventListener("kosalla:open-sala", open);
   }, []);
@@ -103,6 +109,8 @@ export default function FloatingAssistant() {
             conversationId={conversationId}
             onConversation={changeConversation}
             onBusy={setBusy}
+            question={question}
+            onQuestionTaken={() => setQuestion(null)}
             onOfferTicket={(c) => {
               // Percakapan ini pindah ke halaman Buat tiket (lalu jadi catatan tiket);
               // floating chat mulai dari awal supaya pesan baru tidak menempel ke tiket itu.

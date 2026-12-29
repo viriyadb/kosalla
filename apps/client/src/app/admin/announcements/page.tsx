@@ -1,5 +1,6 @@
 "use client";
 
+import { LIST_SURFACE } from "@/lib/surface";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -201,7 +202,7 @@ export default function AdminAnnouncementsPage() {
       </div>
 
       {/* Daftar */}
-      <div className="border-t-2 border-[var(--k-ink)]">
+      <div className={LIST_SURFACE}>
         {loading || rows.length === 0 ? (
           <p className="border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
             {loading

@@ -23,6 +23,7 @@ export function SlideOver({
   children,
   footer,
   initialFocusRef,
+  wide = false,
 }: {
   open: boolean;
   title: string;
@@ -30,6 +31,8 @@ export function SlideOver({
   children: React.ReactNode;
   footer?: React.ReactNode;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
+  /** Panel lebih lebar, untuk bacaan panjang seperti isi percakapan. */
+  wide?: boolean;
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -89,7 +92,7 @@ export function SlideOver({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="fixed inset-y-0 right-0 flex w-full max-w-[480px] flex-col bg-white shadow-xl outline-none"
+        className={`fixed inset-y-0 right-0 flex w-full flex-col bg-white shadow-xl outline-none ${wide ? "max-w-[680px]" : "max-w-[480px]"}`}
       >
         <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5 sm:px-7">
           <h2 id={titleId} className="min-w-0 text-xl font-extrabold text-[var(--k-ink)]">

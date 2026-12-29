@@ -21,8 +21,10 @@ const page = (data: unknown[], extra: Record<string, unknown> = {}) => ({
   per_page: 20,
   total: data.length,
   stage_counts: { berjalan: 3, selesai: 2, semua: 5 },
+  years: [2027, 2026],
   ...extra,
 });
+const NO_FILTER = { year: "", priority: "", category: "" };
 const row = {
   id: 11,
   ticket_number: "TCK-11",
@@ -52,7 +54,7 @@ describe("CustomerTicketList", () => {
     expect(screen.getByText("Gudang Tahap 2")).toBeTruthy();
     expect(screen.getByRole("img", { name: "Status: Dikerjakan" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Detail tiket" }).getAttribute("href")).toBe("/portal/tickets/11");
-    expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "", page: 1 });
+    expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "", page: 1, ...NO_FILTER });
     expect(document.body.textContent).not.toMatch(/SLA|Menunggu Anda/);
   });
 
@@ -62,7 +64,7 @@ describe("CustomerTicketList", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Selesai 2" }));
 
-    await waitFor(() => expect(list.fn).toHaveBeenLastCalledWith({ stage: "selesai", q: "", page: 1 }));
+    await waitFor(() => expect(list.fn).toHaveBeenLastCalledWith({ stage: "selesai", q: "", page: 1, ...NO_FILTER }));
     expect(screen.getByRole("button", { name: "Selesai 2" }).getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -72,7 +74,7 @@ describe("CustomerTicketList", () => {
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Cari tiket" }), { target: { value: "TCK-11" } });
 
-    await waitFor(() => expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "TCK-11", page: 1 }));
+    await waitFor(() => expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "TCK-11", page: 1, ...NO_FILTER }));
   });
 
   it("tanpa tiket menampilkan pesan ramah", async () => {
@@ -90,6 +92,36 @@ describe("CustomerTicketList", () => {
     expect(screen.getByText("Halaman 1 dari 2")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Berikutnya" }));
 
-    await waitFor(() => expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "", page: 2 }));
+    await waitFor(() => expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "", page: 2, ...NO_FILTER }));
+  });
+
+  it("saringan tahun, kategori, dan prioritas; tahun datang dari server", async () => {
+    render(<CustomerTicketList now={NOW} />);
+    await screen.findByText("Koneksi putus");
+    const options = (name: string) => Array.from((screen.getByLabelText(name) as HTMLSelectElement).options).map((o) => o.text);
+    expect(options("Tahun")).toEqual(["Semua tahun", "2027", "2026"]);
+    expect(options("Prioritas")).toEqual(["Semua prioritas", "Tinggi", "Normal", "Rendah"]);
+    expect(options("Kategori")[0]).toBe("Semua kategori");
+    expect(screen.queryByRole("button", { name: "Hapus saringan" })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Tahun"), { target: { value: "2026" } });
+    fireEvent.change(screen.getByLabelText("Kategori"), { target: { value: "Bug" } });
+    fireEvent.change(screen.getByLabelText("Prioritas"), { target: { value: "high" } });
+    await waitFor(() =>
+      expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "", page: 1, year: "2026", priority: "high", category: "Bug" }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Hapus saringan" }));
+    await waitFor(() => expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "", page: 1, ...NO_FILTER }));
+  });
+
+  it("hasil saringan kosong tidak disebut belum ada tiket", async () => {
+    render(<CustomerTicketList now={NOW} />);
+    await screen.findByText("Koneksi putus");
+    list.fn.mockResolvedValue(page([]));
+
+    fireEvent.change(screen.getByLabelText("Kategori"), { target: { value: "Bug" } });
+
+    expect(await screen.findByText("Tidak ada tiket yang cocok.")).toBeTruthy();
   });
 });

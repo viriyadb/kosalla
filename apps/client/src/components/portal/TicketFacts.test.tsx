@@ -54,13 +54,14 @@ describe("TicketFacts", () => {
     expect(screen.getByText("1 file").className).toContain("font-semibold");
   });
 
-  it("baris fakta tanpa kotak: hanya garis atas dan bawah, tanpa judul kartu", () => {
+  it("baris fakta tanpa judul kartu; garis atas hanya bila di bawah jalur status", () => {
     const { container } = render(<TicketFacts facts={facts} />);
 
     const dl = container.firstElementChild as HTMLElement;
     expect(dl.tagName).toBe("DL");
     expect(dl.getAttribute("aria-label")).toBe("Ringkasan tiket");
-    expect(dl.className).toContain("border-y");
+    expect(dl.className).toContain("border-t");
+    expect(dl.className).toContain("first:border-t-0");
     expect(dl.className).toContain("border-[var(--k-line)]");
     expect(screen.queryByRole("heading")).toBeNull();
     const cells = container.querySelectorAll("dl > div");

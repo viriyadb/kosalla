@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatMinutes } from "@/lib/portal-home";
 import { priorityLabel } from "@/lib/priority";
+import { SURFACE } from "@/lib/surface";
 import type { KbCardArticle } from "@/lib/kb-insert";
 
 /**
@@ -38,12 +39,12 @@ export default function CustomerTicketAside({
   ];
 
   return (
-    <aside className="flex flex-col gap-7">
-      <section>
-        <h2 className="border-b-2 border-[var(--k-ink)] pb-2 text-[15px] font-bold">Tentang tiket ini</h2>
+    <aside className="flex flex-col gap-5">
+      <section className={`${SURFACE} px-5 py-4`}>
+        <h2 className="border-b border-[var(--k-line)] pb-3 text-base font-bold">Tentang tiket ini</h2>
         <dl className="mt-1">
           {facts.map(([label, value]) => (
-            <div key={label} className="flex flex-col gap-0.5 border-b border-[var(--k-line)] py-2.5">
+            <div key={label} className="flex flex-col gap-0.5 border-b border-[var(--k-line)] py-2.5 last:border-b-0 last:pb-0">
               <dt className="text-[13px] text-[var(--k-muted)]">{label}</dt>
               <dd className="font-semibold break-words text-[var(--k-ink)]">{value}</dd>
             </div>
@@ -51,8 +52,8 @@ export default function CustomerTicketAside({
         </dl>
       </section>
       {unique.length > 0 && (
-        <section>
-          <h2 className="border-b-2 border-[var(--k-ink)] pb-2 text-[15px] font-bold">Artikel terkait</h2>
+        <section className={`${SURFACE} px-5 py-4`}>
+          <h2 className="border-b border-[var(--k-line)] pb-3 text-base font-bold">Artikel terkait</h2>
           <div className="mt-3 flex flex-col gap-3 font-semibold leading-snug text-[var(--k-petrol)]">
             {unique.map((a) => (
               <Link key={a.id} href={`/portal/tutorial/${a.slug}`} className="hover:underline">

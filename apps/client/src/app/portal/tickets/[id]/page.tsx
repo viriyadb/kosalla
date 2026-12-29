@@ -49,6 +49,7 @@ import { cn } from "@/lib/utils";
 import { conversationSubtitle, countInternal, oldestFirst, visibleComments, type CommentTab } from "@/lib/comment-tabs";
 import { ConversationTabs } from "@/components/portal/ConversationTabs";
 import { shortDateTime, ticketFacts } from "@/lib/ticket-facts";
+import { SURFACE } from "@/lib/surface";
 import { TicketFacts } from "@/components/portal/TicketFacts";
 import MentionPicker from "@/components/portal/MentionPicker";
 import { MAX_MENTIONS, appendMentions, getMentionCandidates, highlightMentions, mentionLine, mentionsNotInBody, type MentionUser } from "@/lib/mentions";
@@ -304,7 +305,7 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className={cn(SURFACE, "overflow-hidden")}>
       <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
         <div
           className={cn(
@@ -882,16 +883,20 @@ export default function TicketDetailPage() {
         </div>
 
         {/* Jalur status besar; staf juga mendapat ringkasan tiket (fitur 1) */}
-        {!loading && ticket && trackView && (
+        {!loading && ticket && (trackView || internal) && (
+          <div data-testid="ticket-summary" className={cn(SURFACE, "space-y-5 p-5")}>
+          {trackView && (
           <TicketTrack
             stage={trackView.stage}
             tone={ticket.is_internal ? "violet" : "petrol"}
             size="lg"
             captions={trackView.captions}
-            className="max-w-2xl py-2"
+            className="mx-auto max-w-3xl"
           />
+          )}
+          {internal && <TicketFacts facts={facts} onWorkHours={openWorkHours} />}
+          </div>
         )}
-        {!loading && ticket && internal && <TicketFacts facts={facts} onWorkHours={openWorkHours} />}
 
         {/* Alerts */}
         {(error || closeError) && (
@@ -913,7 +918,7 @@ export default function TicketDetailPage() {
           // Customer: isi + "Tentang tiket ini"; staf: isi + kolom kanan Penugasan → SLA → Tentang tiket ini → Riwayat.
           <div
             className={cn(
-              "grid gap-9",
+              "grid gap-6",
               customer && "lg:grid-cols-[minmax(0,1fr)_280px]",
               internal && "lg:grid-cols-[minmax(0,1fr)_340px]",
             )}

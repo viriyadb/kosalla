@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AlarmClock, Building2, CircleCheck, Loader2, Settings2, UserRound } from "lucide-react";
+import { AlarmClock, Building2, CircleCheck, Loader2, UserRound } from "lucide-react";
 import { SectionCard, StatCard, adminInput } from "@/components/admin/ui";
 import PageTitle from "@/components/portal/PageTitle";
 import { SlaAssessmentTable, SlaOverdueList, pctCls } from "@/components/portal/SlaBoard";
@@ -18,7 +18,18 @@ import {
 } from "@/lib/sla";
 import { cn } from "@/lib/utils";
 
-const RANGES = [30, 90] as const;
+const RANGES = [
+  { value: 30, label: "30 hari terakhir" },
+  { value: 90, label: "90 hari terakhir" },
+  { value: 365, label: "1 tahun terakhir" },
+  { value: "all", label: "Semua" },
+] as const;
+type Range = (typeof RANGES)[number]["value"];
+
+const TABS = [
+  { key: "penilaian", label: "Penilaian" },
+  { key: "pengaturan", label: "Pengaturan" },
+] as const;
 
 function pctValue(s: SlaSideSummary) {
   return s.pct === null ? <span className="text-slate-400">–</span> : <span className={pctCls(s.pct)}>{s.pct}%</span>;
@@ -36,8 +47,9 @@ export default function SlaOverview() {
   const [settings, setSettings] = useState<SlaSettings | null>(null);
   const [rows, setRows] = useState<SlaOrgRow[] | null>(null);
   const [overdue, setOverdue] = useState<SlaOverdueRow[] | null>(null);
-  const [days, setDays] = useState<number>(30);
+  const [days, setDays] = useState<Range>(30);
   const [orgId, setOrgId] = useState<number | "">("");
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("penilaian");
   const [error, setError] = useState("");
 
   const [denied, setDenied] = useState(false);
@@ -55,7 +67,14 @@ export default function SlaOverview() {
     getSlaOverdue().then(setOverdue).catch(fail);
   }, [settings]);
   useEffect(() => {
-    getSlaAssessment(days).then(setRows).catch(fail);
+    // Rentang bisa diganti sebelum jawaban lama datang; hanya jawaban terakhir yang dipakai.
+    let alive = true;
+    getSlaAssessment(days)
+      .then((r) => alive && setRows(r))
+      .catch((e) => alive && fail(e));
+    return () => {
+      alive = false;
+    };
   }, [days, settings]);
 
   const shownRows = useMemo(() => (rows ?? []).filter((r) => orgId === "" || r.organization_id === orgId), [rows, orgId]);
@@ -81,7 +100,27 @@ export default function SlaOverview() {
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
-      <SectionCard icon={<Building2 className="size-4" />} title="Filter">
+      <div role="tablist" aria-label="Bagian SLA" className="flex gap-1 border-b border-[var(--k-line)]">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            id={`sla-tab-${t.key}`}
+            aria-controls={`sla-panel-${t.key}`}
+            aria-selected={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={cn(
+              "-mb-px min-h-11 border-b-[3px] px-4 text-[15px] font-bold transition-colors",
+              tab === t.key ? "border-[var(--k-petrol)] text-[var(--k-ink)]" : "border-transparent text-[var(--k-muted)] hover:text-[var(--k-ink)]"
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel" id="sla-panel-penilaian" aria-labelledby="sla-tab-penilaian" hidden={tab !== "penilaian"} className="space-y-6">
         <div className="flex flex-wrap items-center gap-3">
           <select aria-label="Organisasi" className={cn(adminInput, "sm:max-w-xs")} value={orgId} onChange={(e) => setOrgId(e.target.value === "" ? "" : Number(e.target.value))}>
             <option value="">Semua organisasi</option>
@@ -91,23 +130,23 @@ export default function SlaOverview() {
               </option>
             ))}
           </select>
-          <div className="flex gap-1">
-            {RANGES.map((d) => (
+          <div role="group" aria-label="Rentang waktu" className="flex flex-wrap gap-2">
+            {RANGES.map((r) => (
               <button
-                key={d}
+                key={r.value}
                 type="button"
-                onClick={() => setDays(d)}
+                aria-pressed={r.value === days}
+                onClick={() => setDays(r.value)}
                 className={cn(
-                  "rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
-                  d === days ? "bg-teal-600 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                  "min-h-11 rounded-[10px] px-3 text-sm font-semibold transition-colors",
+                  r.value === days ? "border border-teal-600 bg-teal-600 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                 )}
               >
-                {d} hari terakhir
+                {r.label}
               </button>
             ))}
           </div>
         </div>
-      </SectionCard>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={<CircleCheck className="size-5" />} tone="teal" value={pctValue(viriya)} label={pctLabel("SLA Viriya", viriya)} />
@@ -128,14 +167,17 @@ export default function SlaOverview() {
       <SectionCard
         icon={<Building2 className="size-4" />}
         title="Penilaian per organisasi"
-        subtitle={`${days} hari terakhir · satu giliran = satu kali menunggu balasan; tepat waktu kalau balasan datang sebelum target`}
+        subtitle={`${days === "all" ? "Semua waktu" : RANGES.find((r) => r.value === days)!.label} · satu giliran = satu kali menunggu balasan; tepat waktu kalau balasan datang sebelum target`}
       >
         {rows === null ? <Loader2 className="mx-auto size-4 animate-spin text-slate-400" /> : <SlaAssessmentTable rows={shownRows} />}
       </SectionCard>
 
-      <SectionCard icon={<Settings2 className="size-4" />} title="Pengaturan SLA" subtitle="Berlaku untuk semua organisasi">
+      </div>
+
+      {/* Tetap terpasang saat tab lain dibuka, supaya isian yang belum disimpan tidak hilang. */}
+      <div role="tabpanel" id="sla-panel-pengaturan" aria-labelledby="sla-tab-pengaturan" hidden={tab !== "pengaturan"}>
         {settings ? <SlaSettingsForm value={settings} onSaved={setSettings} /> : <Loader2 className="mx-auto size-4 animate-spin text-slate-400" />}
-      </SectionCard>
+      </div>
     </div>
   );
 }

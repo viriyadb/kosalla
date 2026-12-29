@@ -7,6 +7,7 @@ import MyTicketsTable from "@/components/portal/MyTicketsTable";
 import PageTitle from "@/components/portal/PageTitle";
 import DistributionQueueBanner from "@/components/portal/DistributionQueueBanner";
 import { getMyTickets, myTicketStats, type MyTicketLists } from "@/lib/my-tickets";
+import { SURFACE } from "@/lib/surface";
 import { cn } from "@/lib/utils";
 
 type Tab = "held" | "mentioned";
@@ -51,7 +52,7 @@ export default function MyTicketsPage() {
   const pm = lists?.awaitingDistribution ?? null;
 
   return (
-    <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_250px]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
       <main className="min-w-0 space-y-6">
         <PageTitle title="Tiket Saya" />
 
@@ -60,8 +61,8 @@ export default function MyTicketsPage() {
 
         {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
-        <div>
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[var(--k-ink)]">
+        <div className={cn(SURFACE, "overflow-hidden")}>
+          <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-[var(--k-line)] px-3 pt-1.5">
             <div role="tablist" className="flex gap-1">
               {tabs.map((t) => {
                 const active = tab === t.key;
@@ -73,7 +74,7 @@ export default function MyTicketsPage() {
                     aria-selected={active}
                     onClick={() => setTab(t.key)}
                     className={cn(
-                      "-mb-[2px] flex items-center gap-1.5 border-b-[3px] px-3 py-2.5 text-[15px] font-bold transition-colors",
+                      "-mb-px flex items-center gap-1.5 border-b-[3px] px-3 py-2.5 text-[15px] font-bold transition-colors",
                       active ? "border-[var(--k-petrol)] text-[var(--k-ink)]" : "border-transparent text-[var(--k-muted)] hover:text-[var(--k-ink)]",
                     )}
                   >
@@ -92,7 +93,7 @@ export default function MyTicketsPage() {
                 );
               })}
             </div>
-            <span className="pb-2.5 text-xs text-[var(--k-muted)]">
+            <span className="px-2 pb-2.5 text-xs text-[var(--k-muted)]">
               {tab === "mentioned"
                 ? 'Tiket di "Disebut" hilang sendiri setelah Anda menanggapi'
                 : "Prioritas tertinggi dulu, lalu yang paling lama menunggu"}
@@ -108,8 +109,8 @@ export default function MyTicketsPage() {
         </div>
       </main>
 
-      <aside className="flex flex-col gap-7 pt-1.5">
-        <div className="grid grid-cols-2 gap-[18px]">
+      <aside className="flex flex-col gap-5">
+        <div className={cn(SURFACE, "grid grid-cols-2 gap-[18px] p-5")}>
           <Stat value={s ? s.held : "…"} label="dipegang" />
           <Stat value={s ? s.late : "…"} label="lewat SLA" tone={s && s.late > 0 ? "late" : undefined} />
           <Stat value={s ? s.high : "…"} label="prioritas tinggi" />
@@ -120,7 +121,7 @@ export default function MyTicketsPage() {
           </div>
         </div>
         {pm && (
-          <div className="border-t border-[var(--k-line)] pt-5">
+          <div className={cn(SURFACE, "p-5")}>
             <Stat value={pm.count} label="menunggu distribusi" tone="petrol" />
             <Link href="/portal/distribution" className="mt-3 block font-semibold text-[var(--k-petrol)] hover:underline">
               Buka Distribusi Tiket

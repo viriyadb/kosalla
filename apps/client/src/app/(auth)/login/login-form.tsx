@@ -9,6 +9,7 @@ import React, { useState } from "react";
 
 import { login } from "@/lib/auth";
 import CaptchaWidget, { captchaSiteKey } from "@/components/CaptchaWidget";
+import { ViriyaLogo } from "@/components/ViriyaLogo";
 import { onest } from "@/lib/fonts";
 import { loginNotice } from "@/lib/session-redirect";
 import { cn } from "@/lib/utils";
@@ -97,8 +98,13 @@ export default function LoginForm() {
 
       <main className="flex flex-1 items-start justify-center px-5 py-8 sm:px-8 lg:items-center lg:p-14">
         <div className="w-full max-w-[380px]">
-          <h1 className="text-[32px] font-extrabold leading-[1.05] tracking-[-0.035em] lg:text-[40px]">Masuk</h1>
-          <p className="mt-2.5 text-base text-[#5a6b6e]">Pakai email yang didaftarkan admin Anda.</p>
+          <div className="flex flex-col items-center text-center">
+            <span className="[&_img]:!h-14 [&_img]:!w-auto">
+              <ViriyaLogo size="lg" />
+            </span>
+            <h1 className="mt-6 text-[32px] font-extrabold leading-[1.05] tracking-[-0.035em] lg:text-[40px]">Masuk</h1>
+            <p className="mt-2.5 text-base text-[#5a6b6e]">Selamat datang</p>
+          </div>
 
           {error && (
             <div className="mt-5">

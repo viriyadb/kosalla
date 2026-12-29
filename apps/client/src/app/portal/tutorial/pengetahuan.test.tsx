@@ -87,7 +87,7 @@ describe("Pengetahuan customer", () => {
     expect(baca.className).toContain("min-h-11");
     const baris = judul.closest("li")!;
     expect(baris.className).toContain("border-b");
-    expect(baris.closest(".border-t-2")).toBeTruthy();
+    expect(baris.closest(".bg-white.rounded-2xl")).toBeTruthy();
     expect(baris.textContent).toContain("Oracle DB · diperbarui 20 Des 2026");
   });
 
@@ -169,7 +169,7 @@ describe("Halaman artikel customer", () => {
     expect(remah.textContent).toBe("Pengetahuan / Cara backup");
     expect(screen.getByRole("link", { name: "Pengetahuan" }).getAttribute("href")).toBe("/portal/tutorial");
     expect(screen.getByText("Oracle DB · diperbarui 20 Des 2026")).toBeTruthy();
-    expect(document.querySelector("article")?.className).toContain("max-w-[680px]");
+    expect(document.querySelector("article")?.className).toContain("max-w-[760px]");
     expect(screen.getByRole("table").parentElement?.className).toContain("overflow-x-auto");
     expect(screen.getByText("Masih terkendala?")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Buat tiket" }).getAttribute("href")).toBe("/portal/tickets/new");

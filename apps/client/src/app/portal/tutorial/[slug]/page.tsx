@@ -1,5 +1,6 @@
 "use client";
 
+import { SURFACE } from "@/lib/surface";
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Download, Loader2 } from "lucide-react";
@@ -169,13 +170,13 @@ export default function TutorialDetailPage() {
       ) : (
         <>
           {data ? (
-            <article className="mt-7 max-w-[680px] border-t-2 border-[var(--k-ink)] pt-6">
+            <article className={`${SURFACE} mt-7 max-w-[760px] p-5 sm:p-7`}>
               <ArticleBody html={html} className={PROSE} />
             </article>
           ) : (
             !error && <p className="mt-7 text-[var(--k-muted)]">Artikel tidak ditemukan.</p>
           )}
-          <div className="mt-8 max-w-[680px]">
+          <div className="mt-6 max-w-[760px]">
             <KnowledgeHelp title={data ? "Masih terkendala?" : "Butuh bantuan?"} />
           </div>
         </>

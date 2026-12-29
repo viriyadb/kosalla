@@ -1,5 +1,6 @@
 "use client";
 
+import { LIST_SURFACE } from "@/lib/surface";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Users,
@@ -456,7 +457,7 @@ export default function AdminUsersPage() {
 
         {/* Daftar */}
         <div>
-          <div className="border-t-2 border-[var(--k-ink)]">
+          <div className={LIST_SURFACE}>
             {users.length === 0 ? (
               <p className="border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
                 {listStatus === "loading"

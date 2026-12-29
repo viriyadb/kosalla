@@ -5,7 +5,10 @@ import Link from "next/link";
 import PageTitle from "@/components/portal/PageTitle";
 import TicketTrack from "@/components/portal/TicketTrack";
 import { activityNote } from "@/lib/portal-home";
-import { getCustomerTickets, type CustomerTicketPage, type ListStage } from "@/lib/portal-tickets";
+import FilterSelect from "@/components/portal/tickets/FilterSelect";
+import { SURFACE } from "@/lib/surface";
+import { CATEGORY_OPTIONS } from "@/lib/ticket-labels";
+import { getCustomerTickets, type CustomerTicketFilters, type CustomerTicketPage, type ListStage } from "@/lib/portal-tickets";
 import { cn } from "@/lib/utils";
 
 const CHIPS: { key: ListStage; label: string }[] = [
@@ -14,6 +17,14 @@ const CHIPS: { key: ListStage; label: string }[] = [
   { key: "semua", label: "Semua" },
 ];
 
+const PRIORITY_OPTIONS = [
+  { value: "high", label: "Tinggi" },
+  { value: "normal", label: "Normal" },
+  { value: "low", label: "Rendah" },
+];
+
+const NO_FILTER: CustomerTicketFilters = { year: "", priority: "", category: "" };
+
 /**
  * Tiket saya customer gaya "Lacak tiket" (SPEC 2026-12-18 §6.4): chip tahap, cari, baris
  * dengan jalur 3 tahap + tag proyek. Customer tidak melihat SLA.
@@ -21,6 +32,7 @@ const CHIPS: { key: ListStage; label: string }[] = [
 export default function CustomerTicketList({ now }: { now?: Date }) {
   const [stage, setStage] = useState<ListStage>("berjalan");
   const [q, setQ] = useState("");
+  const [filter, setFilter] = useState(NO_FILTER);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<CustomerTicketPage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,7 +44,7 @@ export default function CustomerTicketList({ now }: { now?: Date }) {
     // Jeda singkat supaya mengetik di kotak cari tidak memanggil API tiap huruf.
     const timer = setTimeout(() => {
       setLoading(true);
-      getCustomerTickets({ stage, q, page })
+      getCustomerTickets({ stage, q, page, ...filter })
         .then((res) => {
           if (!alive) return;
           setData(res);
@@ -45,8 +57,13 @@ export default function CustomerTicketList({ now }: { now?: Date }) {
       alive = false;
       clearTimeout(timer);
     };
-  }, [stage, q, page]);
+  }, [stage, q, page, filter]);
 
+  const filtered = Object.values(filter).some(Boolean);
+  const pick = (key: keyof CustomerTicketFilters) => (value: string) => {
+    setFilter((f) => ({ ...f, [key]: value }));
+    setPage(1);
+  };
   const lastPage = data?.last_page ?? 1;
 
   return (
@@ -98,12 +115,36 @@ export default function CustomerTicketList({ now }: { now?: Date }) {
         />
       </div>
 
-      <div className="mt-6 border-t-2 border-[var(--k-ink)]">
-        {error && <p className="py-4 text-sm text-[var(--k-signal)]">{error}</p>}
-        {!data && loading && <p className="py-8 text-[var(--k-muted)]">Memuat tiket…</p>}
-        {data && data.data.length === 0 && <p className="py-8 text-[var(--k-muted)]">Belum ada tiket.</p>}
+      <div role="group" aria-label="Saringan tiket" className="mt-3 flex flex-wrap items-center gap-2">
+        <FilterSelect
+          label="Tahun"
+          all="Semua tahun"
+          value={filter.year}
+          options={(data?.years ?? []).map((y) => ({ value: String(y), label: String(y) }))}
+          onChange={pick("year")}
+        />
+        <FilterSelect label="Kategori" all="Semua kategori" value={filter.category} options={CATEGORY_OPTIONS} onChange={pick("category")} />
+        <FilterSelect label="Prioritas" all="Semua prioritas" value={filter.priority} options={PRIORITY_OPTIONS} onChange={pick("priority")} />
+        {filtered && (
+          <button
+            type="button"
+            onClick={() => {
+              setFilter(NO_FILTER);
+              setPage(1);
+            }}
+            className="min-h-11 px-2 text-sm font-semibold text-[var(--k-petrol)] hover:underline"
+          >
+            Hapus saringan
+          </button>
+        )}
+      </div>
+
+      <div className={cn(SURFACE, "mt-5 overflow-hidden")}>
+        {error && <p className="px-5 py-4 text-sm text-[var(--k-signal)]">{error}</p>}
+        {!data && loading && <p className="px-5 py-8 text-[var(--k-muted)]">Memuat tiket…</p>}
+        {data && data.data.length === 0 && <p className="px-5 py-8 text-[var(--k-muted)]">{filtered || q.trim() ? "Tidak ada tiket yang cocok." : "Belum ada tiket."}</p>}
         {data?.data.map((t) => (
-          <div key={t.id} className="grid items-center gap-5 border-b border-[var(--k-line)] py-5 md:grid-cols-[minmax(0,1fr)_270px_112px]">
+          <div key={t.id} className="grid items-center gap-5 border-b border-[var(--k-line)] px-5 py-5 last:border-b-0 md:grid-cols-[minmax(0,1fr)_270px_112px]">
             <div className="flex min-w-0 flex-col gap-1">
               <span className="break-words text-base font-bold">{t.subject}</span>
               <span className="text-[13.5px] text-[var(--k-muted)]">
@@ -132,7 +173,7 @@ export default function CustomerTicketList({ now }: { now?: Date }) {
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => p - 1)}
-            className="rounded-[10px] border border-[var(--k-line)] px-4 py-2 font-semibold disabled:opacity-40"
+            className="min-h-11 rounded-[10px] border border-[var(--k-line)] bg-white px-4 font-semibold disabled:opacity-40"
           >
             Sebelumnya
           </button>
@@ -143,7 +184,7 @@ export default function CustomerTicketList({ now }: { now?: Date }) {
             type="button"
             disabled={page >= lastPage}
             onClick={() => setPage((p) => p + 1)}
-            className="rounded-[10px] border border-[var(--k-line)] px-4 py-2 font-semibold disabled:opacity-40"
+            className="min-h-11 rounded-[10px] border border-[var(--k-line)] bg-white px-4 font-semibold disabled:opacity-40"
           >
             Berikutnya
           </button>

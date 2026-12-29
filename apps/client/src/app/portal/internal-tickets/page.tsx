@@ -1,5 +1,6 @@
 "use client";
 
+import { LIST_SURFACE } from "@/lib/surface";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -112,7 +113,7 @@ export default function InternalTicketsPage() {
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
-      <div className="border-t-2 border-[var(--k-ink)]">
+      <div className={LIST_SURFACE}>
         {loading ? (
           <p className="py-8 text-[var(--k-muted)]">Memuat…</p>
         ) : rows.length === 0 ? (

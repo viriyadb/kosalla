@@ -62,16 +62,25 @@ export const internalModules: AdminModule[] = [
 export type NavItem = { label: string; href: string; icon: LucideIcon };
 export type NavSection = { label: string; items: NavItem[] };
 
-const toNavItem = (m: AdminModule): NavItem => ({ label: m.title, href: m.href, icon: m.icon });
+const allModules = [...externalModules, ...internalModules];
 
-/** Sidebar navigation — semua modul, dikelompokkan seperti console */
+/** Menu dari daftar modul di atas, supaya nama dan ikonnya tidak ditulis dua kali. */
+const nav = (slug: string): NavItem => {
+  const m = allModules.find((x) => x.href === `/admin/${slug}`)!;
+  return { label: m.title, href: m.href, icon: m.icon };
+};
+
+/** Menu samping, dikelompokkan menurut pekerjaan. */
 export const adminNav: NavSection[] = [
+  { label: "Ringkasan", items: [{ label: "Dasbor", href: "/admin", icon: LayoutDashboard }, nav("sla")] },
   {
-    label: "Ringkasan",
+    label: "Data utama",
+    items: ["organizations", "branches", "locations", "users", "contracts", "master-products", "product-types"].map(nav),
+  },
+  { label: "Tim", items: ["engineers", "team-groups", "team-members", "organization-teams", "projects"].map(nav) },
+  {
+    label: "Asisten AI",
     items: [
-      { label: "Dasbor", href: "/admin", icon: LayoutDashboard },
-      { label: "Penilaian SLA", href: "/admin/sla", icon: Timer },
-      { label: "Log error", href: "/admin/error-logs", icon: ScrollText },
       { label: "Pengaturan AI", href: "/admin/ai", icon: Sparkles },
       { label: "Dokumen AI", href: "/admin/ai-documents", icon: FileStack },
       { label: "Percakapan Asisten", href: "/admin/assistant-conversations", icon: MessagesSquare },
@@ -79,13 +88,8 @@ export const adminNav: NavSection[] = [
     ],
   },
   {
-    label: "Data customer",
-    items: externalModules.map(toNavItem),
-  },
-  {
-    label: "Tim internal",
-    // Penilaian SLA sudah di Ringkasan (bawah Dasbor).
-    items: internalModules.filter((m) => m.href !== "/admin/sla").map(toNavItem),
+    label: "Lainnya",
+    items: [nav("announcements"), nav("user-articles"), { label: "Log error", href: "/admin/error-logs", icon: ScrollText }],
   },
 ];
 

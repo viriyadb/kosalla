@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Menu, PanelLeft, Search, X } from "lucide-react";
@@ -60,6 +60,17 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
     });
   }
 
+  // Menu lebih panjang dari layar: geser sampai menu halaman ini terlihat, tanpa menggeser halamannya.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !active) return;
+    const a = active.getBoundingClientRect();
+    const n = nav.getBoundingClientRect();
+    if (a.top < n.top + 14 || a.bottom > n.bottom - 28) nav.scrollTop += a.top - n.top - (n.height - a.height) / 2;
+  }, [pathname]);
+
   const title = useMemo(() => titleFromPath(pathname), [pathname]);
   const name = getName(user);
   const role = getRoleLabel(user);
@@ -117,18 +128,22 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
           </div>
 
           {/* nav */}
-          <nav aria-label="Menu admin" className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
+          <nav
+            ref={navRef}
+            aria-label="Menu admin"
+            className="flex-1 overflow-y-auto px-3 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_bottom,transparent,#000_14px,#000_calc(100%-28px),transparent)]"
+          >
             {adminNav.map((section) => (
-              <div key={section.label}>
+              <div key={section.label} className="border-t border-white/15 py-3 first:border-t-0 first:pt-1">
                 <p
                   className={cn(
-                    "px-3 pb-2 text-[13px] font-semibold text-white/70",
+                    "px-3 pb-1.5 text-[13px] font-semibold text-white/70",
                     collapsed && "lg:hidden"
                   )}
                 >
                   {section.label}
                 </p>
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {section.items.map((item) => {
                     const active = isActive(item.href);
                     const Icon = item.icon;

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { SURFACE } from "@/lib/surface";
 import { cn } from "@/lib/utils";
 
 /* Warna var(--k-*) di berkas ini membawa warna cadangan: tombol dan isian juga dipakai di dialog,
@@ -65,7 +66,7 @@ export function StatCard({
   label: string;
 }) {
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-[var(--k-line,#dbe3e3)] bg-white p-4">
+    <div className={cn(SURFACE, "flex items-center gap-4 p-4")}>
       <div className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", TONES[tone])}>
         {icon}
       </div>
@@ -93,8 +94,8 @@ export function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-[var(--k-line,#dbe3e3)] bg-white">
-      <div className="flex items-center gap-3 border-b border-[var(--k-line,#dbe3e3)] px-5 py-4">
+    <div className={cn(SURFACE, "overflow-hidden")}>
+      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--k-line,#dbe3e3)] px-5 py-4">
         {icon && (
           <div className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", TONES[iconTone])}>
             {icon}

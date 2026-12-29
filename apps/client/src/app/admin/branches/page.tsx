@@ -1,5 +1,6 @@
 "use client";
 
+import { LIST_SURFACE } from "@/lib/surface";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GitBranch } from "lucide-react";
 import { getOrganizations } from "@/lib/organizations";
@@ -259,7 +260,7 @@ export default function BranchesPage() {
         ) : null}
 
         {/* Daftar */}
-        <div className="border-t-2 border-[var(--k-ink)]">
+        <div className={LIST_SURFACE}>
           {branches.length === 0 ? (
             <p className="border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
               {listStatus === "failed"

@@ -75,7 +75,7 @@ describe("AssistantConversationsPanel", () => {
 
     fireEvent.click(screen.getByLabelText("Belum terjawab saja"));
 
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ unanswered: true, page: 1 }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ unanswered: true, page: 1, days: null }));
   });
 
   it("opens detail on row click", async () => {
@@ -86,5 +86,29 @@ describe("AssistantConversationsPanel", () => {
     expect(await screen.findByText("Maaf, belum tersedia.")).toBeTruthy();
     expect(detail).toHaveBeenCalledWith(1);
     expect(screen.getByText("Umpan balik: Belum terjawab")).toBeTruthy();
+  });
+
+  it("isi percakapan terbuka di panel samping, bukan di bawah daftar", async () => {
+    render(<AssistantConversationsPanel />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Lisensi habis?" }));
+
+    const panel = await screen.findByRole("dialog", { name: "PT Uji · Customer Uji" });
+    expect(panel.textContent).toContain("Maaf, belum tersedia.");
+    fireEvent.click(screen.getByRole("button", { name: "Tutup panel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("rentang hari dikirim ke server dan kembali ke halaman 1", async () => {
+    list.mockResolvedValue({ data: rows, meta: { current_page: 1, last_page: 3, total: 50 } });
+    render(<AssistantConversationsPanel />);
+    await screen.findByText("Lisensi habis?");
+    expect(list).toHaveBeenLastCalledWith({ unanswered: false, page: 1, days: null });
+
+    fireEvent.click(screen.getByRole("button", { name: "Berikutnya" }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ unanswered: false, page: 2, days: null }));
+    fireEvent.change(screen.getByLabelText("Rentang waktu"), { target: { value: "7" } });
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ unanswered: false, page: 1, days: 7 }));
   });
 });

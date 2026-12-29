@@ -49,7 +49,11 @@ describe("CreateTicketAssistant", () => {
     const onUseForm = vi.fn();
     render(<CreateTicketAssistant onUseForm={onUseForm} onSolved={() => {}} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Langsung buat tiket" }));
+    const direct = screen.getByRole("button", { name: "Langsung buat tiket" });
+    expect(direct.className).toContain("min-h-11");
+    expect(direct.className).toContain("border");
+    expect(direct.className).not.toContain("underline");
+    fireEvent.click(direct);
 
     expect(onUseForm).toHaveBeenCalledWith(null, null, false);
     expect(draft).not.toHaveBeenCalled();

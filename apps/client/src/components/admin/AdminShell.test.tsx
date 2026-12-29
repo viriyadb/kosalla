@@ -53,14 +53,16 @@ describe("AdminShell: tema dan istilah", () => {
 
   it("menulis menu dalam bahasa Indonesia", () => {
     const { nav } = open();
-    for (const group of ["Ringkasan", "Data customer", "Tim internal"]) {
+    for (const group of ["Ringkasan", "Data utama", "Tim", "Asisten AI", "Lainnya"]) {
       expect(within(nav).getByText(group).className).not.toMatch(/uppercase|tracking/);
     }
     const labels = within(nav).getAllByRole("link").map((a) => a.textContent);
     expect(labels).toEqual([
-      "Dasbor", "Penilaian SLA", "Log error", "Pengaturan AI", "Dokumen AI", "Percakapan Asisten", "Topik masalah",
-      "Pengguna", "Organisasi", "Cabang", "Lokasi", "Produk organisasi", "Katalog produk", "Kontrak", "Pengumuman", "Artikel pengguna",
+      "Dasbor", "Penilaian SLA",
+      "Organisasi", "Cabang", "Lokasi", "Pengguna", "Kontrak", "Katalog produk", "Produk organisasi",
       "Engineer", "Grup tim", "Anggota tim", "Tim organisasi", "Proyek",
+      "Pengaturan AI", "Dokumen AI", "Percakapan Asisten", "Topik masalah",
+      "Pengumuman", "Artikel pengguna", "Log error",
     ]);
     for (const old of ["Users", "External Setup", "Overview", "Logout"]) expect(screen.queryByText(old)).toBeNull();
   });
@@ -110,5 +112,11 @@ describe("AdminShell: perilaku tetap", () => {
     expect(aside.className).not.toContain("-translate-x-full");
     fireEvent.click(screen.getByRole("button", { name: "Tutup menu" }));
     expect(aside.className).toContain("-translate-x-full");
+  });
+
+  it("bilah gulir menu tidak memakan lebar supaya kiri dan kanan simetris", () => {
+    const { nav } = open();
+    expect(nav.className).toContain("overflow-y-auto");
+    expect(nav.className).toContain("[scrollbar-width:none]");
   });
 });

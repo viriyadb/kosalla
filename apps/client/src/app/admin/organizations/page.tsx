@@ -1,5 +1,6 @@
 "use client";
 
+import { LIST_SURFACE } from "@/lib/surface";
 import { useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
 import { getOrganizations, createOrganization, deleteOrganization, updateOrganization } from "@/lib/organizations";
@@ -155,7 +156,7 @@ export default function OrganizationsPage() {
         ) : null}
 
         {/* Daftar */}
-        <div className="border-t-2 border-[var(--k-ink)]">
+        <div className={LIST_SURFACE}>
           {orgs.length === 0 ? (
             <p className="border-b border-[var(--k-line)] py-8 text-center text-sm text-[var(--k-muted)]">
               {listStatus === "loading"
