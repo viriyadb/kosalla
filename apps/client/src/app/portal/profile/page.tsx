@@ -457,6 +457,9 @@ export default function ProfilePage() {
                     onChange={setNp}
                     error={passwordError("baru")}
                   />
+                  <p className="!mt-1.5 text-sm text-[var(--k-muted)]">
+                    Minimal 8 karakter, berisi huruf besar, huruf kecil, angka, dan simbol.
+                  </p>
                   <PasswordInput
                     id="profil-sandi-ulang"
                     label="Ulangi kata sandi baru"

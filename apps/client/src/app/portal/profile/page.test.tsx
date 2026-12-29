@@ -95,6 +95,7 @@ describe("/portal/profile", () => {
     expect(screen.queryByRole("button", { name: "Ganti kata sandi" })).toBeNull();
     expect(document.activeElement).toBe(screen.getByLabelText("Kata sandi lama"));
     expect(screen.getByRole("button", { name: "Batal" })).toBeTruthy();
+    expect(screen.getByText("Minimal 8 karakter, berisi huruf besar, huruf kecil, angka, dan simbol.")).toBeTruthy();
     expect(layar()).not.toMatch(INGGRIS);
 
     const simpan = () => fireEvent.click(screen.getByRole("button", { name: "Simpan kata sandi" }));

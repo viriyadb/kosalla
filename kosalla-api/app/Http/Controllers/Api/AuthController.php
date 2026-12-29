@@ -90,7 +90,7 @@ class AuthController extends Controller
                     ->symbols(),  // simbol
             ],
         ], [
-            'password.confirmed' => 'Konfirmasi password tidak sama.',
+            'password.confirmed' => 'Ulangan kata sandi baru tidak sama.',
         ]);
 
         $user = $request->user();
@@ -98,7 +98,7 @@ class AuthController extends Controller
         // cek current password
         if (!Hash::check($validated['current_password'], $user->password)) {
             throw ValidationException::withMessages([
-                'current_password' => ['Current password salah.'],
+                'current_password' => ['Kata sandi lama salah.'],
             ]);
         }
 
