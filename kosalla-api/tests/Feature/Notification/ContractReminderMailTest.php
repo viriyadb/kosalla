@@ -63,7 +63,7 @@ class ContractReminderMailTest extends ApiTestCase
         $admin = $this->html($rows);
         $ceo = $this->html($rows, 'viriyastaff', ['is_ceo' => true]);
 
-        $this->assertStringContainsString('Buka halaman Contracts', $admin);
+        $this->assertStringContainsString('Buka halaman Kontrak', $admin);
         $this->assertStringContainsString('https://kosalla.test/admin/contracts', $admin);
         $this->assertStringNotContainsString('/admin/contracts', $ceo);
         $this->assertStringContainsString('Tindak lanjut dicatat oleh Admin Viriya', $ceo);
@@ -75,5 +75,21 @@ class ContractReminderMailTest extends ApiTestCase
 
         $this->assertStringContainsString('terdaftar sebagai Admin atau CEO Kosalla', $html);
         $this->assertStringContainsString('jangan dibalas', $html);
+    }
+
+    /** Temuan E2E 29 Des 2026: tabel 5 kolom terpotong 164 px di HP. */
+    public function test_rows_are_stacked_for_phones(): void
+    {
+        $html = $this->html([$this->row('CN-2', 3, 'soon')]);
+
+        $this->assertStringNotContainsString('<th', $html);
+        $this->assertStringContainsString('Tindak lanjut: Belum ada', $html);
+        $this->assertStringContainsString('Buka halaman Kontrak', $html);
+        $this->assertStringNotContainsString('Contracts', $html);
+    }
+
+    public function test_layout_breaks_long_words(): void
+    {
+        $this->assertStringContainsString('word-break:break-word', $this->html([$this->row('CN-2', 3, 'soon')]));
     }
 }

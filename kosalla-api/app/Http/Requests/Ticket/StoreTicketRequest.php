@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Ticket;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreTicketRequest extends FormRequest
 {
@@ -20,7 +21,9 @@ class StoreTicketRequest extends FormRequest
             'description_html' => ['required', 'string'],
 
             // ✅ sesuai migration alter
-            'inventory_item_id' => ['nullable', 'integer', 'exists:inventory_items,id'],
+            // Hanya produk milik organisasi pelapor.
+            'inventory_item_id' => ['nullable', 'integer', Rule::exists('inventory_items', 'id')
+                ->where('organization_id', $this->user()?->organization_id)],
             'category' => ['nullable', 'string', 'max:200'],
             'tagging_word' => ['nullable', 'string', 'max:100'],
 
@@ -64,7 +67,7 @@ class StoreTicketRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'inventory_item_id.exists' => 'Inventory item tidak ditemukan.',
+            'inventory_item_id.exists' => 'Produk tidak ditemukan di organisasi Anda.',
         ];
     }
 }

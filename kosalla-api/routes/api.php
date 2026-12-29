@@ -269,7 +269,7 @@ Route::middleware(['auth:sanctum', 'active_user'])->group(function () {
             Route::put('projects/{project}', [\App\Http\Controllers\Api\AdminProjectController::class, 'update']);
 
             // Organizations CRUD
-            Route::apiResource('organizations', OrganizationController::class);
+            Route::apiResource('organizations', OrganizationController::class)->except('show');
             Route::apiResource('organizations.locations', LocationController::class)->shallow();
 
             // Branches (sub-unit organisasi) — anak-org, shallow seperti locations

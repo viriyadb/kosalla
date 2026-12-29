@@ -185,7 +185,7 @@ class PortalKbController extends Controller
         }
 
         if ($qText !== '') {
-            $q->where('k.title', 'ilike', '%' . $qText . '%');
+            $q->where('k.title', 'ilike', \App\Support\Like::contains($qText));
         }
 
         $q->orderByDesc('k.published_at');

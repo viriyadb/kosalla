@@ -21,9 +21,9 @@
     <x-slot:lead>Gambaran satu hari dari semua organisasi. Email per tiket tetap Anda terima seperti biasa.</x-slot:lead>
 
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr><td style="padding:0 0 16px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:6px 0;"><tr>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:4px 0;"><tr>
     @foreach ($boxes as [$label, $n, $bg, $fg, $sub])
-        <td width="25%" style="background:{{ $bg }};border-radius:10px;padding:10px 12px;vertical-align:top;{!! $ff !!}">
+        <td width="25%" style="background:{{ $bg }};border-radius:10px;padding:10px 7px;vertical-align:top;word-break:normal;overflow-wrap:normal;{!! $ff !!}">
             <div style="font-size:22px;font-weight:700;color:{{ $fg }};">{{ $n }}</div>
             <div style="font-size:12px;color:{{ $sub }};">{{ $label }}</div>
         </td>

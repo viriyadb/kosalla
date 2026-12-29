@@ -213,6 +213,13 @@ class TicketCommentController extends Controller
         ]);
     }
 
+    private function isBlankHtml(?string $html): bool
+    {
+        $text = html_entity_decode(strip_tags((string) $html, '<img>'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return preg_replace('/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', '', $text) === '';
+    }
+
     /**
      * POST /api/tickets/{ticket}/comments
      */
@@ -234,7 +241,7 @@ class TicketCommentController extends Controller
             'body' => ['required', 'string'],
             'is_internal' => ['nullable', 'boolean'],
             'files' => ['nullable', 'array', 'max:' . self::MAX_FILES_PER_MESSAGE],
-            'files.*' => ['file', 'max:' . self::MAX_FILE_SIZE_KB],
+            'files.*' => ['file', 'max:' . self::MAX_FILE_SIZE_KB, 'mimes:pdf,png,jpg,jpeg,doc,docx,xls,xlsx,txt,zip'],
             // Lampiran yang sudah terunggah lebih dulu (fitur 8 Persentase upload)
             'upload_ids' => ['nullable', 'array', 'max:' . self::MAX_FILES_PER_MESSAGE],
             'upload_ids.*' => ['integer', 'distinct'],
@@ -264,6 +271,11 @@ class TicketCommentController extends Controller
 
         // ✅ sanitize body before save
         $cleanBody = $this->sanitizeRichText($validated['body']);
+
+        // Balasan tanpa isi ditolak; gambar, lampiran, atau artikel saja tetap boleh.
+        if ($this->isBlankHtml($cleanBody) && !$files && !$uploadIds && empty($validated['kb_article_ids'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['body' => 'Tulis balasan dulu.']);
+        }
 
         // Mention rekan (fitur 14): hanya catatan internal dari staf.
         $mentionIds = $isInternal ? ($validated['mention_ids'] ?? []) : [];

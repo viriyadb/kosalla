@@ -59,8 +59,8 @@ class TicketController extends Controller
         if ($request->filled('q')) {
             $keyword = (string) $request->input('q');
             $q->where(function ($w) use ($keyword) {
-                $w->where('ticket_number', 'like', "%{$keyword}%")
-                  ->orWhere('subject', 'like', "%{$keyword}%");
+                $w->where('ticket_number', 'like', \App\Support\Like::contains($keyword))
+                  ->orWhere('subject', 'like', \App\Support\Like::contains($keyword));
             });
         }
 

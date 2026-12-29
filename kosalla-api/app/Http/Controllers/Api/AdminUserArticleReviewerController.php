@@ -39,10 +39,10 @@ class AdminUserArticleReviewerController extends Controller
 
         if ($q !== '') {
             $query->where(function ($w) use ($q) {
-                $w->where('u.email', 'ilike', "%{$q}%")
-                  ->orWhere('u.name', 'ilike', "%{$q}%")
-                  ->orWhere('mp.name', 'ilike', "%{$q}%")
-                  ->orWhere('o.name', 'ilike', "%{$q}%");
+                $w->where('u.email', 'ilike', \App\Support\Like::contains($q))
+                  ->orWhere('u.name', 'ilike', \App\Support\Like::contains($q))
+                  ->orWhere('mp.name', 'ilike', \App\Support\Like::contains($q))
+                  ->orWhere('o.name', 'ilike', \App\Support\Like::contains($q));
             });
         }
 

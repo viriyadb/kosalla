@@ -28,7 +28,7 @@
 <tr><td align="center" style="padding:24px 12px;">
 {{-- Outlook desktop mengabaikan max-width: kunci lebar 600px lewat tabel bersyarat. --}}
 <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;border-collapse:separate;background:#ffffff;border-radius:14px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;border-collapse:separate;background:#ffffff;border-radius:14px;word-break:break-word;overflow-wrap:anywhere;">
   <tr><td style="background:#0f766e;border-radius:14px 14px 0 0;padding:18px 28px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr>
       <td style="{!! $ff !!}font-size:18px;font-weight:800;letter-spacing:0.1em;color:#ffffff;">KOSALLA</td>

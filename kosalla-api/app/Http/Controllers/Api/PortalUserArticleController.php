@@ -312,7 +312,7 @@ class PortalUserArticleController extends Controller
         }
 
         if ($qText !== '') {
-            $q->where('a.title', 'ilike', '%' . $qText . '%');
+            $q->where('a.title', 'ilike', \App\Support\Like::contains($qText));
         }
         if ($productId > 0) {
             $q->where('a.product_id', $productId);

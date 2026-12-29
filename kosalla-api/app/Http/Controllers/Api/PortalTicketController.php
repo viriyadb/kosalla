@@ -119,8 +119,8 @@ class PortalTicketController extends Controller
         if ($request->filled('q')) {
             $keyword = (string) $request->input('q');
             $q->where(function ($w) use ($keyword) {
-                $w->where('ticket_number', 'ilike', "%{$keyword}%")
-                  ->orWhere('subject', 'ilike', "%{$keyword}%");
+                $w->where('ticket_number', 'ilike', \App\Support\Like::contains($keyword))
+                  ->orWhere('subject', 'ilike', \App\Support\Like::contains($keyword));
             });
         }
 

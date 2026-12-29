@@ -178,6 +178,7 @@ return [
         'contract_number' => 'nomor kontrak',
         'current_password' => 'kata sandi saat ini',
         'description' => 'deskripsi',
+        'description_html' => 'detail masalah',
         'email' => 'email',
         'end_date' => 'tanggal akhir',
         'file' => 'file',

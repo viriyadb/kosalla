@@ -49,8 +49,8 @@ class AdminAnnouncementController extends Controller
 
         if ($q !== '') {
             $query->where(function ($w) use ($q) {
-                $w->where('a.title', 'ilike', "%{$q}%")
-                    ->orWhere('a.body_html', 'ilike', "%{$q}%");
+                $w->where('a.title', 'ilike', \App\Support\Like::contains($q))
+                    ->orWhere('a.body_html', 'ilike', \App\Support\Like::contains($q));
             });
         }
 

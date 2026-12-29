@@ -26,8 +26,8 @@ class AdminUserController extends Controller
             ->when($search !== '', function ($q) use ($search) {
                 // PostgreSQL: ilike = case-insensitive
                 $q->where(function ($sub) use ($search) {
-                    $sub->where('name', 'ilike', "%{$search}%")
-                        ->orWhere('email', 'ilike', "%{$search}%");
+                    $sub->where('name', 'ilike', \App\Support\Like::contains($search))
+                        ->orWhere('email', 'ilike', \App\Support\Like::contains($search));
                 });
             })
             ->when($role !== '', function ($q) use ($role) {

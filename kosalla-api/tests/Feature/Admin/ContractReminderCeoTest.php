@@ -58,8 +58,8 @@ class ContractReminderCeoTest extends ApiTestCase
         $adminHtml = (string) $n->toMail($admin)->render();
         $ceoHtml = (string) $n->toMail($ceo)->render();
 
-        $this->assertStringContainsString('Buka halaman Contracts', $adminHtml);
-        $this->assertStringNotContainsString('Buka halaman Contracts', $ceoHtml);
+        $this->assertStringContainsString('Buka halaman Kontrak', $adminHtml);
+        $this->assertStringNotContainsString('Buka halaman Kontrak', $ceoHtml);
         $this->assertStringContainsString('PT Arta Finance', $ceoHtml);
         $this->assertStringContainsString('Tindak lanjut dicatat oleh Admin Viriya', $ceoHtml);
     }
