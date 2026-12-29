@@ -12,6 +12,7 @@ const list = vi.hoisted(() => ({ fn: vi.fn() }));
 vi.mock("@/lib/portal-tickets", async (orig) => ({ ...(await orig<typeof import("@/lib/portal-tickets")>()), getCustomerTickets: (p: unknown) => list.fn(p) }));
 
 import CustomerTicketList from "./CustomerTicketList";
+import { customerTicketQuery } from "@/lib/portal-tickets";
 
 const NOW = new Date("2026-12-18T03:00:00Z");
 const page = (data: unknown[], extra: Record<string, unknown> = {}) => ({
@@ -24,7 +25,7 @@ const page = (data: unknown[], extra: Record<string, unknown> = {}) => ({
   years: [2027, 2026],
   ...extra,
 });
-const NO_FILTER = { year: "", priority: "", category: "" };
+const NO_FILTER = { period: "", priority: "", category: "" };
 const row = {
   id: 11,
   ticket_number: "TCK-11",
@@ -95,23 +96,23 @@ describe("CustomerTicketList", () => {
     await waitFor(() => expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "", page: 2, ...NO_FILTER }));
   });
 
-  it("saringan tahun, kategori, dan prioritas; tahun datang dari server", async () => {
+  it("filter waktu, kategori, dan prioritas; tahun datang dari server", async () => {
     render(<CustomerTicketList now={NOW} />);
     await screen.findByText("Koneksi putus");
     const options = (name: string) => Array.from((screen.getByLabelText(name) as HTMLSelectElement).options).map((o) => o.text);
-    expect(options("Tahun")).toEqual(["Semua tahun", "2027", "2026"]);
+    expect(options("Waktu")).toEqual(["Semua waktu", "7 hari terakhir", "30 hari terakhir", "3 bulan terakhir", "6 bulan terakhir", "Tahun 2027", "Tahun 2026"]);
     expect(options("Prioritas")).toEqual(["Semua prioritas", "Tinggi", "Normal", "Rendah"]);
     expect(options("Kategori")[0]).toBe("Semua kategori");
-    expect(screen.queryByRole("button", { name: "Hapus saringan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reset filter" })).toBeNull();
 
-    fireEvent.change(screen.getByLabelText("Tahun"), { target: { value: "2026" } });
+    fireEvent.change(screen.getByLabelText("Waktu"), { target: { value: "y2026" } });
     fireEvent.change(screen.getByLabelText("Kategori"), { target: { value: "Bug" } });
     fireEvent.change(screen.getByLabelText("Prioritas"), { target: { value: "high" } });
     await waitFor(() =>
-      expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "", page: 1, year: "2026", priority: "high", category: "Bug" }),
+      expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "", page: 1, period: "y2026", priority: "high", category: "Bug" }),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Hapus saringan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset filter" }));
     await waitFor(() => expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "", page: 1, ...NO_FILTER }));
   });
 
@@ -123,5 +124,12 @@ describe("CustomerTicketList", () => {
     fireEvent.change(screen.getByLabelText("Kategori"), { target: { value: "Bug" } });
 
     expect(await screen.findByText("Tidak ada tiket yang cocok.")).toBeTruthy();
+  });
+
+  it("pilihan waktu diterjemahkan ke parameter server: hari atau tahun, tidak pernah keduanya", () => {
+    const q = (period: string) => customerTicketQuery({ stage: "semua", q: "", page: 1, ...NO_FILTER, period });
+    expect(q("")).toBe("page=1&per_page=20");
+    expect(q("d90")).toBe("page=1&per_page=20&days=90");
+    expect(q("y2026")).toBe("page=1&per_page=20&year=2026");
   });
 });

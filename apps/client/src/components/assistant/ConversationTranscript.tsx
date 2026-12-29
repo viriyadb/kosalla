@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import SimpleMarkdown from "@/components/assistant/SimpleMarkdown";
-import { sourcesText, type MessageRow } from "@/lib/assistant";
+import { chatTime, sourcesText, type MessageRow } from "@/lib/assistant";
 
 /** Isi percakapan Asisten untuk staf (hanya baca): label, sumber, penanda, umpan balik. */
 export default function ConversationTranscript({ messages }: { messages: MessageRow[] }) {
@@ -10,11 +10,13 @@ export default function ConversationTranscript({ messages }: { messages: Message
     <div className="@container/chat space-y-3">
       {messages.map((m) => (
         <div key={m.id} className={cn("flex flex-col", m.role === "user" ? "items-start" : "items-end")}>
-          <span className="mb-0.5 text-[11px] font-semibold text-slate-500">{m.role === "user" ? "Customer" : "Sala"}</span>
+          <span className="mb-0.5 text-[11px] font-semibold text-slate-500">{m.role === "user" ? "Customer" : "Sala"}
+            {m.created_at && <span className="ml-1.5 font-normal tabular-nums">{chatTime(m.created_at)}</span>}
+          </span>
           <div
             className={cn(
               "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
-              m.role === "user" ? "whitespace-pre-wrap bg-slate-100 text-slate-800" : "bg-teal-50 text-teal-900"
+              m.role === "user" ? "whitespace-pre-wrap border border-[var(--k-line)] bg-white text-slate-800" : "bg-teal-100 text-teal-900"
             )}
           >
             {m.role === "assistant" ? <SimpleMarkdown text={m.content} /> : m.content}

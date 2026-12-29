@@ -128,9 +128,9 @@ describe("AvailabilityBoard", () => {
     await screen.findByLabelText(/TCK-11/);
 
     const scroll = screen.getByTestId("reassign-scroll");
-    expect(scroll.className).toContain("overflow-y-auto");
+    expect(scroll.closest(".overflow-y-auto")).toBeTruthy();
     expect(scroll.contains(screen.getByLabelText(/TCK-11/))).toBe(true);
-    expect(scroll.contains(screen.getByRole("button", { name: "Simpan pengalihan" }))).toBe(false);
+    expect(screen.getByRole("button", { name: "Simpan pengalihan" }).closest(".overflow-y-auto")).toBeNull();
   });
 
   it("gives the availability toggle one fixed width so the reassign buttons line up", () => {
@@ -154,12 +154,30 @@ describe("AvailabilityBoard", () => {
     expectCardsOnPhone(container.querySelector("table"));
   });
 
-  it("keeps the reassign preview a plain table with headers on phones", async () => {
+  it("tujuan tampil di baris tiketnya; tiket yang tidak dicentang tidak dipindah", async () => {
     render(<AvailabilityBoard teams={[team]} onChanged={vi.fn()} />);
     fireEvent.click(within(rowOf("Dimas Akbar")).getByRole("button", { name: "Alihkan tiket aktif" }));
 
-    const preview = (await screen.findByText("Perkiraan hasil")).parentElement!.querySelector("table")!;
-    expect(preview.querySelector("thead")!.className).not.toContain("hidden");
-    expect(preview.querySelector("tbody")!.className).not.toContain("block");
+    const row = (await screen.findByLabelText(/TCK-11/)).closest("li") as HTMLElement;
+    expect(await within(row).findByText("Sari Wulandari")).toBeTruthy();
+    expect(within(row).getByText("jadi 2 tiket aktif")).toBeTruthy();
+    expect(screen.getByText("2 dari 2 dipilih")).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText(/TCK-12/));
+    const other = screen.getByLabelText(/TCK-12/).closest("li") as HTMLElement;
+    expect(within(other).getByText("Tidak dipindah")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Pilih semua" }));
+    expect(screen.getByText("2 dari 2 dipilih")).toBeTruthy();
+  });
+
+  it("tanpa anggota lain yang tersedia: dijelaskan, tidak menghitung perkiraan, tombol simpan mati", async () => {
+    const alone = { ...team, members: [member({ user_id: 9, name: "Dimas Akbar", active_count: 2 })] };
+    render(<AvailabilityBoard teams={[alone]} onChanged={vi.fn()} />);
+    fireEvent.click(within(rowOf("Dimas Akbar")).getByRole("button", { name: "Alihkan tiket aktif" }));
+
+    expect(await screen.findByText(/Tidak ada anggota lain yang tersedia di Divisi Database/)).toBeTruthy();
+    expect(screen.queryByLabelText("Anggota tujuan")).toBeNull();
+    expect((screen.getByRole("button", { name: "Simpan pengalihan" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(previewReassign).not.toHaveBeenCalled();
   });
 });

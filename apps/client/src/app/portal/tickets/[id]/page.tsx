@@ -29,6 +29,7 @@ import WorkHoursDialog from "@/components/portal/WorkHoursDialog";
 import { getTicketSla } from "@/lib/sla";
 import type { TicketWork } from "@/lib/work-hours";
 import InternalTicketNotice from "@/components/portal/InternalTicketNotice";
+import { PROSE } from "@/lib/prose";
 import { internalCommentBadge } from "@/lib/internal-tickets";
 import PreTicketConversation from "@/components/assistant/PreTicketConversation";
 import TicketAiDraft from "@/components/ticket-ai/TicketAiDraft";
@@ -253,17 +254,6 @@ function nameInitials(name?: string | null): string {
   );
 }
 
-const PROSE =
-  "text-sm text-slate-800 " +
-  "[&_p]:my-2 [&_br]:my-2 " +
-  "[&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 " +
-  "[&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2 " +
-  "[&_li]:my-1 " +
-  "[&_blockquote]:border-l-4 [&_blockquote]:border-slate-200 [&_blockquote]:pl-3 [&_blockquote]:text-slate-600 " +
-  "[&_pre]:bg-slate-50 [&_pre]:border [&_pre]:border-slate-200 [&_pre]:rounded [&_pre]:p-3 [&_pre]:overflow-auto " +
-  "[&_code]:bg-slate-50 [&_code]:px-1 [&_code]:rounded " +
-  "[&_a]:text-teal-600 [&_a]:underline " +
-  "[&_img]:max-w-full [&_img]:h-auto [&_img]:rounded [&_img]:my-2";
 
 /** Tombol sekunder di kepala halaman; hanya "Tutup tiket" yang berwarna penuh. */
 const HEADER_BTN =
@@ -860,7 +850,7 @@ export default function TicketDetailPage() {
 
             {!customer && <button
               type="button"
-              onClick={() => router.push("/portal/tickets")}
+              onClick={() => router.push(ticket?.is_internal ? "/portal/internal-tickets" : "/portal/tickets")}
               disabled={busy}
               className={HEADER_BTN}
             >

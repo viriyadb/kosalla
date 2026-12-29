@@ -38,6 +38,9 @@ export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyT
             <th className="px-5 py-3 font-semibold">Giliran</th>
             <th className="px-5 py-3 font-semibold">Menunggu</th>
             <th className="px-5 py-3 font-semibold">{mentioned ? "Disebut oleh" : "Terakhir"}</th>
+            <th className="sticky right-0 bg-slate-50 px-5 py-3 font-semibold">
+              <span className="sr-only">Aksi</span>
+            </th>
           </tr>
         </thead>
         <tbody className={RT.body}>
@@ -45,7 +48,7 @@ export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyT
             <tr key={t.id} className={RT.row}>
               <td className={RT.main}>
                 <span className="flex items-center gap-1.5">
-                  <span className="font-mono text-xs text-teal-700">{t.ticket_number ?? `#${t.id}`}</span>
+                  <span className="whitespace-nowrap font-mono text-xs text-teal-700">{t.ticket_number ?? `#${t.id}`}</span>
                   {t.is_internal && (
                     <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700">Internal</span>
                   )}
@@ -70,10 +73,19 @@ export default function MyTicketsTable({ rows, now, mode = "held" }: { rows: MyT
                     {t.mentioned_by ?? "–"}
                   </span>
                 ) : (
-                  <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold", SENDER_CLS[t.last_public_from ?? ""] ?? "border-slate-200 bg-slate-50 text-slate-500")}>
+                  <span className={cn("inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold", SENDER_CLS[t.last_public_from ?? ""] ?? "border-slate-200 bg-slate-50 text-slate-500")}>
                     {lastSenderLabel(t.last_public_from)}
                   </span>
                 )}
+              </td>
+              <td className={cn(RT.cell, "w-full md:sticky md:right-0 md:w-auto md:bg-white md:pl-3")}>
+                <Link
+                  href={`/portal/tickets/${t.id}`}
+                  aria-label={`Detail tiket ${t.ticket_number ?? `#${t.id}`}`}
+                  className="flex min-h-11 items-center justify-center whitespace-nowrap rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)]"
+                >
+                  Detail tiket
+                </Link>
               </td>
             </tr>
           ))}

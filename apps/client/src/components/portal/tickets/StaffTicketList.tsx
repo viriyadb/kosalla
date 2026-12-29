@@ -109,7 +109,7 @@ function Row({ t }: { t: StaffTicketRow }) {
   return (
     <Link
       href={`/portal/tickets/${t.id}`}
-      className={`grid items-center gap-5 border-b border-[var(--k-line)] px-5 py-5 last:border-b-0 hover:bg-[var(--k-paper)]/60 md:grid-cols-[minmax(0,1fr)_200px_110px] lg:grid-cols-[minmax(0,1fr)_270px_130px] ${FOCUS}`}
+      className={`group grid items-center gap-5 border-b border-[var(--k-line)] px-5 py-5 last:border-b-0 hover:bg-[var(--k-paper)]/60 md:grid-cols-[minmax(0,1fr)_180px_100px_112px] lg:grid-cols-[minmax(0,1fr)_270px_130px_112px] ${FOCUS}`}
     >
       <div className="flex min-w-0 flex-col gap-1">
         <span className="break-words text-base font-bold">{t.subject}</span>
@@ -128,6 +128,10 @@ function Row({ t }: { t: StaffTicketRow }) {
       <TicketTrack stage={stage} tone={late ? "late" : "petrol"} />
       <span className={cn("text-[13.5px] font-bold md:text-center", done ? "text-[var(--k-petrol)]" : SLA_TONE_CLS[sla.tone])}>
         {done ? "Selesai" : sla.text}
+      </span>
+      {/* Seluruh baris sudah tautan; ini penanda yang jelas bahwa tiket bisa dibuka. */}
+      <span className="whitespace-nowrap rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 py-2.5 text-center font-semibold text-[var(--k-petrol)] group-hover:bg-[var(--k-petrol-2)]">
+        Detail tiket
       </span>
     </Link>
   );

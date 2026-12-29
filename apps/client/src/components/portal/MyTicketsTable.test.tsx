@@ -33,6 +33,11 @@ describe("MyTicketsTable", () => {
     expect(within(body[1]).getByText("Belum ada balasan")).toBeTruthy();
   });
 
+  it.each(["held", "mentioned"] as const)("tiap baris punya tombol Detail tiket (%s)", (mode) => {
+    render(<MyTicketsTable mode={mode} rows={rows} />);
+    expect(screen.getAllByRole("link", { name: /^Detail tiket/ }).map((a) => a.getAttribute("href"))).toEqual(["/portal/tickets/7", "/portal/tickets/3"]);
+  });
+
   it("shows an empty state", () => {
     render(<MyTicketsTable rows={[]} />);
     expect(screen.getByText("Tidak ada tiket aktif yang Anda pegang.")).toBeTruthy();

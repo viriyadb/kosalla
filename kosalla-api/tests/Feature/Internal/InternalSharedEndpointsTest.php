@@ -148,4 +148,20 @@ class InternalSharedEndpointsTest extends ApiTestCase
         $this->getJson("/api/tickets/{$id}/attachments")->assertForbidden();
         $this->patchJson("/api/tickets/{$id}/close")->assertForbidden();
     }
+
+    /** Tiket internal hanya punya satu tim tujuan: tidak bisa dilempar siapa pun, termasuk superadmin. */
+    public function test_tiket_internal_tidak_bisa_dilempar(): void
+    {
+        $other = TeamGroup::factory()->create(['is_active' => true]);
+        $this->member($other, 'team-lead');
+        $this->viriya->teamGroups()->attach($other->id);
+
+        foreach ([$this->lead, $this->userWithRole('superadmin')] as $user) {
+            Sanctum::actingAs($user);
+            $this->getJson("/api/portal/tickets/{$this->ticket->id}")->assertOk()->assertJsonPath('data.can_transfer', false);
+            $this->getJson("/api/portal/transfer-targets/{$this->ticket->id}")->assertForbidden();
+            $this->patchJson("/api/portal/tickets/{$this->ticket->id}/transfer", ['to_team_group_id' => $other->id, 'note' => 'x'])->assertForbidden();
+        }
+        $this->assertSame($this->rnd->id, (int) Ticket::internal()->find($this->ticket->id)->team_group_id);
+    }
 }

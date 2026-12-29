@@ -121,6 +121,10 @@ export function outcomeLabel(row: { outcome: Outcome; ticket_number?: string | n
   return OUTCOME_LABEL[row.outcome];
 }
 
+/** "10.43" (WIB) */
+export const chatTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
+
 /** "Sumber: A · b.pdf hlm. 3" */
 /** `max` menyingkat daftar panjang ("… · dan 3 lainnya"); tanpa `max` semua sumber ditulis. */
 export function sourcesText(sources: AssistantSource[], max?: number): string {

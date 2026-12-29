@@ -93,7 +93,7 @@ describe("AssistantConversationsPanel", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Lisensi habis?" }));
 
-    const panel = await screen.findByRole("dialog", { name: "PT Uji · Customer Uji" });
+    const panel = await screen.findByRole("dialog", { name: "Isi percakapan" });
     expect(panel.textContent).toContain("Maaf, belum tersedia.");
     fireEvent.click(screen.getByRole("button", { name: "Tutup panel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -110,5 +110,37 @@ describe("AssistantConversationsPanel", () => {
     fireEvent.change(screen.getByLabelText("Rentang waktu"), { target: { value: "7" } });
 
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ unanswered: false, page: 1, days: 7 }));
+  });
+
+  it("panel memuat ringkasan dan menjelaskan pesan yang belum dijawab Sala", async () => {
+    detail.mockResolvedValue({
+      id: 3, outcome: null, ticket_id: null, offer_ticket: false, organization: "PT Uji", user: "Customer Uji", ticket_number: null,
+      messages: [{ id: 20, role: "user", content: "Halo", sources: [], unanswered: false, blocked: false, feedback: null, created_at: "2026-12-29T03:43:00Z" }],
+    });
+    render(<AssistantConversationsPanel />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Halo" }));
+
+    const panel = await screen.findByRole("dialog");
+    for (const text of ["Organisasi", "Customer", "Hasil", "Dimulai", "1 pesan"]) expect(panel.textContent).toContain(text);
+    expect(panel.textContent).toContain("10.43");
+    expect(panel.textContent).toContain("Sala belum membalas pesan terakhir ini.");
+  });
+
+  it("percakapan yang sudah dibalas tidak diberi keterangan belum dibalas; yang jadi tiket menaut ke tiketnya", async () => {
+    detail.mockResolvedValue({
+      id: 2, outcome: "jadi_tiket", ticket_id: 9, offer_ticket: false, organization: "PT Uji", user: "Customer Uji", ticket_number: "TCK-1-0001",
+      messages: [
+        { id: 21, role: "user", content: "DB", sources: [], unanswered: false, blocked: false, feedback: null, created_at: null },
+        { id: 22, role: "assistant", content: "Cek listener.", sources: [], unanswered: false, blocked: false, feedback: null, created_at: null },
+      ],
+    });
+    render(<AssistantConversationsPanel />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "DB lambat" }));
+
+    const link = await screen.findByRole("link", { name: "Buka tiket TCK-1-0001" });
+    expect(link.getAttribute("href")).toBe("/portal/tickets/9");
+    expect(screen.queryByText(/belum membalas/)).toBeNull();
   });
 });

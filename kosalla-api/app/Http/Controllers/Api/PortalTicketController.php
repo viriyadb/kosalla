@@ -44,6 +44,14 @@ class PortalTicketController extends Controller
             }
         }
 
+        $days = null;
+        if ($request->filled('days')) {
+            $days = filter_var($request->query('days'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 366]]);
+            if ($days === false) {
+                return response()->json(['message' => 'Rentang hari tidak dikenali.'], 422);
+            }
+        }
+
         $perPage = (int) $request->query('per_page', 20);
         if ($perPage < 1) $perPage = 20;
         if ($perPage > 100) $perPage = 100;
@@ -121,6 +129,10 @@ class PortalTicketController extends Controller
             $yearStart = CarbonImmutable::create($year, 1, 1, 0, 0, 0, self::TZ);
             $q->where('created_at', '>=', $yearStart->utc())
               ->where('created_at', '<', $yearStart->addYear()->utc());
+        }
+
+        if ($days !== null) {
+            $q->where('created_at', '>=', now()->subDays($days));
         }
 
         // Chip tahap (redesign §6.4): hitungan sebelum filter tahap, setelah filter lain.

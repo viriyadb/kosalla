@@ -5,10 +5,11 @@ import Link from "next/link";
 import PageTitle from "@/components/portal/PageTitle";
 import TicketTrack from "@/components/portal/TicketTrack";
 import { activityNote } from "@/lib/portal-home";
+import ResetFilterButton from "@/components/portal/tickets/ResetFilterButton";
 import FilterSelect from "@/components/portal/tickets/FilterSelect";
 import { SURFACE } from "@/lib/surface";
 import { CATEGORY_OPTIONS } from "@/lib/ticket-labels";
-import { getCustomerTickets, type CustomerTicketFilters, type CustomerTicketPage, type ListStage } from "@/lib/portal-tickets";
+import { PERIOD_OPTIONS, getCustomerTickets, type CustomerTicketFilters, type CustomerTicketPage, type ListStage } from "@/lib/portal-tickets";
 import { cn } from "@/lib/utils";
 
 const CHIPS: { key: ListStage; label: string }[] = [
@@ -23,7 +24,7 @@ const PRIORITY_OPTIONS = [
   { value: "low", label: "Rendah" },
 ];
 
-const NO_FILTER: CustomerTicketFilters = { year: "", priority: "", category: "" };
+const NO_FILTER: CustomerTicketFilters = { period: "", priority: "", category: "" };
 
 /**
  * Tiket saya customer gaya "Lacak tiket" (SPEC 2026-12-18 §6.4): chip tahap, cari, baris
@@ -115,27 +116,23 @@ export default function CustomerTicketList({ now }: { now?: Date }) {
         />
       </div>
 
-      <div role="group" aria-label="Saringan tiket" className="mt-3 flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="Filter tiket" className="mt-3 flex flex-wrap items-center gap-2">
         <FilterSelect
-          label="Tahun"
-          all="Semua tahun"
-          value={filter.year}
-          options={(data?.years ?? []).map((y) => ({ value: String(y), label: String(y) }))}
-          onChange={pick("year")}
+          label="Waktu"
+          all="Semua waktu"
+          value={filter.period}
+          options={[...PERIOD_OPTIONS, ...(data?.years ?? []).map((y) => ({ value: `y${y}`, label: `Tahun ${y}` }))]}
+          onChange={pick("period")}
         />
         <FilterSelect label="Kategori" all="Semua kategori" value={filter.category} options={CATEGORY_OPTIONS} onChange={pick("category")} />
         <FilterSelect label="Prioritas" all="Semua prioritas" value={filter.priority} options={PRIORITY_OPTIONS} onChange={pick("priority")} />
         {filtered && (
-          <button
-            type="button"
+          <ResetFilterButton
             onClick={() => {
               setFilter(NO_FILTER);
               setPage(1);
             }}
-            className="min-h-11 px-2 text-sm font-semibold text-[var(--k-petrol)] hover:underline"
-          >
-            Hapus saringan
-          </button>
+          />
         )}
       </div>
 

@@ -126,7 +126,7 @@ describe("StaffTicketList", () => {
       ],
     });
     for (const id of [1, 2]) {
-      expect(line(id).lastElementChild!.textContent).toBe("Selesai");
+      expect(line(id).textContent).toMatch(/SelesaiDetail tiket$/);
       expect(line(id).textContent).not.toMatch(/Lewat|lagi|Tanpa SLA/);
       expect(within(line(id)).getByRole("img", { name: "Status: Selesai" }).getAttribute("data-tone")).toBe("petrol");
     }

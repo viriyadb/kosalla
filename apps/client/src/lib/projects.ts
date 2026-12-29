@@ -38,9 +38,36 @@ export type DistributionTicket = {
   product_team?: Ref | null;
 };
 
-export type DistributionDone = { ticket_id: number; ticket_number: string | null; subject?: string | null; team: string | null; pic: string | null };
+export type DistributionDone = {
+  ticket_id: number;
+  ticket_number: string | null;
+  subject?: string | null;
+  priority?: string | null;
+  organization?: string | null;
+  project?: string | null;
+  team: string | null;
+  pic: string | null;
+  distributed_at?: string | null;
+};
 
-export type Distribution = { waiting: DistributionTicket[]; done_today: DistributionDone[]; project_count?: number };
+export type Distribution = {
+  waiting: DistributionTicket[];
+  done_today: DistributionDone[];
+  /** Riwayat menurut rentang yang diminta (bawaan hari ini). */
+  done?: DistributionDone[];
+  project_count?: number;
+};
+
+/** Isi tiket untuk dilihat PM sebelum memilih divisi. */
+export type TicketPreview = {
+  id: number;
+  description_html: string | null;
+  category?: string | null;
+  creator?: { name: string } | null;
+  location?: { name: string } | null;
+  inventory_item?: { name: string } | null;
+  attachments?: { id: number; original_name: string }[];
+};
 
 function list<T>(json: unknown): T[] {
   if (Array.isArray(json)) return json as T[];
@@ -98,9 +125,13 @@ export async function getProjectFormOptions(organizationId?: number | null): Pro
   };
 }
 
-export async function getDistribution(): Promise<Distribution> {
-  const res = await apiFetch<{ data?: Distribution }>("/portal/distribution");
+export async function getDistribution(doneDays = 1): Promise<Distribution> {
+  const res = await apiFetch<{ data?: Distribution }>(`/portal/distribution${doneDays > 1 ? `?done_days=${doneDays}` : ""}`);
   return res?.data ?? { waiting: [], done_today: [] };
+}
+
+export async function getTicketPreview(id: number): Promise<TicketPreview> {
+  return (await apiFetch<{ data: TicketPreview }>(`/portal/tickets/${id}`)).data;
 }
 
 export async function distributeTicket(ticketId: number, teamGroupId: number) {

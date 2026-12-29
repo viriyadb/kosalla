@@ -118,4 +118,26 @@ class PmDistributionTest extends ApiTestCase
         $this->actingAsRole('viriyastaff');
         $this->getJson('/api/auth/me')->assertOk()->assertJsonPath('user.is_pm', false);
     }
+
+    public function test_riwayat_distribusi_menurut_rentang_hari(): void
+    {
+        Sanctum::actingAs($this->s['pm']);
+        $this->distribute($this->s['db']->id)->assertOk();
+        $ev = $this->s['ticket']->events()->where('type', TicketEvent::DISTRIBUTED)->firstOrFail();
+        TicketEvent::whereKey($ev->id)->update(['created_at' => now()->subDays(5)]);
+
+        $today = $this->getJson('/api/portal/distribution')->assertOk()->json('data');
+        $this->assertSame([], $today['done']);
+
+        $week = $this->getJson('/api/portal/distribution?done_days=7')->assertOk()->json('data');
+        $this->assertSame([], $week['done_today']);
+        $row = $week['done'][0];
+        $this->assertSame($this->s['ticket']->id, $row['ticket_id']);
+        $this->assertSame('Migrasi Data Gudang', $row['project']);
+        $this->assertSame($this->s['org']->name, $row['organization']);
+        $this->assertSame($this->s['ticket']->priority, $row['priority']);
+        $this->assertNotNull($row['distributed_at']);
+
+        $this->getJson('/api/portal/distribution?done_days=400')->assertStatus(422);
+    }
 }

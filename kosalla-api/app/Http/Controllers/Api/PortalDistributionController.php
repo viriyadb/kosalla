@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Notification;
 
 /**
  * Distribusi Tiket oleh PM (fitur 12 fase 2).
- *  - GET  /api/portal/distribution
+ *  - GET  /api/portal/distribution?done_days=7  (riwayat; bawaan hari ini)
  *  - POST /api/portal/tickets/{ticket}/distribute  { team_group_id }
  */
 class PortalDistributionController extends Controller
@@ -30,6 +30,7 @@ class PortalDistributionController extends Controller
 
     public function index(Request $request)
     {
+        $days = (int) ($request->validate(['done_days' => ['nullable', 'integer', 'min:1', 'max:366']])['done_days'] ?? 1);
         $user = $request->user();
         $projects = Project::with('teamGroups:id,name')->where('pm_user_id', $user->id)->get()->keyBy('id');
 
@@ -42,7 +43,9 @@ class PortalDistributionController extends Controller
             ->orderBy('created_at')
             ->get(['id', 'ticket_number', 'subject', 'priority', 'created_at', 'organization_id', 'project_id', 'inventory_item_id']);
 
-        $since = Carbon::now('Asia/Jakarta')->startOfDay()->utc();
+        // Hari kalender Jakarta: 1 = hari ini, 7 = hari ini dan 6 hari sebelumnya.
+        $today = Carbon::now('Asia/Jakarta')->startOfDay()->utc();
+        $since = $today->copy()->subDays($days - 1);
         $done = TicketEvent::query()
             ->where('type', TicketEvent::DISTRIBUTED)
             ->where('actor_id', $user->id)
@@ -50,9 +53,23 @@ class PortalDistributionController extends Controller
             ->whereIn('ticket_id', Ticket::whereIn('project_id', $projects->keys())->select('id'))
             ->orderByDesc('id')
             ->get();
-        $tickets = Ticket::whereIn('id', $done->pluck('ticket_id'))->get(['id', 'ticket_number', 'subject', 'assigned_to'])->keyBy('id');
+        $tickets = Ticket::whereIn('id', $done->pluck('ticket_id'))
+            ->with('organization:id,name')
+            ->get(['id', 'ticket_number', 'subject', 'assigned_to', 'priority', 'organization_id', 'project_id'])->keyBy('id');
         $teams = TeamGroup::whereIn('id', $done->pluck('to_team_group_id'))->pluck('name', 'id');
         $pics = User::whereIn('id', $tickets->pluck('assigned_to')->filter())->pluck('name', 'id');
+
+        $doneRow = fn (TicketEvent $e) => [
+            'ticket_id'      => (int) $e->ticket_id,
+            'ticket_number'  => $tickets[$e->ticket_id]->ticket_number ?? null,
+            'subject'        => $tickets[$e->ticket_id]->subject ?? null,
+            'priority'       => $tickets[$e->ticket_id]->priority ?? null,
+            'organization'   => $tickets[$e->ticket_id]->organization?->name ?? null,
+            'project'        => isset($tickets[$e->ticket_id]) ? $projects[$tickets[$e->ticket_id]->project_id]->name : null,
+            'team'           => $teams[$e->to_team_group_id] ?? null,
+            'pic'            => isset($tickets[$e->ticket_id]) ? ($pics[$tickets[$e->ticket_id]->assigned_to] ?? null) : null,
+            'distributed_at' => $e->created_at?->toISOString(),
+        ];
 
         return response()->json(['data' => [
             // Kartu "Proyek Anda": proyek aktif yang PM-nya user ini.
@@ -72,13 +89,8 @@ class PortalDistributionController extends Controller
                     ? ['id' => $pt, 'name' => TeamGroup::whereKey($pt)->value('name')]
                     : null,
             ])->values(),
-            'done_today' => $done->map(fn (TicketEvent $e) => [
-                'ticket_id'     => (int) $e->ticket_id,
-                'ticket_number' => $tickets[$e->ticket_id]->ticket_number ?? null,
-                'subject'       => $tickets[$e->ticket_id]->subject ?? null,
-                'team'          => $teams[$e->to_team_group_id] ?? null,
-                'pic'           => isset($tickets[$e->ticket_id]) ? ($pics[$tickets[$e->ticket_id]->assigned_to] ?? null) : null,
-            ])->values(),
+            'done_today' => $done->filter(fn (TicketEvent $e) => $e->created_at >= $today)->map($doneRow)->values(),
+            'done'       => $done->map($doneRow)->values(),
         ]]);
     }
 

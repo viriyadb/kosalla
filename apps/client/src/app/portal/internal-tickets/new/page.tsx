@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
 import AttachmentPicker from "@/components/portal/AttachmentPicker";
+import { SURFACE } from "@/lib/surface";
 import PageTitle from "@/components/portal/PageTitle";
 import { useUploadQueue } from "@/hooks/useUploadQueue";
 import {
@@ -73,7 +74,7 @@ export default function NewInternalTicketPage() {
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
-      <section className="rounded-xl border border-slate-200 bg-white">
+      <section className={SURFACE}>
         <div className="border-b border-slate-200 px-5 py-3 text-xs font-bold uppercase tracking-wide text-slate-600">Tujuan &amp; produk</div>
         <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
           <div className="space-y-1">
@@ -114,7 +115,7 @@ export default function NewInternalTicketPage() {
         </div>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white">
+      <section className={SURFACE}>
         <div className="border-b border-slate-200 px-5 py-3 text-xs font-bold uppercase tracking-wide text-slate-600">Bug</div>
         <div className="space-y-4 p-5">
           <label className="block space-y-1">

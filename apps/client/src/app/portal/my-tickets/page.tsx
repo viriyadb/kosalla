@@ -12,26 +12,27 @@ import { cn } from "@/lib/utils";
 
 type Tab = "held" | "mentioned";
 
-function Stat({ value, label, tone }: { value: number | string; label: string; tone?: "late" | "petrol" }) {
+function Stat({ value, label, tone, children }: { value: number | string; label: string; tone?: "late" | "petrol"; children?: React.ReactNode }) {
   return (
-    <div>
+    <div className={cn(SURFACE, "min-w-0 px-4 py-4 xl:flex-1")}>
       <span
         className={cn(
-          "block text-[38px] font-extrabold leading-none tracking-[-0.04em] tabular-nums",
+          "block text-[32px] font-extrabold leading-none tracking-[-0.04em] tabular-nums",
           tone === "late" && "text-[var(--k-signal)]",
           tone === "petrol" && "text-[var(--k-petrol)]",
         )}
       >
         {value}
       </span>
-      <span className="text-[var(--k-muted)]">{label}</span>
+      <span className="mt-1 block text-sm text-[var(--k-muted)]">{label}</span>
+      {children}
     </div>
   );
 }
 
 /**
  * Tiket Saya (fitur 13 fase 2; redesign "Lacak tiket" §6.7): tiket aktif yang dipegang staf
- * yang login + tab "Disebut di tiket" (fitur 14). Kolom Giliran = SLA berjalan; kanan angka ringkas.
+ * yang login + tab "Disebut di tiket" (fitur 14). Kolom Giliran = SLA berjalan; angka ringkas di atas.
  */
 export default function MyTicketsPage() {
   const [lists, setLists] = useState<MyTicketLists | null>(null);
@@ -52,12 +53,29 @@ export default function MyTicketsPage() {
   const pm = lists?.awaitingDistribution ?? null;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+    <div>
       <main className="min-w-0 space-y-6">
         <PageTitle title="Tiket Saya" />
 
         {/* Revisi B6: PM melihat antrean distribusinya paling atas. */}
         <DistributionQueueBanner data={pm} />
+
+        {/* Angka ringkas di atas, supaya tabel dan tombol "Detail tiket" mendapat lebar penuh. */}
+        <aside aria-label="Angka ringkas" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:flex xl:gap-4">
+          <Stat value={s ? s.held : "…"} label="dipegang" />
+          <Stat value={s ? s.late : "…"} label="lewat SLA" tone={s && s.late > 0 ? "late" : undefined} />
+          <Stat value={s ? s.high : "…"} label="prioritas tinggi" />
+          <Stat value={s ? s.mentioned : "…"} label="disebut di tiket" />
+          {/* Revisi pasca-E2E B14: hanya giliran Viriya yang menunggu lebih dari sehari. */}
+          <Stat value={s ? s.waitingOverDay : "…"} label="menunggu balasan Anda > 1 hari" tone={s && s.waitingOverDay > 0 ? "late" : undefined} />
+          {pm && (
+            <Stat value={pm.count} label="menunggu distribusi" tone="petrol">
+              <Link href="/portal/distribution" className="mt-1 block text-sm font-semibold text-[var(--k-petrol)] hover:underline">
+                Buka Distribusi Tiket
+              </Link>
+            </Stat>
+          )}
+        </aside>
 
         {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
@@ -108,27 +126,6 @@ export default function MyTicketsPage() {
           )}
         </div>
       </main>
-
-      <aside className="flex flex-col gap-5">
-        <div className={cn(SURFACE, "grid grid-cols-2 gap-[18px] p-5")}>
-          <Stat value={s ? s.held : "…"} label="dipegang" />
-          <Stat value={s ? s.late : "…"} label="lewat SLA" tone={s && s.late > 0 ? "late" : undefined} />
-          <Stat value={s ? s.high : "…"} label="prioritas tinggi" />
-          <Stat value={s ? s.mentioned : "…"} label="disebut di tiket" />
-          {/* Revisi pasca-E2E B14: hanya giliran Viriya yang menunggu lebih dari sehari. */}
-          <div className="col-span-2">
-            <Stat value={s ? s.waitingOverDay : "…"} label="menunggu balasan Anda > 1 hari" tone={s && s.waitingOverDay > 0 ? "late" : undefined} />
-          </div>
-        </div>
-        {pm && (
-          <div className={cn(SURFACE, "p-5")}>
-            <Stat value={pm.count} label="menunggu distribusi" tone="petrol" />
-            <Link href="/portal/distribution" className="mt-3 block font-semibold text-[var(--k-petrol)] hover:underline">
-              Buka Distribusi Tiket
-            </Link>
-          </div>
-        )}
-      </aside>
     </div>
   );
 }

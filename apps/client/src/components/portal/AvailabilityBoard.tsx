@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { Loader2, UsersRound } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   UNAVAILABLE_REASONS,
   getMemberTickets,
@@ -17,9 +16,11 @@ import {
   type ReassignMode,
   type ReassignPlanItem,
 } from "@/lib/availability";
+import { SlideOver } from "@/components/admin/SlideOver";
+import { SURFACE } from "@/lib/surface";
 import { cn } from "@/lib/utils";
 import { RT } from "@/lib/responsive-table";
-import { priorityLabel } from "@/lib/priority";
+import { PRIORITY_CLS, priorityLabel } from "@/lib/priority";
 
 const inputCls =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/30";
@@ -41,6 +42,11 @@ function plusDays(ymd: string, days: number) {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+
+const savePanelCls =
+  "inline-flex min-h-11 items-center rounded-[10px] bg-[var(--k-petrol)] px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50";
+const cancelPanelCls =
+  "inline-flex min-h-11 items-center rounded-[10px] border border-[var(--k-line)] bg-white px-5 text-sm font-semibold text-[var(--k-ink)] hover:bg-[var(--k-paper)]";
 
 type Target = { team: AvailabilityTeam; member: AvailabilityMember };
 
@@ -77,7 +83,7 @@ export default function AvailabilityBoard({ teams, onChanged }: { teams: Availab
       {teams.map((team) => {
         const max = Math.max(4, ...team.members.map((m) => m.active_count));
         return (
-          <section key={team.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <section key={team.id} className={cn(SURFACE, "overflow-hidden")}>
             <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
               <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-600">
                 <UsersRound className="size-4" />
@@ -190,51 +196,54 @@ function AwayDialog({ target, onClose, onSaved }: { target: Target; onClose: () 
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Tandai {target.member.name} tidak tersedia</DialogTitle>
-          <DialogDescription>
-            Selama tidak tersedia, {first} dilewati PIC otomatis. Tiket aktifnya tidak pindah sendiri; pakai &quot;Alihkan tiket aktif&quot;.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm font-semibold text-slate-700">
-            Sampai tanggal
-            <input type="date" className={inputCls} min={today} value={until} onChange={(e) => setUntil(e.target.value)} />
-          </label>
-          <label className="grid gap-1 text-sm font-semibold text-slate-700">
-            Alasan
-            <select className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)}>
-              {UNAVAILABLE_REASONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm font-semibold text-slate-700 sm:col-span-2">
-            Catatan (opsional)
-            <input className={inputCls} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-          </label>
-        </div>
-        {error && <p className="text-sm text-rose-700">{error}</p>}
-        <div className="flex gap-2">
-          <button type="button" className={primaryCls} disabled={saving || !until} onClick={save}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan"}
-          </button>
-          <button type="button" className={btnCls} onClick={onClose}>
+    <SlideOver
+      open
+      title={`Tandai ${target.member.name} tidak tersedia`}
+      onClose={onClose}
+      footer={
+        <>
+          {error && <p className="w-full text-sm text-rose-700">{error}</p>}
+          <button type="button" className={cancelPanelCls} onClick={onClose}>
             Batal
           </button>
-        </div>
-      </DialogContent>
-    </Dialog>
+          <button type="button" className={savePanelCls} disabled={saving || !until} onClick={save}>
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan"}
+          </button>
+        </>
+      }
+    >
+      <p className="mb-5 text-sm text-[var(--k-muted)]">
+        Selama tidak tersedia, {first} dilewati PIC otomatis. Tiket aktifnya tidak pindah sendiri; pakai &quot;Alihkan tiket aktif&quot;.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm font-semibold text-slate-700">
+          Sampai tanggal
+          <input type="date" className={inputCls} min={today} value={until} onChange={(e) => setUntil(e.target.value)} />
+        </label>
+        <label className="grid gap-1 text-sm font-semibold text-slate-700">
+          Alasan
+          <select className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)}>
+            {UNAVAILABLE_REASONS.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm font-semibold text-slate-700 sm:col-span-2">
+          Catatan (opsional)
+          <input className={inputCls} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+      </div>
+    </SlideOver>
   );
 }
 
 function MoveDialog({ target, onClose, onSaved }: { target: Target; onClose: () => void; onSaved: () => void }) {
   const { team, member } = target;
   const others = team.members.filter((m) => m.available && m.user_id !== member.user_id);
+  // Tidak ada penerima: jangan minta perkiraan, jelaskan sebabnya.
+  const alone = others.length === 0;
   const [tickets, setTickets] = useState<MemberTicket[] | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
   const [mode, setMode] = useState<ReassignMode>("auto");
@@ -258,7 +267,7 @@ function MoveDialog({ target, onClose, onSaved }: { target: Target; onClose: () 
   }, [team.id, member.user_id]);
 
   useEffect(() => {
-    if (tickets === null) return;
+    if (tickets === null || alone) return;
     let alive = true;
     if (picked.length === 0) {
       setPlan([]);
@@ -278,7 +287,7 @@ function MoveDialog({ target, onClose, onSaved }: { target: Target; onClose: () 
     return () => {
       alive = false;
     };
-  }, [tickets, picked, mode, toUserId, team.id, member.user_id]);
+  }, [tickets, alone, picked, mode, toUserId, team.id, member.user_id]);
 
   function toggle(id: number) {
     setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -297,108 +306,141 @@ function MoveDialog({ target, onClose, onSaved }: { target: Target; onClose: () 
     }
   }
 
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      {/* Tinggi maks 90% layar: daftar tiket + perkiraan di-scroll, tombol simpan selalu terlihat. */}
-      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col">
-        <DialogHeader>
-          <DialogTitle>Alihkan tiket aktif {member.name}</DialogTitle>
-          <DialogDescription>{member.status}</DialogDescription>
-        </DialogHeader>
+  const allPicked = tickets !== null && picked.length === tickets.length;
+  const planOf = new Map(plan.map((p) => [p.ticket_id, p]));
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 text-sm" data-testid="reassign-scroll">
-          <fieldset className="space-y-1">
-            <legend className="font-semibold text-slate-700">Tiket yang dipindah</legend>
-            {tickets === null ? (
-              <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
-            ) : (
-              tickets.map((t) => (
-                <label key={t.id} className="flex items-center gap-2">
-                  <input type="checkbox" checked={picked.includes(t.id)} onChange={() => toggle(t.id)} />
-                  <span className="font-mono text-xs">{t.ticket_number ?? `#${t.id}`}</span> {t.subject}
-                  <span className="text-xs text-slate-500">· {priorityLabel(t.priority)}</span>
-                </label>
-              ))
+  return (
+    <SlideOver
+      wide
+      open
+      title={`Alihkan tiket aktif ${member.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          {error && <p className="w-full text-sm text-rose-700">{error}</p>}
+          <p className="mr-auto self-center text-[13px] text-[var(--k-muted)]">Tiap pergantian PIC tercatat di riwayat tiketnya.</p>
+          <button type="button" className={cancelPanelCls} onClick={onClose}>
+            Batal
+          </button>
+          <button type="button" className={savePanelCls} disabled={saving || plan.length === 0} onClick={save}>
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan pengalihan"}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-6 text-sm" data-testid="reassign-scroll">
+        {alone ? (
+          <p className="rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
+            {`Tidak ada anggota lain yang tersedia di ${team.name}, jadi tiketnya belum bisa dialihkan. Tandai anggota lain tersedia dulu. Tiket customer juga bisa dilempar ke divisi lain dari halaman tiketnya.`}
+          </p>
+        ) : (
+          <fieldset>
+            <legend className="text-base font-bold text-[var(--k-ink)]">Cara membagi</legend>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <ModeCard checked={mode === "auto"} onChange={() => setMode("auto")} title="Bagi otomatis" text="Mulai prioritas tertinggi, ke anggota dengan beban paling ringan." />
+              <ModeCard checked={mode === "one"} onChange={() => setMode("one")} title="Semua ke satu orang" text="Anda memilih sendiri penerimanya." />
+            </div>
+            {mode === "one" && (
+              <label className="mt-3 grid gap-1 font-semibold text-[var(--k-ink)]">
+                Anggota tujuan
+                <select
+                  className="min-h-11 w-full rounded-[10px] border border-[var(--k-line)] bg-white px-3 font-normal focus:border-[var(--k-petrol)] focus:outline-none"
+                  value={toUserId ?? ""}
+                  onChange={(e) => setToUserId(e.target.value ? Number(e.target.value) : null)}
+                >
+                  {others.map((m) => (
+                    <option key={m.user_id} value={m.user_id}>
+                      {`${m.name} (${m.active_count} tiket aktif)`}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
           </fieldset>
+        )}
 
-          <fieldset className="space-y-1">
-            <legend className="font-semibold text-slate-700">Cara membagi</legend>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="mv-mode" checked={mode === "auto"} onChange={() => setMode("auto")} />
-              Bagi otomatis: mulai prioritas tertinggi, ke anggota dengan beban paling ringan
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="mv-mode" checked={mode === "one"} onChange={() => setMode("one")} />
-              Semua ke satu orang
-            </label>
-            <label className="ml-6 grid max-w-xs gap-1 text-xs font-semibold text-slate-600">
-              Anggota tujuan
-              <select
-                className={inputCls}
-                disabled={mode !== "one"}
-                value={toUserId ?? ""}
-                onChange={(e) => setToUserId(e.target.value ? Number(e.target.value) : null)}
-              >
-                {others.map((m) => (
-                  <option key={m.user_id} value={m.user_id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </fieldset>
-
-          <div>
-            <p className="font-semibold text-slate-700">Perkiraan hasil</p>
-            <table className="mt-1 w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                  <th className="py-1">Tiket</th>
-                  <th className="py-1">Prioritas</th>
-                  <th className="py-1">Ke</th>
-                </tr>
-              </thead>
-              <tbody>
-                {plan.length === 0 ? (
-                  <tr>
-                    <td colSpan={3} className="py-2 text-slate-500">
-                      Belum ada tiket yang dicentang.
-                    </td>
-                  </tr>
-                ) : (
-                  plan.map((p) => (
-                    <tr key={p.ticket_id} className="border-t border-slate-100">
-                      <td className="py-2">
-                        <span className="font-mono text-xs">{p.ticket_number ?? `#${p.ticket_id}`}</span>
-                        <span className="block text-xs text-slate-500">{p.subject}</span>
-                      </td>
-                      <td className="py-2">{priorityLabel(p.priority)}</td>
-                      <td className="py-2">
-                        {p.to_name}
-                        <span className="block text-xs text-slate-500">jadi {p.to_active_after} tiket aktif</span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+        <section>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-bold text-[var(--k-ink)]">{alone ? "Tiket aktif" : "Tiket yang dipindah"}</h3>
+            {tickets !== null && !alone && (
+              <div className="flex items-center gap-3">
+                <span className="tabular-nums text-[var(--k-muted)]">{`${picked.length} dari ${tickets.length} dipilih`}</span>
+                <button
+                  type="button"
+                  className="min-h-11 font-semibold text-[var(--k-petrol)] hover:underline"
+                  onClick={() => setPicked(allPicked ? [] : tickets.map((t) => t.id))}
+                >
+                  {allPicked ? "Kosongkan" : "Pilih semua"}
+                </button>
+              </div>
+            )}
           </div>
-        </div>
+          {tickets === null ? (
+            <Loader2 className="mt-3 h-4 w-4 animate-spin text-slate-400" />
+          ) : (
+            <ul className="mt-2 divide-y divide-[var(--k-line)] rounded-2xl border border-[var(--k-line)]">
+              {tickets.map((t) => {
+                const on = picked.includes(t.id);
+                const to = on ? planOf.get(t.id) : undefined;
+                return (
+                  <li key={t.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                      <input
+                        type="checkbox"
+                        className="mt-1 size-4 shrink-0 accent-[var(--k-petrol)]"
+                        checked={on && !alone}
+                        disabled={alone}
+                        onChange={() => toggle(t.id)}
+                      />
+                      <span className="min-w-0">
+                        <span className="block break-words text-[15px] font-semibold text-[var(--k-ink)]">{t.subject}</span>
+                        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[var(--k-muted)]">
+                          <span className="whitespace-nowrap">{t.ticket_number ?? `#${t.id}`}</span>
+                          <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold", PRIORITY_CLS[t.priority] ?? PRIORITY_CLS.low)}>
+                            {priorityLabel(t.priority)}
+                          </span>
+                          {t.organization && <span>{t.organization}</span>}
+                        </span>
+                      </span>
+                    </label>
+                    {!alone && (
+                      <span className="pl-7 sm:w-40 sm:shrink-0 sm:pl-0 sm:text-right">
+                        {to ? (
+                          <>
+                            <span className="block text-xs text-[var(--k-muted)]">Pindah ke</span>
+                            <span className="block font-semibold text-[var(--k-petrol)]">{to.to_name}</span>
+                            <span className="block text-xs text-[var(--k-muted)]">jadi {to.to_active_after} tiket aktif</span>
+                          </>
+                        ) : (
+                          <span className="text-[var(--k-muted)]">{on ? "…" : "Tidak dipindah"}</span>
+                        )}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+    </SlideOver>
+  );
+}
 
-        <div className="space-y-2 border-t border-slate-100 pt-3 text-sm">
-          {error && <p className="text-sm text-rose-700">{error}</p>}
-          <div className="flex gap-2">
-            <button type="button" className={primaryCls} disabled={saving || plan.length === 0} onClick={save}>
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan pengalihan"}
-            </button>
-            <button type="button" className={btnCls} onClick={onClose}>
-              Batal
-            </button>
-          </div>
-          <p className="text-xs text-slate-500">Tiap pergantian PIC tercatat di riwayat tiketnya.</p>
-        </div>
-      </DialogContent>
-    </Dialog>
+/** Pilihan cara membagi; seluruh kotak bisa diklik. */
+function ModeCard({ checked, onChange, title, text }: { checked: boolean; onChange: () => void; title: string; text: string }) {
+  return (
+    <label
+      className={cn(
+        "flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors",
+        checked ? "border-[var(--k-petrol)] bg-[var(--k-petrol-2)]" : "border-[var(--k-line)] bg-white hover:bg-[var(--k-paper)]",
+      )}
+    >
+      <input type="radio" name="mv-mode" className="mt-1 size-4 shrink-0 accent-[var(--k-petrol)]" checked={checked} onChange={onChange} />
+      <span>
+        <span className="block font-bold text-[var(--k-ink)]">{title}</span>
+        <span className="mt-0.5 block text-[13px] text-[var(--k-muted)]">{text}</span>
+      </span>
+    </label>
   );
 }

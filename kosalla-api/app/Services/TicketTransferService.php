@@ -74,6 +74,7 @@ class TicketTransferService
 
     /**
      * Apakah $user berwenang melempar $ticket?
+     * - tiket internal: tidak pernah, tim tujuannya hanya satu (RND).
      * - superadmin (1): boleh (pola internal).
      * - viriyastaff (2): harus team-lead aktif di salah satu team penanganan
      *   saat ini (lihat currentHandlingTeamIds).
@@ -81,6 +82,10 @@ class TicketTransferService
      */
     public function canTransfer(User $user, Ticket $ticket): bool
     {
+        if ($ticket->is_internal) {
+            return false;
+        }
+
         $roleId = (int) $user->master_role_id;
 
         if ($roleId === 1) {

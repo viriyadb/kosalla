@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { MessagesSquare } from "lucide-react";
 import { SectionCard, adminGhostBtn, adminInput } from "@/components/admin/ui";
 import { SlideOver } from "@/components/admin/SlideOver";
@@ -28,6 +29,15 @@ const OUTCOME_TONE: Record<string, string> = {
   jadi_tiket: "bg-indigo-50 text-indigo-700",
   berjalan: "bg-slate-100 text-slate-600",
 };
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[13px] text-[var(--k-muted)]">{label}</dt>
+      <dd className="mt-0.5 break-words font-semibold text-[var(--k-ink)]">{children}</dd>
+    </div>
+  );
+}
 
 /**
  * Halaman staf "Percakapan Asisten" (G4 §4.2): pertanyaan pertama, organisasi,
@@ -169,18 +179,41 @@ export default function AssistantConversationsPanel() {
       <SlideOver
         wide
         open={detail !== null}
-        title={detail ? `${detail.organization ?? "—"} · ${detail.user ?? "—"}` : ""}
+        title="Isi percakapan"
         onClose={() => setDetail(null)}
       >
         {detail && (
-          <>
-            <p className="mb-4">
-              <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", OUTCOME_TONE[detail.outcome ?? "berjalan"])}>
-                {outcomeLabel(detail)}
-              </span>
-            </p>
-            <ConversationTranscript messages={detail.messages} />
-          </>
+          <div className="flex min-h-full flex-col gap-4">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-2xl border border-[var(--k-line)] p-4 text-sm">
+              <Fact label="Organisasi">{detail.organization ?? "—"}</Fact>
+              <Fact label="Customer">{detail.user ?? "—"}</Fact>
+              <Fact label="Hasil">
+                <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", OUTCOME_TONE[detail.outcome ?? "berjalan"])}>
+                  {outcomeLabel(detail)}
+                </span>
+              </Fact>
+              <Fact label="Dimulai">
+                {fmt(detail.messages[0]?.created_at ?? null)} · {detail.messages.length} pesan
+              </Fact>
+            </dl>
+            {/* Isi percakapan mengisi sisa panel, supaya percakapan pendek tidak tampak kosong. */}
+            <div className="flex-1 rounded-2xl border border-[var(--k-line)] bg-[var(--k-paper)] p-4">
+              <ConversationTranscript messages={detail.messages} />
+              {detail.messages.at(-1)?.role === "user" && (
+                <p className="mt-4 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                  Sala belum membalas pesan terakhir ini.
+                </p>
+              )}
+            </div>
+            {detail.ticket_id && (
+              <Link
+                href={`/portal/tickets/${detail.ticket_id}`}
+                className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-[var(--k-petrol)] bg-white px-4 text-sm font-semibold text-[var(--k-petrol)] hover:bg-[var(--k-petrol-2)]"
+              >
+                Buka tiket {detail.ticket_number ?? `#${detail.ticket_id}`}
+              </Link>
+            )}
+          </div>
         )}
       </SlideOver>
     </div>

@@ -134,4 +134,25 @@ class TicketYearFilterTest extends ApiTestCase
 
         $this->assertSame([2027, 2026], $this->listing()['years']);
     }
+
+    public function test_menyaring_menurut_hari_terakhir(): void
+    {
+        $baru = $this->ticketAt('2027-01-01 03:00:00');  // 4 hari lalu
+        $lama = $this->ticketAt('2026-12-10 03:00:00');  // 26 hari lalu
+        $this->ticketAt('2026-05-01 03:00:00');
+        Sanctum::actingAs($this->cust);
+
+        $this->assertSame([$baru->id], $this->ids('?days=7'));
+        $this->assertSame([$baru->id, $lama->id], $this->ids('?days=30'));
+        $this->assertSame(2, $this->listing('?days=30')['stage_counts']['semua']);
+    }
+
+    public function test_hari_tidak_masuk_akal_ditolak(): void
+    {
+        Sanctum::actingAs($this->cust);
+
+        foreach (['0', '-3', 'abc', '400'] as $days) {
+            $this->getJson('/api/portal/tickets?days=' . $days)->assertStatus(422)->assertJsonPath('message', 'Rentang hari tidak dikenali.');
+        }
+    }
 }
