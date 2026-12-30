@@ -33,9 +33,9 @@ export type CommentFactInput = {
 /**
  * Satu sel kartu: `value` ditulis tebal, `detail` (opsional) tipis di belakangnya.
  * `empty`: belum ada isinya ("belum ada", "tidak ada"), ditampilkan abu-abu.
- * `note`: keterangan kecil di bawah nilai; `action`: tombol jam pengerjaan di belakangnya.
+ * `note`: keterangan kecil di bawah nilai.
  */
-export type TicketFact = { label: string; value: string; detail?: string; empty?: boolean; note?: string; action?: "isi" | "ubah" };
+export type TicketFact = { label: string; value: string; detail?: string; empty?: boolean; note?: string };
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -112,7 +112,6 @@ export function ticketFacts(
   viewerIsStaff: boolean,
   now: Date,
   fmt: (iso: string) => string,
-  canSetWorkHours = false,
 ): TicketFact[] {
   // Customer tidak boleh mendapat apa pun dari catatan internal. Server sudah
   // menyaringnya; di sini dibuang lagi supaya aman kalau datanya bocor.
@@ -134,7 +133,7 @@ export function ticketFacts(
   const created = time(ticket.created_at);
 
   // Status sendiri ada di lencana di samping judul; sel pertama cukup lamanya.
-  // Jam pengerjaan hanya untuk staf: bisa diisi selama terbuka, hanya ditampilkan setelah ditutup.
+  // Jam pengerjaan hanya untuk staf; tombol mengisinya ada di kepala halaman tiket.
   const work = viewerIsStaff ? (ticket.work ?? null) : null;
   let lengthCell: TicketFact;
   if (closed) {
@@ -149,10 +148,7 @@ export function ticketFacts(
     }
   } else {
     lengthCell = cell("Terbuka", formatDuration(now.getTime() - created));
-    const canSet = viewerIsStaff && canSetWorkHours;
     if (work) lengthCell.note = `Jam pengerjaan: ${durationLabel(work.minutes)}, dipakai setelah tiket ditutup.`;
-    else if (canSet) lengthCell.note = "Dikerjakan di luar tiket?";
-    if (canSet) lengthCell.action = work ? "ubah" : "isi";
   }
 
   let waiting: TicketFact;

@@ -395,8 +395,8 @@ export default function TicketDetailPage() {
   const [slaKey, setSlaKey] = useState(0);
   const [chatError, setChatError] = useState("");
   const [sending, setSending] = useState(false);
-  // Setelah pesan terkirim, daftar digulirkan ke pesan terakhir.
-  const lastMessage = useRef<HTMLDivElement>(null);
+  // Setelah pesan terkirim, daftar digulirkan ke pesan terbaru.
+  const newestMessage = useRef<HTMLDivElement>(null);
   const scrollAfterSend = useRef(false);
 
   const [closing, setClosing] = useState(false);
@@ -427,7 +427,8 @@ export default function TicketDetailPage() {
   const composerTab: CommentTab = internalTab ? "internal" : "public";
   const chatBody = drafts[composerTab];
   const chatUploads = internalTab ? noteUploads : replyUploads;
-  const shownComments = useMemo(() => visibleComments(comments, tab, internal), [comments, tab, internal]);
+  // `comments` urut lama ke baru (dipakai hitungan respons); di layar dibalik.
+  const shownComments = useMemo(() => [...visibleComments(comments, tab, internal)].reverse(), [comments, tab, internal]);
 
   // AI staf: tombol tampil hanya bila fitur + organisasi tiket nyala (G4 §3.1).
   useEffect(() => {
@@ -463,7 +464,6 @@ export default function TicketDetailPage() {
       internal,
       now,
       (iso) => shortDateTime(iso, now),
-      !!ticket.can_set_work_hours,
     );
   }, [ticket, comments, internal]);
   const canSend = !closed || internal;
@@ -514,7 +514,7 @@ export default function TicketDetailPage() {
     if (sending || !scrollAfterSend.current) return;
     scrollAfterSend.current = false;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    lastMessage.current?.scrollIntoView?.({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+    newestMessage.current?.scrollIntoView?.({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
   }, [sending]);
 
   async function loadMe() {
@@ -858,6 +858,13 @@ export default function TicketDetailPage() {
               Kembali
             </button>}
 
+            {!loading && internal && !closed && ticket?.can_set_work_hours && (
+              <button type="button" onClick={openWorkHours} disabled={busy} className={HEADER_BTN}>
+                <Timer className="size-4" />
+                {ticket.work ? "Ubah jam pengerjaan" : "Isi jam pengerjaan"}
+              </button>
+            )}
+
             {/* Tutup hanya PIC / Team Lead divisi / superadmin (can_close dari server). */}
             {!meLoading && internal && !closed && ticket?.can_close && (
               <button
@@ -884,7 +891,7 @@ export default function TicketDetailPage() {
             className="mx-auto max-w-3xl"
           />
           )}
-          {internal && <TicketFacts facts={facts} onWorkHours={openWorkHours} />}
+          {internal && <TicketFacts facts={facts} />}
           </div>
         )}
 
@@ -996,155 +1003,6 @@ export default function TicketDetailPage() {
                     publicLabel={ticket.is_internal ? "Percakapan tim" : undefined}
                   />
                 )}
-                {/* Comment bubbles */}
-                {commentsLoading && comments.length === 0 ? (
-                  <div className="py-4 text-center text-sm text-slate-600">Memuat percakapan…</div>
-                ) : shownComments.length === 0 ? (
-                  <div className="py-4 text-center text-sm text-slate-600">
-                    {internalTab ? "Belum ada catatan internal." : "Belum ada percakapan."}
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {shownComments.map((c, i) => {
-                      const viriya = isViriyaUser(c.user);
-                      // Tiket internal: tanda pelapor ↔ tim tujuan (RND), bukan "VIRIYA" untuk keduanya.
-                      const side = ticket.is_internal
-                        ? internalCommentBadge(c.user_id, ticket.creator?.id, ticket.team_group?.name, ticket.reporter_team)
-                        : null;
-                      const avatarBg = side ? (side.side === "team" ? "bg-violet-500" : "bg-sky-500") : viriya ? "bg-teal-500" : "bg-indigo-500";
-                      const roleLabel = side
-                        ? side.label
-                        : viriya
-                          ? "VIRIYA"
-                          : c.user?.organization?.trim() || "CUSTOMER";
-                      const roleCls = side
-                        ? side.side === "team"
-                          ? "bg-violet-50 text-violet-700 border border-violet-200"
-                          : "bg-sky-50 text-sky-700 border border-sky-200"
-                        : viriya
-                          ? "bg-teal-50 text-teal-600 border border-teal-200"
-                          : "bg-indigo-50 text-indigo-600 border border-indigo-200";
-                      const bubbleBg = side ? (side.side === "team" ? "bg-violet-50/30" : "bg-sky-50/30") : viriya ? "bg-teal-50/40" : "bg-indigo-50/30";
-
-                      return (
-                        <div
-                          key={c.id}
-                          ref={i === shownComments.length - 1 ? lastMessage : undefined}
-                          className="flex scroll-mt-20 gap-3"
-                        >
-                          {/* Avatar */}
-                          <div
-                            className={cn(
-                              "flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white",
-                              avatarBg
-                            )}
-                          >
-                            {nameInitials(c.user?.name)}
-                          </div>
-
-                          {/* Bubble */}
-                          <div
-                            className={cn(
-                              "flex-1 overflow-hidden rounded-2xl border border-slate-200 p-4",
-                              bubbleBg
-                            )}
-                          >
-                            {/* Bubble header */}
-                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm font-bold text-slate-900">
-                                  {c.user?.name ?? "Pengguna"}
-                                </span>
-                                <span
-                                  className={cn(
-                                    "rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide",
-                                    roleCls
-                                  )}
-                                >
-                                  {roleLabel}
-                                </span>
-                                {c.is_internal && (
-                                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-600">
-                                    Internal
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-xs text-slate-600">
-                                {fmtDate(c.created_at)}
-                              </span>
-                            </div>
-
-                            {/* Mention (fitur 14): "@Nama" di teks ditandai; baris "Menyebut" hanya untuk yang tidak tertulis. */}
-                            {c.mentions && mentionsNotInBody(c.body || "", c.mentions).length > 0 && (
-                              <p className="mb-2 text-xs font-medium text-amber-700">
-                                Menyebut: {mentionLine(mentionsNotInBody(c.body || "", c.mentions))}
-                              </p>
-                            )}
-
-                            {/* Message body */}
-                            <div
-                              className={cn(PROSE, "[&_.kos-mention]:rounded [&_.kos-mention]:bg-amber-100 [&_.kos-mention]:px-1 [&_.kos-mention]:font-semibold [&_.kos-mention]:text-amber-800")}
-                              dangerouslySetInnerHTML={{ __html: highlightMentions(c.body || "<p></p>", c.mentions ?? []) }}
-                            />
-
-                            {/* Artikel KB yang disisipkan (fitur 21) */}
-                            {c.articles && c.articles.length > 0 && (
-                              <div className="mt-3 space-y-2">
-                                {c.articles.map((a) => (
-                                  <KbArticleCard key={a.id} article={a} organizationId={ticket?.organization_id} />
-                                ))}
-                              </div>
-                            )}
-
-                            {/* Comment attachments */}
-                            {c.attachments?.length > 0 && (
-                              <div className="mt-4 space-y-2">
-                                {c.attachments.map((a) => {
-                                  const isImg = (a.mime_type || "").toLowerCase().startsWith("image/");
-                                  return (
-                                    <div
-                                      key={a.id}
-                                      className="rounded-xl border border-slate-200 bg-white p-3"
-                                    >
-                                      <div className="flex items-center justify-between gap-3">
-                                        <div className="flex items-center gap-2.5 min-w-0">
-                                          <FileText className="size-5 shrink-0 text-slate-400" />
-                                          <div className="min-w-0">
-                                            <p className="truncate text-sm font-medium text-slate-900">
-                                              {a.original_name}
-                                            </p>
-                                            <p className="text-xs text-slate-600">{fmtBytes(a.size)}</p>
-                                          </div>
-                                        </div>
-                                        <button
-                                          type="button"
-                                          onClick={() => downloadWithAuth(a.download_url, a.original_name)}
-                                          className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                                        >
-                                          <Download className="size-3.5" />
-                                          Unduh
-                                        </button>
-                                      </div>
-                                      {isImg && (
-                                        <img
-                                          src={a.download_url}
-                                          alt={a.original_name}
-                                          className="mt-3 max-h-60 w-full rounded-lg border object-contain"
-                                          loading="lazy"
-                                        />
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
                 {internalTab && (
                   <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                     <p>Hanya terlihat oleh staf Viriya. Customer tidak melihat dan tidak menerima email catatan ini. Rekan yang disebut mendapat email dan tiketnya muncul di Tiket Saya.</p>
@@ -1251,10 +1109,162 @@ export default function TicketDetailPage() {
                     </div>
                   )}
                 </div>}
+
+                {/* Daftar pesan: terbaru paling atas, tepat di bawah kotak tulis. */}
+                <div className="space-y-4 border-t border-[var(--k-line)] pt-5">
+                  {shownComments.length > 1 && (
+                    <p className="text-[13px] text-[var(--k-muted)]">Pesan terbaru di atas</p>
+                  )}
+                  {commentsLoading && comments.length === 0 ? (
+                    <div className="py-4 text-center text-sm text-slate-600">Memuat percakapan…</div>
+                  ) : shownComments.length === 0 ? (
+                    <div className="py-4 text-center text-sm text-slate-600">
+                      {internalTab ? "Belum ada catatan internal." : "Belum ada percakapan."}
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {shownComments.map((c, i) => {
+                        const viriya = isViriyaUser(c.user);
+                        // Tiket internal: tanda pelapor ↔ tim tujuan (RND), bukan "VIRIYA" untuk keduanya.
+                        const side = ticket.is_internal
+                          ? internalCommentBadge(c.user_id, ticket.creator?.id, ticket.team_group?.name, ticket.reporter_team)
+                          : null;
+                        const avatarBg = side ? (side.side === "team" ? "bg-violet-500" : "bg-sky-500") : viriya ? "bg-teal-500" : "bg-indigo-500";
+                        const roleLabel = side
+                          ? side.label
+                          : viriya
+                            ? "VIRIYA"
+                            : c.user?.organization?.trim() || "CUSTOMER";
+                        const roleCls = side
+                          ? side.side === "team"
+                            ? "bg-violet-50 text-violet-700 border border-violet-200"
+                            : "bg-sky-50 text-sky-700 border border-sky-200"
+                          : viriya
+                            ? "bg-teal-50 text-teal-600 border border-teal-200"
+                            : "bg-indigo-50 text-indigo-600 border border-indigo-200";
+                        const bubbleBg = side ? (side.side === "team" ? "bg-violet-50/30" : "bg-sky-50/30") : viriya ? "bg-teal-50/40" : "bg-indigo-50/30";
+
+                        return (
+                          <div
+                            key={c.id}
+                            ref={i === 0 ? newestMessage : undefined}
+                            className="flex scroll-mt-20 gap-3"
+                          >
+                            {/* Avatar */}
+                            <div
+                              className={cn(
+                                "flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white",
+                                avatarBg
+                              )}
+                            >
+                              {nameInitials(c.user?.name)}
+                            </div>
+
+                            {/* Bubble */}
+                            <div
+                              className={cn(
+                                "flex-1 overflow-hidden rounded-2xl border border-slate-200 p-4",
+                                bubbleBg
+                              )}
+                            >
+                              {/* Bubble header */}
+                              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-bold text-slate-900">
+                                    {c.user?.name ?? "Pengguna"}
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      "rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                                      roleCls
+                                    )}
+                                  >
+                                    {roleLabel}
+                                  </span>
+                                  {c.is_internal && (
+                                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-600">
+                                      Internal
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-xs text-slate-600">
+                                  {fmtDate(c.created_at)}
+                                </span>
+                              </div>
+
+                              {/* Mention (fitur 14): "@Nama" di teks ditandai; baris "Menyebut" hanya untuk yang tidak tertulis. */}
+                              {c.mentions && mentionsNotInBody(c.body || "", c.mentions).length > 0 && (
+                                <p className="mb-2 text-xs font-medium text-amber-700">
+                                  Menyebut: {mentionLine(mentionsNotInBody(c.body || "", c.mentions))}
+                                </p>
+                              )}
+
+                              {/* Message body */}
+                              <div
+                                className={cn(PROSE, "[&_.kos-mention]:rounded [&_.kos-mention]:bg-amber-100 [&_.kos-mention]:px-1 [&_.kos-mention]:font-semibold [&_.kos-mention]:text-amber-800")}
+                                dangerouslySetInnerHTML={{ __html: highlightMentions(c.body || "<p></p>", c.mentions ?? []) }}
+                              />
+
+                              {/* Artikel KB yang disisipkan (fitur 21) */}
+                              {c.articles && c.articles.length > 0 && (
+                                <div className="mt-3 space-y-2">
+                                  {c.articles.map((a) => (
+                                    <KbArticleCard key={a.id} article={a} organizationId={ticket?.organization_id} />
+                                  ))}
+                                </div>
+                              )}
+
+                              {/* Comment attachments */}
+                              {c.attachments?.length > 0 && (
+                                <div className="mt-4 space-y-2">
+                                  {c.attachments.map((a) => {
+                                    const isImg = (a.mime_type || "").toLowerCase().startsWith("image/");
+                                    return (
+                                      <div
+                                        key={a.id}
+                                        className="rounded-xl border border-slate-200 bg-white p-3"
+                                      >
+                                        <div className="flex items-center justify-between gap-3">
+                                          <div className="flex items-center gap-2.5 min-w-0">
+                                            <FileText className="size-5 shrink-0 text-slate-400" />
+                                            <div className="min-w-0">
+                                              <p className="truncate text-sm font-medium text-slate-900">
+                                                {a.original_name}
+                                              </p>
+                                              <p className="text-xs text-slate-600">{fmtBytes(a.size)}</p>
+                                            </div>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() => downloadWithAuth(a.download_url, a.original_name)}
+                                            className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                                          >
+                                            <Download className="size-3.5" />
+                                            Unduh
+                                          </button>
+                                        </div>
+                                        {isImg && (
+                                          <img
+                                            src={a.download_url}
+                                            alt={a.original_name}
+                                            className="mt-3 max-h-60 w-full rounded-lg border object-contain"
+                                            loading="lazy"
+                                          />
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             </SectionCard>
-
-            {customer && <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />}
           </div>
             {internal && (
               <aside data-testid="staff-aside" className="min-w-0 space-y-5">
@@ -1310,6 +1320,7 @@ export default function TicketDetailPage() {
                 createdAt={ticket.created_at}
                 firstReplyAt={trackView.firstReplyAt}
                 articles={trackView.articles}
+                history={<TicketHistory ticketId={ticket.id} refreshKey={historyKey} />}
               />
             )}
           </div>

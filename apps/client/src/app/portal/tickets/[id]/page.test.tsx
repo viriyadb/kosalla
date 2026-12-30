@@ -343,6 +343,10 @@ describe("/portal/tickets/[id] customer", () => {
     expect(await screen.findByRole("heading", { name: "Tentang tiket ini" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "Status: Dikerjakan" })).toBeTruthy();
     expect(screen.getByText("Gudang Tahap 2")).toBeTruthy();
+    // Riwayat di kolom kanan, tepat di bawah "Tentang tiket ini".
+    const aside = screen.getByRole("complementary");
+    expect(within(aside).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Tentang tiket ini", "Riwayat"]);
+    expect(screen.getAllByTestId("riwayat")).toHaveLength(1);
     expect(screen.queryByTestId("staff-aside")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Penugasan" })).toBeNull();
     expect(document.body.textContent).not.toMatch(/SLA/);
@@ -357,7 +361,12 @@ describe("/portal/tickets/[id] jam pengerjaan", () => {
     api.extra = { work: null, can_set_work_hours: true };
     render(<TicketDetailPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Isi jam pengerjaan" }));
+    // Satu tombol, di baris tombol atas tepat sebelum "Tutup tiket".
+    const button = await screen.findByRole("button", { name: "Isi jam pengerjaan" });
+    const names = within(screen.getByTestId("ticket-actions")).getAllByRole("button").map((b) => b.textContent);
+    expect(names.slice(-2)).toEqual(["Isi jam pengerjaan", "Tutup tiket"]);
+    expect(button.className).toContain("min-h-11");
+    fireEvent.click(button);
     const dialog = await screen.findByRole("dialog", { name: "Jam pengerjaan" });
     fireEvent.click(within(dialog).getByRole("button", { name: "3 jam" }));
     expect(await within(dialog).findByText("3 jam dari target 4 jam")).toBeTruthy();
@@ -370,7 +379,7 @@ describe("/portal/tickets/[id] jam pengerjaan", () => {
 
     expect(await screen.findByText(/Jam pengerjaan: 3 jam 30 menit, dipakai setelah tiket ditutup\./)).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "Ubah" })).toBeTruthy();
+    expect(within(screen.getByTestId("ticket-actions")).getByRole("button", { name: "Ubah jam pengerjaan" })).toBeTruthy();
     expect(api.calls).toContain("PUT /tickets/5/work-hours");
     expect(api.calls).toContain("GET /portal/tickets/5");
     expect(key("sla")).toBeGreaterThan(sla);
@@ -398,7 +407,7 @@ describe("/portal/tickets/[id] jam pengerjaan", () => {
 
     expect(await screen.findByText("· diisi manual")).toBeTruthy();
     expect(screen.getByText("Tercatat di tiket: 7 menit.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /jam pengerjaan|^Ubah$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /jam pengerjaan/i })).toBeNull();
   });
 
   it("customer tidak melihat apa pun", async () => {
@@ -407,7 +416,7 @@ describe("/portal/tickets/[id] jam pengerjaan", () => {
     render(<TicketDetailPage />);
 
     await screen.findByRole("heading", { name: "Tentang tiket ini" });
-    expect(screen.queryByRole("button", { name: /jam pengerjaan|^Ubah$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /jam pengerjaan/i })).toBeNull();
     expect(document.body.textContent).not.toMatch(/jam pengerjaan|3 jam 30 menit/i);
   });
 });
@@ -428,7 +437,7 @@ const asCustomer = () => {
 };
 
 describe("/portal/tickets/[id] susunan percakapan", () => {
-  it.each(["staf", "customer"])("%s: daftar pesan lebih dulu, lalu kotak tulis, lampiran, dan Kirim", async (who) => {
+  it.each(["staf", "customer"])("%s: kotak tulis, lampiran, dan Kirim lebih dulu, lalu daftar pesan", async (who) => {
     if (who === "customer") asCustomer();
     api.comments = [comment(1, "Kami cek listener dulu")];
     render(<TicketDetailPage />);
@@ -439,11 +448,12 @@ describe("/portal/tickets/[id] susunan percakapan", () => {
     await screen.findByText("Kami cek listener dulu");
     const message = screen.getByText("Kami cek listener dulu");
     const editor = screen.getByLabelText("Balasan");
-    expect(before(screen.getByRole("heading", { name: "Percakapan" }), message)).toBe(true);
-    expect(before(message, editor)).toBe(true);
+    const send = screen.getByRole("button", { name: "Kirim" });
+    expect(before(screen.getByRole("heading", { name: "Percakapan" }), editor)).toBe(true);
     expect(before(editor, screen.getByTestId("pilih-lampiran"))).toBe(true);
-    expect(before(editor, screen.getByRole("button", { name: "Kirim" }))).toBe(true);
-    if (who === "staf") expect(before(screen.getByRole("tablist"), message)).toBe(true);
+    expect(before(editor, send)).toBe(true);
+    expect(before(send, message)).toBe(true);
+    if (who === "staf") expect(before(screen.getByRole("tablist"), editor)).toBe(true);
     else expect(screen.queryByRole("tablist")).toBeNull();
   });
 
@@ -470,7 +480,7 @@ describe("/portal/tickets/[id] susunan percakapan", () => {
     const note = screen.getByText("Catatan rahasia");
     const mention = screen.getByTestId("sebut-rekan");
     expect(screen.queryByText("Balasan publik")).toBeNull();
-    expect(before(note, mention)).toBe(true);
+    expect(before(screen.getByLabelText("Balasan"), note)).toBe(true);
     expect(before(mention, screen.getByLabelText("Balasan"))).toBe(true);
     expect(screen.queryByTestId("draf-ai")).toBeNull();
     expect(screen.queryByTestId("sisip-artikel")).toBeNull();
@@ -517,7 +527,7 @@ describe("/portal/tickets/[id] susunan percakapan", () => {
     expect(screen.getByTestId("riwayat")).toBeTruthy();
   });
 
-  it("customer, tiket tertutup: pemberitahuan menggantikan kotak tulis, di bawah pesan", async () => {
+  it("customer, tiket tertutup: pemberitahuan menggantikan kotak tulis, di atas pesan", async () => {
     asCustomer();
     api.status = "closed";
     api.comments = [comment(1, "Sudah normal")];
@@ -525,7 +535,7 @@ describe("/portal/tickets/[id] susunan percakapan", () => {
 
     await screen.findByRole("heading", { name: "Tentang tiket ini" });
     const notice = await screen.findByText("Tiket ini sudah ditutup. Percakapan masih bisa dibaca, tetapi pesan baru tidak bisa dikirim.");
-    expect(before(await screen.findByText("Sudah normal"), notice)).toBe(true);
+    expect(before(notice, await screen.findByText("Sudah normal"))).toBe(true);
     expect(screen.queryByLabelText("Balasan")).toBeNull();
     expect(screen.queryByRole("button", { name: "Kirim" })).toBeNull();
   });
@@ -544,17 +554,18 @@ describe("/portal/tickets/[id] urutan pesan dan setelah kirim", () => {
   const ready = (who: string) =>
     who === "staf" ? screen.findByRole("tablist") : screen.findByRole("heading", { name: "Tentang tiket ini" });
 
-  it.each(["staf", "customer"])("%s: API mengirim terbaru dulu, layar menampilkan lama ke baru", async (who) => {
+  it.each(["staf", "customer"])("%s: pesan terbaru paling atas, dekat kotak tulis", async (who) => {
     if (who === "customer") asCustomer();
     api.comments = newestFirst();
     render(<TicketDetailPage />);
 
     await ready(who);
     await screen.findByText("Pesan pertama");
-    expect(shown()).toEqual(["Pesan pertama", "Pesan kedua", "Pesan ketiga"]);
+    expect(shown()).toEqual(["Pesan ketiga", "Pesan kedua", "Pesan pertama"]);
+    expect(screen.getByText("Pesan terbaru di atas")).toBeTruthy();
   });
 
-  it("catatan internal juga urut lama ke baru", async () => {
+  it("catatan internal juga terbaru di atas", async () => {
     api.comments = [
       comment(2, "Catatan kedua", { is_internal: true, created_at: "2026-12-18T03:00:00Z" }),
       comment(1, "Catatan pertama", { is_internal: true, created_at: "2026-12-18T02:00:00Z" }),
@@ -562,7 +573,7 @@ describe("/portal/tickets/[id] urutan pesan dan setelah kirim", () => {
     render(<TicketDetailPage />);
 
     fireEvent.click(await screen.findByRole("tab", { name: "Catatan internal (2)" }));
-    expect(shown()).toEqual(["Catatan pertama", "Catatan kedua"]);
+    expect(shown()).toEqual(["Catatan kedua", "Catatan pertama"]);
   });
 
   it("customer: Balasan pertama dihitung dari balasan staf yang paling awal", async () => {
@@ -595,7 +606,7 @@ describe("/portal/tickets/[id] urutan pesan dan setelah kirim", () => {
     }
   });
 
-  it("setelah kirim: pesan lama tetap di layar selama dimuat ulang, lalu bergulir ke pesan terakhir", async () => {
+  it("setelah kirim: pesan lama tetap di layar selama dimuat ulang, lalu bergulir ke pesan terbaru", async () => {
     const scroll = vi.fn();
     const proto = Element.prototype as unknown as { scrollIntoView?: unknown };
     const original = proto.scrollIntoView;
@@ -616,7 +627,7 @@ describe("/portal/tickets/[id] urutan pesan dan setelah kirim", () => {
       fireEvent.change(screen.getByLabelText("Balasan"), { target: { value: "<p>baru</p>" } });
       fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
       await waitFor(() => expect(api.calls).toContain("GET /tickets/5/comments"));
-      expect(shown()).toEqual(["Pesan pertama", "Pesan kedua", "Pesan ketiga"]);
+      expect(shown()).toEqual(["Pesan ketiga", "Pesan kedua", "Pesan pertama"]);
       expect(screen.queryByText("Memuat percakapan…")).toBeNull();
 
       api.comments = [comment(4, "Pesan baru", { created_at: "2026-12-18T06:00:00Z", user_id: 9, user: budi }), ...api.comments];
