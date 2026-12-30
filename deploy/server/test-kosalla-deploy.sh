@@ -4,6 +4,7 @@
 #   bash deploy/server/test-kosalla-deploy.sh deploy/server/kosalla-deploy.sh
 # Di Windows lewat Docker:
 #   docker run --rm -v "$PWD/deploy/server:/s:ro" debian:bookworm-slim bash /s/test-kosalla-deploy.sh /s/kosalla-deploy.sh
+# Docker palsu: kontainer memakai image lama sampai webhook dipanggil (STUCK=1 = tetap lama).
 # Ekspresi cek sengaja dikutip tunggal lalu di-eval saat cek dijalankan.
 # shellcheck disable=SC2016,SC2034
 set -u
@@ -18,6 +19,25 @@ case "$1" in
   pull) [ "${PULL_FAIL_ON:-}" != "" ] && case "$*" in *"$PULL_FAIL_ON"*) exit 1;; esac; exit 0;;
   images) echo sha256:aaa; exit 0;;
   rmi) exit 0;;
+  ps)
+    svc="$(printf '%s' "$*" | sed -n 's/.*compose.service=\([a-z]*\).*/\1/p')"
+    [ "${MISSING:-}" = "$svc" ] || echo "cid-$svc"
+    exit 0;;
+  exec)
+    case "$*" in
+      *backup.sh*) echo "terkirim ke RAHASIA@host"; exit "${BACKUP_EXIT:-0}";;
+      *migrations*) [ -n "${MIG_FAIL:-}" ] && exit 1; printf '%s\n' ${MIG_OLD:-m1 m2}; exit 0;;
+    esac;;
+  run) printf '%s\n' ${MIG_NEW:-m1 m2}; exit 0;;
+  image) # image inspect -f {{.Id}} <image>
+    case "$*" in *kosalla/web:*) echo sha256:baru-web;; *kosalla/backup:*) echo sha256:baru-backup;; *) echo sha256:baru-api;; esac
+    exit 0;;
+  inspect)
+    case "$*" in *cid-web*) n=web;; *cid-backup*) n=backup;; *) n=api;; esac
+    v=lama; grep -q '^curl' "$CALLS" && [ -z "${STUCK:-}" ] && v=baru
+    h=""; case "$*" in *cid-api*) h="${API_HEALTH:-healthy}";; esac
+    echo "sha256:$v-$n|running|$h"
+    exit 0;;
 esac
 S
 cat >"$T/bin/curl" <<'S'
@@ -26,10 +46,10 @@ echo "curl $*" >>"$CALLS"
 exit "${CURL_EXIT:-0}"
 S
 chmod +x "$T/bin/"*
-export PATH="$T/bin:$PATH" KOSALLA_LOG_FILE="$T/deploy.log" KOSALLA_LOCK_FILE="$T/lock" KOSALLA_WEBHOOK_FILE="$T/webhook"
+export PATH="$T/bin:$PATH" KOSALLA_LOG_FILE="$T/deploy.log" KOSALLA_LOCK_FILE="$T/lock" KOSALLA_WEBHOOK_FILE="$T/webhook" KOSALLA_READY_WAIT=2 KOSALLA_READY_POLL=1
 pass=0; failc=0
 check() { if eval "$2"; then echo "LULUS: $1"; pass=$((pass+1)); else echo "GAGAL: $1"; failc=$((failc+1)); fi; }
-reset() { export CALLS="$T/calls.$1"; : >"$CALLS"; unset PULL_FAIL_ON CURL_EXIT; }
+reset() { export CALLS="$T/calls.$1"; : >"$CALLS"; unset PULL_FAIL_ON CURL_EXIT MISSING BACKUP_EXIT MIG_OLD MIG_NEW MIG_FAIL STUCK API_HEALTH; }
 
 # 1. tanpa file webhook
 reset 1; rm -f "$T/webhook"
@@ -68,6 +88,43 @@ reset 5
 KOSALLA_LOCK_WAIT=1 bash "$SCRIPT" >"$T/out5" 2>&1; rc=$?
 check "kunci dipegang -> exit 1 + tak pull" '[ $rc -eq 1 ] && ! grep -q pull "$CALLS" && grep -q "deploy lain" "$T/out5"'
 wait
+
+# 6. backup hanya bila image baru membawa migrasi
+reset 6; bash "$SCRIPT" >/dev/null 2>&1
+check "tanpa migrasi baru -> tidak backup" '! grep -q "backup.sh" "$CALLS"'
+
+reset 7; export MIG_NEW="m1 m2 m3"
+out="$(bash "$SCRIPT" 2>&1)"; rc=$?
+check "ada migrasi baru -> backup sebelum webhook" '[ $rc -eq 0 ] && [ "$(grep -nE "backup.sh" "$CALLS" | cut -d: -f1)" -lt "$(grep -n "^curl" "$CALLS" | cut -d: -f1)" ]'
+check "keluaran backup tidak ikut tercetak (log Actions publik)" '! printf "%s" "$out" | grep -q RAHASIA'
+
+reset 8; export MIG_NEW="m1 m2 m3" BACKUP_EXIT=1
+bash "$SCRIPT" >/dev/null 2>&1; rc=$?
+check "backup gagal -> berhenti sebelum webhook" '[ $rc -ne 0 ] && ! grep -q "^curl" "$CALLS"'
+
+reset 9; export MIG_FAIL=1
+bash "$SCRIPT" >/dev/null 2>&1
+check "daftar migrasi tak terbaca -> tetap backup" 'grep -q "backup.sh" "$CALLS"'
+
+reset 10; export MIG_NEW="m1 m2 m3" MISSING=backup
+bash "$SCRIPT" >/dev/null 2>&1; rc=$?
+check "perlu backup tapi kontainernya mati -> berhenti" '[ $rc -ne 0 ] && ! grep -q "^curl" "$CALLS"'
+
+# 7. versi baru harus benar-benar jalan
+reset 11; export STUCK=1
+out="$(bash "$SCRIPT" 2>&1)"; rc=$?
+check "kontainer tetap versi lama -> gagal" '[ $rc -ne 0 ] && printf "%s" "$out" | grep -q "belum jalan"'
+
+reset 12; export API_HEALTH=unhealthy
+bash "$SCRIPT" >/dev/null 2>&1; rc=$?
+check "api tidak sehat -> gagal" '[ $rc -ne 0 ]'
+
+reset 13; export MISSING=web
+bash "$SCRIPT" >/dev/null 2>&1; rc=$?
+check "kontainer web tidak ada -> gagal" '[ $rc -ne 0 ]'
+
+reset 14; bash "$SCRIPT" >/dev/null 2>&1
+check "image lama dihapus setelah versi baru jalan" '[ "$(grep -n " rmi " "$CALLS" | cut -d: -f1)" -gt "$(grep -n "^docker.* inspect -f" "$CALLS" | tail -1 | cut -d: -f1)" ]'
 
 echo "Lulus=$pass Gagal=$failc"
 [ $failc -eq 0 ]
