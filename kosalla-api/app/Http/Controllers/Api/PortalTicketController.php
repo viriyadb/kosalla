@@ -201,10 +201,13 @@ class PortalTicketController extends Controller
             return $t;
         });
 
-        // Daftar organisasi hanya untuk role 2 (viriyastaff)
+        // Daftar organisasi hanya untuk role 2 (viriyastaff), sesuai cakupan tiketnya.
         $orgOptions = [];
         if ($roleId === 2) {
-            $orgOptions = \App\Models\Organization::select('id', 'name')->orderBy('name')->get();
+            $orgOptions = \App\Models\Organization::select('id', 'name')
+                ->when($staffOrgIds !== null, fn ($qq) => $qq->whereIn('id', $staffOrgIds))
+                ->orderBy('name')
+                ->get();
         }
 
         // Saat "All Organizations" (lintas-org), tidak ada org aktif tunggal.
@@ -469,9 +472,9 @@ class PortalTicketController extends Controller
         $projectName = $ticket->project_id ? DB::table('projects')->where('id', $ticket->project_id)->value('name') : null;
         $data['project_info'] = $projectName ? ['id' => (int) $ticket->project_id, 'name' => $projectName] : null;
 
-        // Flag untuk FE: apakah user login berwenang melempar tiket ini.
-        $data['can_transfer'] = app(\App\Services\TicketTransferService::class)
-            ->canTransfer($user, $ticket);
+        // Flag untuk FE: user login berwenang melempar tiket ini DAN ada tim tujuannya.
+        $transfer = app(\App\Services\TicketTransferService::class);
+        $data['can_transfer'] = $transfer->canTransfer($user, $ticket) && $transfer->targetsFor($ticket) !== [];
 
         // Paket penugasan: info PIC + izin. Divisi, alasan, dan kandidat hanya
         // untuk staf Viriya; customer tetap hanya melihat nama assignee.
