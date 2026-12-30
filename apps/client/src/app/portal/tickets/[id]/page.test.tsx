@@ -554,18 +554,18 @@ describe("/portal/tickets/[id] urutan pesan dan setelah kirim", () => {
   const ready = (who: string) =>
     who === "staf" ? screen.findByRole("tablist") : screen.findByRole("heading", { name: "Tentang tiket ini" });
 
-  it.each(["staf", "customer"])("%s: pesan terbaru paling atas, dekat kotak tulis", async (who) => {
+  it.each(["staf", "customer"])("%s: pesan urut dari yang paling lama, terbaru di bawah", async (who) => {
     if (who === "customer") asCustomer();
     api.comments = newestFirst();
     render(<TicketDetailPage />);
 
     await ready(who);
     await screen.findByText("Pesan pertama");
-    expect(shown()).toEqual(["Pesan ketiga", "Pesan kedua", "Pesan pertama"]);
-    expect(screen.getByText("Pesan terbaru di atas")).toBeTruthy();
+    expect(shown()).toEqual(["Pesan pertama", "Pesan kedua", "Pesan ketiga"]);
+    expect(screen.queryByText("Pesan terbaru di atas")).toBeNull();
   });
 
-  it("catatan internal juga terbaru di atas", async () => {
+  it("catatan internal juga urut dari yang paling lama", async () => {
     api.comments = [
       comment(2, "Catatan kedua", { is_internal: true, created_at: "2026-12-18T03:00:00Z" }),
       comment(1, "Catatan pertama", { is_internal: true, created_at: "2026-12-18T02:00:00Z" }),
@@ -573,7 +573,7 @@ describe("/portal/tickets/[id] urutan pesan dan setelah kirim", () => {
     render(<TicketDetailPage />);
 
     fireEvent.click(await screen.findByRole("tab", { name: "Catatan internal (2)" }));
-    expect(shown()).toEqual(["Catatan kedua", "Catatan pertama"]);
+    expect(shown()).toEqual(["Catatan pertama", "Catatan kedua"]);
   });
 
   it("customer: Balasan pertama dihitung dari balasan staf yang paling awal", async () => {
@@ -627,7 +627,7 @@ describe("/portal/tickets/[id] urutan pesan dan setelah kirim", () => {
       fireEvent.change(screen.getByLabelText("Balasan"), { target: { value: "<p>baru</p>" } });
       fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
       await waitFor(() => expect(api.calls).toContain("GET /tickets/5/comments"));
-      expect(shown()).toEqual(["Pesan ketiga", "Pesan kedua", "Pesan pertama"]);
+      expect(shown()).toEqual(["Pesan pertama", "Pesan kedua", "Pesan ketiga"]);
       expect(screen.queryByText("Memuat percakapan…")).toBeNull();
 
       api.comments = [comment(4, "Pesan baru", { created_at: "2026-12-18T06:00:00Z", user_id: 9, user: budi }), ...api.comments];

@@ -44,7 +44,7 @@ type Props = {
   value: string;
   onChange: (html: string) => void;
   mention?: EditorMention;
-  /** Area tulis pendek yang tumbuh mengikuti isi (balasan tiket, Buat tiket). */
+  /** Area tulis pendek yang tumbuh mengikuti isi (balasan tiket, Buat tiket); di HP tombol format dilipat. */
   compact?: boolean;
 };
 
@@ -430,6 +430,15 @@ export default function RichTextEditorClient({ value, onChange, mention, compact
   const [fontFamily, setFontFamily] = useState("Courier New");
   const [fontSize, setFontSize] = useState(12);
 
+  // Di HP (compact) tombol format lain dilipat supaya percakapan di bawahnya cepat terlihat.
+  // `contents` membuat pembungkusnya tidak mengubah susunan toolbar di layar lebar.
+  const [moreTools, setMoreTools] = useState(false);
+  const moreToolsClass = !compact
+    ? "contents"
+    : moreTools
+      ? "contents max-sm:order-1 max-sm:flex max-sm:w-full max-sm:flex-wrap max-sm:items-center max-sm:gap-2"
+      : "contents max-sm:hidden";
+
   const [hint, setHint] = useState("");
   const flashHint = (msg: string) => {
     setHint(msg);
@@ -501,7 +510,7 @@ export default function RichTextEditorClient({ value, onChange, mention, compact
         return false;
       },
       attributes: {
-        class: `${compact ? "min-h-[200px] max-h-[480px]" : "h-[660px]"} ${AREA_CLASS}`,
+        class: `${compact ? "min-h-[200px] max-h-[480px] max-sm:min-h-[120px]" : "h-[660px]"} ${AREA_CLASS}`,
       },
 
       // ✅ Paste image: auto compress BEFORE insert
@@ -742,6 +751,7 @@ export default function RichTextEditorClient({ value, onChange, mention, compact
 
         <div className="w-px h-6 bg-gray-300" />
 
+        <div className={moreToolsClass}>
         {/* Font Family */}
         <select
           value={fontFamily}
@@ -798,6 +808,7 @@ export default function RichTextEditorClient({ value, onChange, mention, compact
         </select>
 
         <div className="w-px h-6 bg-gray-300" />
+        </div>
 
         {/* Formatting */}
         <button
@@ -827,6 +838,18 @@ export default function RichTextEditorClient({ value, onChange, mention, compact
         >
           U
         </button>
+        {compact && (
+          <button
+            type="button"
+            aria-expanded={moreTools}
+            onClick={() => setMoreTools((open) => !open)}
+            className="ml-auto rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-gray-50 sm:hidden"
+          >
+            Format lain
+          </button>
+        )}
+
+        <div className={moreToolsClass}>
         <button
           type="button"
           onClick={() => ed.chain().focus().toggleStrike().run()}
@@ -973,11 +996,13 @@ export default function RichTextEditorClient({ value, onChange, mention, compact
         >
           Hapus
         </button>
+        </div>
       </div>
 
       {hint ? <div className="border-b bg-slate-50 px-3 py-2 text-xs text-slate-600">{hint}</div> : null}
 
-      <EditorContent editor={ed} />
+      {/* Menu toolbar terbuka ke bawah di atas area tulis, jadi areanya perlu cukup tinggi. */}
+      <EditorContent editor={ed} className={compact && moreTools ? "max-sm:[&_.ProseMirror]:min-h-[200px]" : undefined} />
 
       {mention && atQuery !== null && atPos && (
         <ul

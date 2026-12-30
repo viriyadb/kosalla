@@ -427,8 +427,7 @@ export default function TicketDetailPage() {
   const composerTab: CommentTab = internalTab ? "internal" : "public";
   const chatBody = drafts[composerTab];
   const chatUploads = internalTab ? noteUploads : replyUploads;
-  // `comments` urut lama ke baru (dipakai hitungan respons); di layar dibalik.
-  const shownComments = useMemo(() => [...visibleComments(comments, tab, internal)].reverse(), [comments, tab, internal]);
+  const shownComments = useMemo(() => visibleComments(comments, tab, internal), [comments, tab, internal]);
 
   // AI staf: tombol tampil hanya bila fitur + organisasi tiket nyala (G4 §3.1).
   useEffect(() => {
@@ -1110,11 +1109,8 @@ export default function TicketDetailPage() {
                   )}
                 </div>}
 
-                {/* Daftar pesan: terbaru paling atas, tepat di bawah kotak tulis. */}
-                <div className="space-y-4 border-t border-[var(--k-line)] pt-5">
-                  {shownComments.length > 1 && (
-                    <p className="text-[13px] text-[var(--k-muted)]">Pesan terbaru di atas</p>
-                  )}
+                {/* Daftar pesan di bawah kotak tulis, urut lama ke baru. */}
+                <div className="border-t border-[var(--k-line)] pt-5">
                   {commentsLoading && comments.length === 0 ? (
                     <div className="py-4 text-center text-sm text-slate-600">Memuat percakapan…</div>
                   ) : shownComments.length === 0 ? (
@@ -1147,7 +1143,7 @@ export default function TicketDetailPage() {
                         return (
                           <div
                             key={c.id}
-                            ref={i === 0 ? newestMessage : undefined}
+                            ref={i === shownComments.length - 1 ? newestMessage : undefined}
                             className="flex scroll-mt-20 gap-3"
                           >
                             {/* Avatar */}
