@@ -24,6 +24,7 @@ import {
   formatHours,
   type StatusSlice,
 } from "@/lib/dashboard";
+import { todayJakarta } from "@/lib/availability";
 import { getOrganizations } from "@/lib/organizations";
 import { downloadPdf, reportFallbackName, reportPdfUrl } from "@/lib/ticket-pdf";
 import { cn } from "@/lib/utils";
@@ -74,7 +75,7 @@ export function DashboardOverview() {
     setExporting(true);
     setExportError("");
     try {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayJakarta();
       await exportOrgTickets(
         orgId,
         { from: from || undefined, to: to || undefined, status: statusFilter || undefined },

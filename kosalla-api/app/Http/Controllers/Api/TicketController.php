@@ -12,8 +12,10 @@ use App\Models\User;
 use App\Notifications\TicketCreatedNotification;
 use App\Services\NotificationRecipientService;
 use App\Services\Assignment\TicketAssignmentService;
+use App\Services\TicketPdfService;
 use App\Services\TicketSlaService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -161,16 +163,27 @@ class TicketController extends Controller
 
     /**
      * Builder tiket terfilter untuk export: organisasi (binding) + created_at
-     * between from/to (opsional) + status (opsional). Tanpa filter tanggal =
+     * between from/to per hari WIB (opsional) + status (opsional). Tanpa filter tanggal =
      * SEMUA tiket. Dipakai untuk hitung total maupun ambil data (dengan cap).
      */
     private function exportQuery(Organization $organization, ?string $from, ?string $to, ?string $status)
     {
         return Ticket::query()
             ->where('organization_id', $organization->id)
-            ->when($from, fn ($q) => $q->whereDate('created_at', '>=', $from))
-            ->when($to, fn ($q) => $q->whereDate('created_at', '<=', $to))
-            ->when($status, fn ($q) => $q->where('status', $status));
+            ->when($from, fn ($q) => $q->where(
+                'created_at',
+                '>=',
+                Carbon::parse($from, TicketPdfService::TZ)->startOfDay()->utc()
+            ))
+            ->when($to, fn ($q) => $q->where(
+                'created_at',
+                '<',
+                Carbon::parse($to, TicketPdfService::TZ)->startOfDay()->addDay()->utc()
+            ))
+            ->when($status, fn ($q) => $q->whereIn(
+                'status',
+                $status === 'closed' ? ['closed', 'close'] : [$status]
+            ));
     }
 
     /**
@@ -219,7 +232,7 @@ class TicketController extends Controller
         $filename = sprintf(
             'report-tiket-%s-%s.xlsx',
             Str::slug($organization->name) ?: $organization->id,
-            now()->format('Ymd-His')
+            now(TicketPdfService::TZ)->format('Ymd-His')
         );
 
         return Excel::download(

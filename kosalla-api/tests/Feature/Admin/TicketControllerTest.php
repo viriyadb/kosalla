@@ -6,6 +6,7 @@ use App\Exports\TicketReportExport;
 use App\Models\Organization;
 use App\Models\Ticket;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Carbon;
 use Maatwebsite\Excel\Facades\Excel;
 use Tests\Feature\ApiTestCase;
 
@@ -218,12 +219,49 @@ class TicketControllerTest extends ApiTestCase
         $this->getJson("/api/admin/organizations/{$org->id}/tickets/export")->assertOk();
 
         Excel::assertDownloaded(
-            'report-tiket-org-jam-'.now()->format('Ymd-His').'.xlsx',
+            'report-tiket-org-jam-'.now('Asia/Jakarta')->format('Ymd-His').'.xlsx',
             function (TicketReportExport $export) use ($manual) {
                 $row = collect($export->sheets()[1]->array())->firstWhere(0, $manual->ticket_number);
 
                 return $row[6] === '5 jam' && $row[7] === 'Lewat SLA' && $row[10] === 'Ya';
             }
         );
+    }
+
+    public function test_export_menyaring_tanggal_per_hari_wib(): void
+    {
+        Excel::fake();
+        // 31 Des 01.30 WIB = 30 Des 18.30 UTC.
+        $this->travelTo(Carbon::parse('2026-12-30 18:30:00', 'UTC'));
+        $this->actingAsRole('superadmin');
+        $org = Organization::factory()->create(['name' => 'Org Batas']);
+        $buat = fn (string $utc, string $status = 'open') => Ticket::factory()->create([
+            'organization_id' => $org->id,
+            'status'          => $status,
+            'created_at'      => Carbon::parse($utc, 'UTC'),
+        ]);
+        $buat('2026-12-29 16:59:59');                    // 29 Des 23.59 WIB
+        $awal = $buat('2026-12-29 17:00:00');            // 30 Des 00.00 WIB
+        $akhir = $buat('2026-12-30 16:59:59', 'close');  // 30 Des 23.59 WIB, status lama
+        $buat('2026-12-30 17:00:00');                    // 31 Des 00.00 WIB
+
+        $nomor = fn (TicketReportExport $export) => collect($export->sheets()[1]->array())->skip(1)->pluck(0)->all();
+        $url = "/api/admin/organizations/{$org->id}/tickets/export?from=2026-12-30&to=2026-12-30";
+        $berkas = 'report-tiket-org-batas-20261231-013000.xlsx';
+
+        $this->getJson($url)->assertOk();
+        Excel::assertDownloaded($berkas, function (TicketReportExport $export) use ($nomor, $awal, $akhir) {
+            $this->assertSame([$awal->ticket_number, $akhir->ticket_number], $nomor($export));
+
+            return true;
+        });
+
+        // Status lama "close" ikut terhitung selesai, sama seperti laporan PDF.
+        $this->getJson($url . '&status=closed')->assertOk();
+        Excel::assertDownloaded($berkas, function (TicketReportExport $export) use ($nomor, $akhir) {
+            $this->assertSame([$akhir->ticket_number], $nomor($export));
+
+            return true;
+        });
     }
 }

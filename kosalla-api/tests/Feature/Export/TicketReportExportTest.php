@@ -6,6 +6,7 @@ use App\Exports\TicketReportExport;
 use App\Models\Organization;
 use App\Models\Ticket;
 use App\Services\TicketSlaService;
+use Illuminate\Support\Carbon;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -100,5 +101,32 @@ class TicketReportExportTest extends ApiTestCase
         $this->assertSame(Border::BORDER_THIN, $sheet->getStyle('K3')->getBorders()->getRight()->getBorderStyle());
         $this->assertSame(Alignment::HORIZONTAL_CENTER, $sheet->getStyle('K2')->getAlignment()->getHorizontal());
         $this->assertEqualsWithDelta(22, $sheet->getColumnDimension('K')->getWidth(), 0.01);
+    }
+
+    public function test_jam_di_berkas_memakai_wib(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-30 18:15:00', 'UTC'));
+        $org = Organization::factory()->create();
+        $base = ['organization_id' => $org->id];
+        $tickets = collect([
+            // Kasus nyata: dibuat 11.33 WIB, dulu tertulis 04.33.
+            Ticket::factory()->create($base + ['status' => 'open', 'created_at' => Carbon::parse('2026-12-30 04:33:00', 'UTC')]),
+            // Ditutup lewat tengah malam WIB: tanggalnya ikut berganti.
+            Ticket::factory()->create($base + [
+                'status' => 'closed',
+                'created_at' => Carbon::parse('2026-12-30 16:00:00', 'UTC'),
+                'closed_at' => Carbon::parse('2026-12-30 18:00:00', 'UTC'),
+            ]),
+        ]);
+        $sla = app(TicketSlaService::class);
+        $export = new TicketReportExport($org, $tickets, $sla->summary($tickets, now()), [], null, null, null);
+
+        [$ringkasan, $data] = array_map(fn ($sheet) => $sheet->array(), $export->sheets());
+
+        $this->assertSame(['30/12/2026 11.33', '—'], [$data[1][4], $data[1][5]]);
+        $this->assertSame(['30/12/2026 23.00', '31/12/2026 01.00'], [$data[2][4], $data[2][5]]);
+        $this->assertSame(['Dibuat (WIB)', 'Ditutup (WIB)'], [$data[0][4], $data[0][5]]);
+
+        $this->assertSame(['Digenerate pada', '31/12/2026 01.15 WIB'], $ringkasan[3]);
     }
 }

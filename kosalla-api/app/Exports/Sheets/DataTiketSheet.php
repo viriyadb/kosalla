@@ -2,6 +2,7 @@
 
 namespace App\Exports\Sheets;
 
+use App\Services\TicketPdfService;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
@@ -49,7 +50,7 @@ class DataTiketSheet implements FromArray, WithTitle, WithEvents, WithColumnWidt
         // Header tabel di BARIS 1
         $rows[] = [
             'No. Tiket', 'Subjek', 'Status', 'Prioritas',
-            'Dibuat', 'Ditutup', 'Durasi', 'Status SLA',
+            'Dibuat (WIB)', 'Ditutup (WIB)', 'Durasi', 'Status SLA',
             'Pembuat', 'Penutup', 'Durasi diisi manual',
         ];
 
@@ -60,8 +61,8 @@ class DataTiketSheet implements FromArray, WithTitle, WithEvents, WithColumnWidt
                 $t->subject,
                 $t->status,
                 $t->priority,
-                optional($t->created_at)->format('d/m/Y H.i'),
-                $t->closed_at ? $t->closed_at->format('d/m/Y H.i') : '—',
+                TicketPdfService::wibDateTime($t->created_at),
+                TicketPdfService::wibDateTime($t->closed_at),
                 $this->fmtDurationShort($sla['duration_ms'] ?? null),
                 $this->slaLabel($sla['sla_status'] ?? null),
                 $t->creator?->name ?? '—',
