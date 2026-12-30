@@ -91,13 +91,13 @@ export default function TicketHistory({
           <ol className="space-y-4">
             {items.map((it) => (
               <li key={it.id} className="flex gap-3">
-                <span className="w-32 shrink-0 pt-0.5 text-xs text-[var(--k-muted)]">{fmtWhen(it.at)}</span>
                 <span className="relative flex w-3 shrink-0 justify-center pt-1.5">
                   <i className={cn("block size-2.5 rounded-full", DOT[it.type] ?? "bg-slate-300")} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900">{it.title}</p>
-                  {it.detail && <p className="mt-0.5 text-xs text-slate-500">{it.detail}</p>}
+                  <p className="text-sm font-semibold break-words text-[var(--k-ink)]">{it.title}</p>
+                  {it.detail && <p className="mt-0.5 text-[13px] break-words text-[var(--k-muted)]">{it.detail}</p>}
+                  <p className="mt-0.5 text-xs text-[var(--k-muted)]">{fmtWhen(it.at)}</p>
                 </div>
               </li>
             ))}

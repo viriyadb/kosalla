@@ -12,7 +12,7 @@ export default function KbArticleCard({ article, organizationId }: { article: Kb
   const href = `/portal/tutorial/${article.slug}${organizationId ? `?org_id=${organizationId}` : ""}`;
 
   return (
-    <div className="flex items-start justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/50 p-3">
+    <div className="flex items-start justify-between gap-3 max-sm:flex-col rounded-xl border border-teal-200 bg-teal-50/50 p-3">
       <div className="flex min-w-0 items-start gap-2">
         <BookOpen className="mt-0.5 size-4 shrink-0 text-teal-600" aria-hidden />
         <div className="min-w-0">

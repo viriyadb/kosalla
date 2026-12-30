@@ -19,6 +19,13 @@ describe("KbArticleCard", () => {
     expect(link.getAttribute("rel")).toContain("noreferrer");
   });
 
+  it("di HP tombol turun ke bawah judul supaya tidak menimpanya", () => {
+    const { container } = render(<KbArticleCard article={article} />);
+
+    const card = container.firstElementChild as HTMLElement;
+    expect(card.classList.contains("max-sm:flex-col")).toBe(true);
+  });
+
   it("links without org_id when the organisation is unknown", () => {
     render(<KbArticleCard article={article} />);
 

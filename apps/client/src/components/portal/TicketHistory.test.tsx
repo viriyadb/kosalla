@@ -43,6 +43,9 @@ describe("TicketHistory", () => {
     expect(screen.getByText("2 kejadian").className).toContain("text-[var(--k-muted)]");
     expect(document.body.innerHTML).not.toContain("text-slate-400");
     expect(screen.getByRole("heading", { level: 2, name: "Riwayat" })).toBeTruthy();
+    // Kartunya di kolom sempit (280 px): tanggal di bawah judul, bukan kolom sendiri.
+    const title = screen.getByText("Tiket dibuat oleh Hendra Gunawan");
+    expect(title.parentElement?.textContent).toMatch(/Tiket dibuat oleh Hendra Gunawan.*24 Nov 2026/);
     expect(stub.calls).toEqual([7]);
   });
 

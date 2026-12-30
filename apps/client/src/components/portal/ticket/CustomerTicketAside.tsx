@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { formatMinutes } from "@/lib/portal-home";
 import { priorityLabel } from "@/lib/priority";
@@ -5,7 +6,7 @@ import { SURFACE } from "@/lib/surface";
 import type { KbCardArticle } from "@/lib/kb-insert";
 
 /**
- * Panel kanan detail tiket customer (SPEC 2026-12-18 §6.5): "Tentang tiket ini" + artikel
+ * Panel kanan detail tiket customer (SPEC 2026-12-18 §6.5): "Tentang tiket ini", riwayat, lalu artikel
  * KB yang disisipkan engineer di percakapan. Customer tidak melihat SLA.
  */
 export default function CustomerTicketAside({
@@ -16,6 +17,7 @@ export default function CustomerTicketAside({
   createdAt,
   firstReplyAt,
   articles,
+  history,
 }: {
   productName: string | null;
   projectName: string | null;
@@ -24,6 +26,7 @@ export default function CustomerTicketAside({
   createdAt: string;
   firstReplyAt: string | null;
   articles: KbCardArticle[];
+  history?: ReactNode;
 }) {
   const unique = articles.filter((a, i) => articles.findIndex((b) => b.id === a.id) === i);
   const firstReply = firstReplyAt
@@ -51,6 +54,7 @@ export default function CustomerTicketAside({
           ))}
         </dl>
       </section>
+      {history}
       {unique.length > 0 && (
         <section className={`${SURFACE} px-5 py-4`}>
           <h2 className="border-b border-[var(--k-line)] pb-3 text-base font-bold">Artikel terkait</h2>

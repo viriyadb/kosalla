@@ -4,7 +4,7 @@ import type { TicketFact } from "@/lib/ticket-facts";
  * Baris ringkasan tiket (fitur 1): 8 fakta tanpa kotak, dibatasi garis atas dan bawah.
  * 2 kolom di HP dan 4 kolom mulai md. Tanpa warna status; isian kosong abu-abu.
  */
-export function TicketFacts({ facts, onWorkHours }: { facts: TicketFact[]; onWorkHours?: () => void }) {
+export function TicketFacts({ facts }: { facts: TicketFact[] }) {
   if (facts.length === 0) return null;
 
   return (
@@ -24,14 +24,6 @@ export function TicketFacts({ facts, onWorkHours }: { facts: TicketFact[]; onWor
           {f.note && (
             <dd className="text-xs break-words text-[var(--k-muted)]">
               {f.note}
-              {f.action && onWorkHours && (
-                <>
-                  {" "}
-                  <button type="button" onClick={onWorkHours} className="inline-flex min-h-11 items-center font-semibold text-[var(--k-petrol)] hover:underline">
-                    {f.action === "isi" ? "Isi jam pengerjaan" : "Ubah"}
-                  </button>
-                </>
-              )}
             </dd>
           )}
         </div>

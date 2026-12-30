@@ -31,6 +31,39 @@ describe("RichTextEditorClient tinggi area tulis", () => {
   });
 });
 
+describe("RichTextEditorClient compact di HP", () => {
+  it("area tulis mulai 120 px", async () => {
+    const area = await editorArea({ compact: true });
+    expect(area.classList.contains("max-sm:min-h-[120px]")).toBe(true);
+  });
+
+  it("tombol format lain disembunyikan sampai dibuka; urungkan, tebal, miring, garis bawah selalu ada", async () => {
+    await editorArea({ compact: true });
+    const hiddenOnPhone = (el: Element) => !!el.closest(".max-sm\\:hidden");
+    const toggle = screen.getByRole("button", { name: "Format lain" });
+    const table = screen.getByTitle("Sisipkan tabel (3x3)");
+    const list = screen.getByRole("option", { name: "Daftar berpoin" });
+
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(hiddenOnPhone(table)).toBe(true);
+    expect(hiddenOnPhone(list)).toBe(true);
+    for (const el of [screen.getByTitle("Urungkan"), ...["B", "I", "U"].map((name) => screen.getByRole("button", { name }))]) {
+      expect(hiddenOnPhone(el)).toBe(false);
+    }
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(hiddenOnPhone(table)).toBe(false);
+    expect(hiddenOnPhone(list)).toBe(false);
+  });
+
+  it("tanpa compact: semua tombol tampil dan tidak ada tombol Format lain", async () => {
+    await editorArea();
+    expect(screen.queryByRole("button", { name: "Format lain" })).toBeNull();
+    expect(screen.getByTitle("Sisipkan tabel (3x3)").closest(".max-sm\\:hidden")).toBeNull();
+  });
+});
+
 describe("RichTextEditorClient toolbar berbahasa Indonesia", () => {
   it("nama tombol dan tooltip", async () => {
     await editorArea();

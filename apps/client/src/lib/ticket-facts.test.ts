@@ -251,10 +251,10 @@ describe("lib/ticket-facts tiket internal (pelapor ↔ tim tujuan)", () => {
 describe("lib/ticket-facts jam pengerjaan (kotak pertama)", () => {
   const closedTicket: TicketFactInput = { status: "closed", created_at: "2026-11-30T08:00:00Z", closed_at: "2026-11-30T08:07:00Z" };
   const work = { minutes: 210 };
-  const first = (ticket: TicketFactInput, staffView: boolean, canSet?: boolean) => ticketFacts(ticket, [], staffView, now, fmt, canSet)[0];
+  const first = (ticket: TicketFactInput, staffView: boolean) => ticketFacts(ticket, [], staffView, now, fmt)[0];
 
-  it("tiket tertutup yang terisi: nilai manual, angka asli tetap disebut, tanpa tombol", () => {
-    expect(first({ ...closedTicket, work }, true, true)).toEqual({
+  it("tiket tertutup yang terisi: nilai manual, angka asli tetap disebut", () => {
+    expect(first({ ...closedTicket, work }, true)).toEqual({
       label: "Ditangani",
       value: "3 jam 30 menit",
       detail: "· diisi manual",
@@ -263,7 +263,7 @@ describe("lib/ticket-facts jam pengerjaan (kotak pertama)", () => {
   });
 
   it("tiket tertutup yang tidak terisi: persis seperti sebelumnya", () => {
-    expect(first({ ...closedTicket, work: null }, true, true)).toEqual({ label: "Ditangani", value: "7 menit" });
+    expect(first({ ...closedTicket, work: null }, true)).toEqual({ label: "Ditangani", value: "7 menit" });
   });
 
   it("tiket lama tanpa waktu tutup: nilai manual tanpa keterangan angka asli", () => {
@@ -274,31 +274,20 @@ describe("lib/ticket-facts jam pengerjaan (kotak pertama)", () => {
     });
   });
 
-  it("tiket terbuka, boleh mengisi, belum diisi: ajakan mengisi", () => {
-    expect(first(openTicket, true, true)).toEqual({
-      label: "Terbuka",
-      value: "10 hari 1 jam",
-      note: "Dikerjakan di luar tiket?",
-      action: "isi",
-    });
-  });
-
-  it("tiket terbuka yang sudah diisi: Ubah hanya bagi yang boleh", () => {
-    const filled = {
+  it("tiket terbuka yang sudah diisi: keterangan jam pengerjaan", () => {
+    expect(first({ ...openTicket, work }, true)).toEqual({
       label: "Terbuka",
       value: "10 hari 1 jam",
       note: "Jam pengerjaan: 3 jam 30 menit, dipakai setelah tiket ditutup.",
-    };
-    expect(first({ ...openTicket, work }, true, true)).toEqual({ ...filled, action: "ubah" });
-    expect(first({ ...openTicket, work }, true, false)).toEqual(filled);
+    });
   });
 
-  it("tiket terbuka, tidak boleh mengisi, belum diisi: seperti sebelumnya", () => {
+  it("tiket terbuka yang belum diisi: tanpa keterangan", () => {
     expect(first(openTicket, true)).toEqual({ label: "Terbuka", value: "10 hari 1 jam" });
   });
 
   it("customer tidak mendapat apa pun, walau datanya bocor", () => {
-    expect(first({ ...closedTicket, work }, false, true)).toEqual({ label: "Ditangani", value: "7 menit" });
-    expect(first({ ...openTicket, work }, false, true)).toEqual({ label: "Terbuka", value: "10 hari 1 jam" });
+    expect(first({ ...closedTicket, work }, false)).toEqual({ label: "Ditangani", value: "7 menit" });
+    expect(first({ ...openTicket, work }, false)).toEqual({ label: "Terbuka", value: "10 hari 1 jam" });
   });
 });

@@ -8,6 +8,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
+use Laravel\Sanctum\Sanctum;
 use Tests\Feature\ApiTestCase;
 
 /**
@@ -190,5 +191,48 @@ class PortalTicketTransferControllerTest extends ApiTestCase
             'id'          => $ticket->id,
             'assigned_to' => null,
         ]);
+    }
+
+    // ---------------------------------------------------------------------
+    // TOMBOL LEMPAR (can_transfer di detail tiket) DAN PILIHAN ORGANISASI
+    // ---------------------------------------------------------------------
+
+    public function test_tombol_lempar_hanya_bila_ada_tim_tujuan(): void
+    {
+        $org = Organization::factory()->create();
+        [$team, $lead] = $this->attachedTeam($org);
+        $ticket = Ticket::factory()->create(['organization_id' => $org->id, 'team_group_id' => $team->id]);
+        $url = "/api/portal/tickets/{$ticket->id}";
+
+        // Organisasi hanya terhubung ke tim yang memegang tiket: tidak ada tujuan.
+        Sanctum::actingAs($lead);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_transfer', false);
+        $this->actingAsRole('superadmin');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_transfer', false);
+
+        $this->attachedTeam($org);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_transfer', true);
+        Sanctum::actingAs($lead);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_transfer', true);
+    }
+
+    public function test_pilihan_organisasi_staf_hanya_yang_dipegang_timnya(): void
+    {
+        $milik = Organization::factory()->create();
+        $lain = Organization::factory()->create();
+        [, $lead] = $this->attachedTeam($milik);
+        $this->attachedTeam($lain);
+        $pilihan = fn () => collect($this->getJson('/api/portal/tickets')->assertOk()->json('organizations'))->pluck('id')->all();
+
+        Sanctum::actingAs($lead);
+        $this->assertSame([$milik->id], $pilihan());
+
+        // Tanpa tim aktif: tidak ada pilihan, sama seperti daftar tiketnya.
+        Sanctum::actingAs($this->userWithRole('viriyastaff', ['organization_id' => $milik->id]));
+        $this->assertSame([], $pilihan());
+
+        // CEO melihat semua organisasi.
+        Sanctum::actingAs($this->userWithRole('viriyastaff', ['organization_id' => $milik->id, 'is_ceo' => true]));
+        $this->assertEmpty(array_diff([$milik->id, $lain->id], $pilihan()));
     }
 }
