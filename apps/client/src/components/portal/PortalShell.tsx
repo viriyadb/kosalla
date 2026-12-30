@@ -29,6 +29,7 @@ import { logout } from "@/lib/auth";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 import { useClientSession } from "@/hooks/useClientSession";
 import NavProgress, { usePendingPath } from "@/components/NavProgress";
+import { PortalStaffContext } from "@/components/portal/portal-staff";
 import NotificationBell from "@/components/portal/NotificationBell";
 import FloatingAssistant from "@/components/assistant/FloatingAssistant";
 import { onest } from "@/lib/fonts";
@@ -457,7 +458,9 @@ export function PortalShell({
         </header>
 
         {/* Page content */}
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <PortalStaffContext.Provider value={isStaff}>{children}</PortalStaffContext.Provider>
+        </main>
       </div>
 
       {/* Asisten AI (G4 fitur 23): hanya customer; tampil bila AI nyala untuk organisasinya. */}

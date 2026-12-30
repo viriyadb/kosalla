@@ -1,5 +1,6 @@
 // Paket penugasan (fase 2): riwayat tiket (fitur 11) + PIC otomatis (fitur 9).
 import { apiFetch } from "@/lib/api";
+import { takeOrFetch, ticketPaths } from "@/lib/ticket-preload";
 
 export type AssignmentState = "auto" | "manual" | "waiting" | "pm" | "none";
 
@@ -54,7 +55,7 @@ export const PIC_CHANGE_REASONS = [
 ] as const;
 
 export async function getTicketHistory(ticketId: number | string): Promise<TicketHistoryItem[]> {
-  const res = await apiFetch<{ data?: TicketHistoryItem[] }>(`/portal/tickets/${ticketId}/history`);
+  const res = await takeOrFetch<{ data?: TicketHistoryItem[] }>(ticketPaths.history(ticketId));
   return res?.data ?? [];
 }
 

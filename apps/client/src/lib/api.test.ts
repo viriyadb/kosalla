@@ -200,3 +200,11 @@ describe("lib/api filenameFromDisposition", () => {
     expect(filenameFromDisposition(null)).toBeNull();
   });
 });
+
+describe("apiFetch dan preflight", () => {
+  it("tidak memakai no-store, supaya browser boleh mengingat preflight; API sendiri yang melarang penyimpanan", async () => {
+    const fn = mockFetch({});
+    await apiFetch("/portal/tickets");
+    expect(fn.mock.calls[0][1].cache).toBe("default");
+  });
+});

@@ -133,6 +133,37 @@ vi.mock("@/components/portal/ReplySendButtons", () => ({
 }));
 
 import TicketDetailPage from "./page";
+import { PortalStaffContext } from "@/components/portal/portal-staff";
+
+describe("data tiket diambil bersamaan", () => {
+  const extras = () => api.calls.filter((c) => /\/(history|sla|ai|assistant-conversation)$/.test(c)).sort();
+
+  it("staf: tidak menunggu tiket dan peran selesai dimuat", () => {
+    render(
+      <PortalStaffContext.Provider value={true}>
+        <TicketDetailPage />
+      </PortalStaffContext.Provider>,
+    );
+    // Belum ada satu pun jawaban yang diproses.
+    expect(extras()).toEqual([
+      "GET /portal/tickets/5/history",
+      "GET /portal/tickets/5/sla",
+      "GET /tickets/5/ai",
+      "GET /tickets/5/assistant-conversation",
+    ]);
+  });
+
+  it("customer: tidak pernah meminta data khusus staf", async () => {
+    api.me = { id: 9, master_role_id: 3, name: "Budi" };
+    render(
+      <PortalStaffContext.Provider value={false}>
+        <TicketDetailPage />
+      </PortalStaffContext.Provider>,
+    );
+    await screen.findAllByText("Koneksi putus");
+    expect(extras()).toEqual(["GET /portal/tickets/5/history"]);
+  });
+});
 
 beforeEach(() => {
   api.me = { id: 2, master_role_id: 2, name: "Andi Engineer" };

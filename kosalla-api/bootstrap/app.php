@@ -29,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Paling luar, supaya jawaban error (401, 403, 422) juga tidak tersimpan.
+        $middleware->api(prepend: [\App\Http\Middleware\NoStoreResponse::class]);
+
         // Mendaftarkan alias middleware
         $middleware->alias([
             // Spatie Permissions
