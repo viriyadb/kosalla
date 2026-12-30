@@ -1,5 +1,6 @@
 // Asisten AI di portal customer (G4 fitur 23) + halaman staf "Percakapan Asisten".
 import { apiFetch } from "@/lib/api";
+import { takeOrFetch, ticketPaths } from "@/lib/ticket-preload";
 
 export type AssistantSource = { type: "kb" | "document" | "panduan"; title: string; page: number | null };
 
@@ -103,8 +104,8 @@ export const listStaffConversations = (opts: { unanswered?: boolean; page?: numb
 export const getStaffConversation = (id: number) => apiFetch<StaffConvDetail>(`/assistant-conversations/${id}`);
 
 export const getTicketAssistantConversation = (ticketId: number) =>
-  apiFetch<{ conversation: { id: number; created_at: string | null; messages: MessageRow[] } | null }>(
-    `/tickets/${ticketId}/assistant-conversation`
+  takeOrFetch<{ conversation: { id: number; created_at: string | null; messages: MessageRow[] } | null }>(
+    ticketPaths.conversation(ticketId)
   );
 
 export const OUTCOME_LABEL: Record<Exclude<Outcome, null>, string> = {

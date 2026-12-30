@@ -25,7 +25,8 @@ return [
 
   'exposed_headers' => ['Content-Disposition'], // nama file unduhan PDF (fitur 6)
 
-  'max_age' => 0,
+  // Detik; batas Chrome. Hanya berlaku untuk fetch yang tidak memakai cache: "no-store" (Chrome melewati ingatan preflight untuk itu).
+  'max_age' => 7200,
 
   'supports_credentials' => true,
 ];

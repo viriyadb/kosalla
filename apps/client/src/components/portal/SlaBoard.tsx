@@ -1,5 +1,5 @@
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { Building2, Clock } from "lucide-react";
 import { RowIcon } from "@/components/admin/ui";
 import { durationLabel, sideLabel, type SlaOrgRow, type SlaOverdueRow, type SlaSideSummary } from "@/lib/sla";

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { Loader2 } from "lucide-react";
 import MyTicketsTable from "@/components/portal/MyTicketsTable";
 import PageTitle from "@/components/portal/PageTitle";

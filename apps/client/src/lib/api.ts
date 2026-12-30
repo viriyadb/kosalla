@@ -67,7 +67,7 @@ export async function apiFetch<T>(
     method, // ? override biar konsisten
     headers,
     credentials: "include",
-    cache: "no-store",
+    cache: "default", // no-store membuat Chrome mengulang preflight; API sendiri mengirim Cache-Control: no-store
   });
 
   if (!res.ok) {

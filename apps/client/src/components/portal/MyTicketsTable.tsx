@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { lastSenderLabel, waitingLabel, type MyTicket } from "@/lib/my-tickets";
 import { cn } from "@/lib/utils";
 import { RT } from "@/lib/responsive-table";

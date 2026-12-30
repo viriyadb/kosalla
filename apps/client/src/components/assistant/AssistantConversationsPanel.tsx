@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { MessagesSquare } from "lucide-react";
 import { SectionCard, adminGhostBtn, adminInput } from "@/components/admin/ui";
 import { SlideOver } from "@/components/admin/SlideOver";

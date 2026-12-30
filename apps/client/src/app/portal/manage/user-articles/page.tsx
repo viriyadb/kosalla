@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { useRouter } from "next/navigation";
 import PageTitle from "@/components/portal/PageTitle";
 import { apiFetch } from "@/lib/api";

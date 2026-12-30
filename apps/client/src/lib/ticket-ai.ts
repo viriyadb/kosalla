@@ -1,5 +1,6 @@
 // AI untuk staf di detail tiket (G4 fitur 24 draf balasan, 26 ringkasan).
 import { apiFetch } from "@/lib/api";
+import { takeOrFetch, ticketPaths } from "@/lib/ticket-preload";
 import type { AssistantSource } from "@/lib/assistant";
 
 export type SummaryRow = {
@@ -17,7 +18,7 @@ export type TicketAiFlags = { draft: boolean; summary: boolean; latest_summary: 
 
 export type TicketDraftResult = { content: string; sources: AssistantSource[] };
 
-export const getTicketAi = (ticketId: number) => apiFetch<TicketAiFlags>(`/tickets/${ticketId}/ai`);
+export const getTicketAi = (ticketId: number) => takeOrFetch<TicketAiFlags>(ticketPaths.ai(ticketId));
 
 export const createTicketDraft = (ticketId: number) =>
   apiFetch<TicketDraftResult>(`/tickets/${ticketId}/ai/draft`, { method: "POST" });

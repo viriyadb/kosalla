@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { TrendingUp } from "lucide-react";
 import { SURFACE } from "@/lib/surface";
 import { approx, listAiTopics, type TopicRow } from "@/lib/ai-topics";

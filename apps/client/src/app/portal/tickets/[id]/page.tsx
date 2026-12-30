@@ -35,6 +35,8 @@ import PreTicketConversation from "@/components/assistant/PreTicketConversation"
 import TicketAiDraft from "@/components/ticket-ai/TicketAiDraft";
 import TicketAiSummaryCard from "@/components/ticket-ai/TicketAiSummaryCard";
 import { getTicketAi, type TicketAiFlags } from "@/lib/ticket-ai";
+import { preloadTicket } from "@/lib/ticket-preload";
+import { usePortalStaff } from "@/components/portal/portal-staff";
 import KbInsertPicker from "@/components/portal/KbInsertPicker";
 import KbArticleCard from "@/components/portal/KbArticleCard";
 import { appendArticles, type KbCandidate, type KbCardArticle } from "@/lib/kb-insert";
@@ -59,7 +61,7 @@ import { categoryLabel, statusLabel } from "@/lib/ticket-labels";
 import { markTicketRead } from "@/lib/inbox";
 import ReplySendButtons from "@/components/portal/ReplySendButtons";
 import { replyMode } from "@/lib/reply-mode";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import TicketTrack from "@/components/portal/TicketTrack";
 import CustomerTicketAside from "@/components/portal/ticket/CustomerTicketAside";
 import { ticketStage } from "@/lib/ticket-stage";
@@ -367,6 +369,7 @@ export default function TicketDetailPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const ticketId = params?.id;
+  const portalStaff = usePortalStaff();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -564,6 +567,7 @@ export default function TicketDetailPage() {
 
   useEffect(() => {
     if (!ticketId) return;
+    preloadTicket(ticketId, portalStaff);
     loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticketId]);

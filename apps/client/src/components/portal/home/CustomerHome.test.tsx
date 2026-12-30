@@ -7,6 +7,7 @@ vi.mock("next/link", () => ({
       {children}
     </a>
   ),
+  useLinkStatus: () => ({ pending: false }),
 }));
 const home = vi.hoisted(() => ({ fn: vi.fn() }));
 const caps = vi.hoisted(() => ({ fn: vi.fn() }));

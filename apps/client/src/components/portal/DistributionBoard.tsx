@@ -2,7 +2,7 @@
 
 import { SURFACE } from "@/lib/surface";
 import React, { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { cn } from "@/lib/utils";
 import FilterSelect from "@/components/portal/tickets/FilterSelect";
 import ResetFilterButton from "@/components/portal/tickets/ResetFilterButton";

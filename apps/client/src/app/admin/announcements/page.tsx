@@ -2,7 +2,7 @@
 
 import { LIST_SURFACE } from "@/lib/surface";
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { fetchAllPages } from "@/lib/fetch-all-pages";

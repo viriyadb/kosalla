@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import PageTitle from "@/components/portal/PageTitle";
 import { Info, Send, Ban, Loader2 } from "lucide-react";
 import RichTextEditor from "@/components/portal/RichTextEditor";

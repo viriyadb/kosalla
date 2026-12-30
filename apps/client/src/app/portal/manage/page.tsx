@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import PageTitle from "@/components/portal/PageTitle";
 
 const CARD =

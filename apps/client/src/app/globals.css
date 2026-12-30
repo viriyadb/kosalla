@@ -268,6 +268,14 @@
   .sala-look { transition: none; }
 }
 
+/* Tanda halaman sedang dimuat (NavProgress): garis di tepi bawah bilah atas, dari klik menu sampai halaman tampil. */
+.k-nav { position: absolute; inset: auto 0 -1px; height: 3px; background: var(--k-petrol); transform-origin: left; opacity: 0; transition: opacity 0.2s ease-out; pointer-events: none; }
+.k-nav[data-memuat-halaman] { opacity: 1; transition: none; animation: k-nav 6s cubic-bezier(0.1, 0.7, 0.2, 1) forwards; }
+@keyframes k-nav { from { transform: scaleX(0.08); } to { transform: scaleX(0.92); } }
+@media (prefers-reduced-motion: reduce) {
+  .k-nav, .k-nav[data-memuat-halaman] { animation: none; transition: none; }
+}
+
 /* Redesign portal "Lacak tiket" (SPEC 2026-12-18): token + font hanya di dalam PortalShell.
    Skala teal lama dipetakan ke petrol supaya halaman portal lain ikut serasi; Admin tidak terpengaruh. */
 .portal-theme {

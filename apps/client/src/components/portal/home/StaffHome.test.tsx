@@ -7,6 +7,7 @@ vi.mock("next/link", () => ({
       {children}
     </a>
   ),
+  useLinkStatus: () => ({ pending: false }),
 }));
 vi.mock("@/components/ai-topics/TopTopicsCard", () => ({ default: () => <div>Kartu topik</div> }));
 const home = vi.hoisted(() => ({ fn: vi.fn() }));

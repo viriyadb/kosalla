@@ -8,13 +8,24 @@ const route = vi.hoisted(() => ({ path: "/admin", push: vi.fn() }));
 const auth = vi.hoisted(() => ({ logout: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => route.path, useRouter: () => ({ push: route.push }) }));
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+const nav = vi.hoisted(() => ({ pending: "", prefetch: {} as Record<string, unknown> }));
+vi.mock("next/link", async () => {
+  const { createContext, useContext } = await import("react");
+  const Href = createContext("");
+  return {
+    default: ({ href, prefetch, children, ...rest }: { href: string; prefetch?: unknown; children: React.ReactNode }) => {
+      nav.prefetch[href] = prefetch;
+      return (
+        <Href.Provider value={href}>
+          <a href={href} {...rest}>
+            {children}
+          </a>
+        </Href.Provider>
+      );
+    },
+    useLinkStatus: () => ({ pending: useContext(Href) === nav.pending }),
+  };
+});
 vi.mock("@/lib/auth", () => ({ logout: () => auth.logout() }));
 vi.mock("@/lib/fonts", () => ({ onest: { variable: "font-onest-var" } }));
 vi.mock("@/components/ViriyaLogo", () => ({ ViriyaLogo: () => null }));
@@ -37,6 +48,8 @@ function open(path = "/admin") {
 
 beforeEach(() => {
   localStorage.clear();
+  nav.pending = "";
+  nav.prefetch = {};
   route.push.mockReset();
   auth.logout.mockReset().mockResolvedValue(undefined);
 });
@@ -118,5 +131,24 @@ describe("AdminShell: perilaku tetap", () => {
     const { nav } = open();
     expect(nav.className).toContain("overflow-y-auto");
     expect(nav.className).toContain("[scrollbar-width:none]");
+  });
+});
+
+describe("AdminShell: pindah halaman", () => {
+  it("menu tidak dimuat duluan, supaya sesi tidak dicek berulang saat halaman dibuka", () => {
+    open();
+    expect(Object.keys(nav.prefetch).length).toBeGreaterThan(20);
+    expect(Object.values(nav.prefetch).every((v) => v === false)).toBe(true);
+  });
+
+  it("menu yang diklik langsung menyala dan garis muat tampil; aria-current tetap halaman yang terbuka", () => {
+    nav.pending = "/admin/contracts";
+    const { nav: menu } = open("/admin/users");
+    const lit = within(menu).getAllByRole("link").filter((a) => a.className.split(" ").includes("bg-white"));
+    expect(lit.map((a) => a.textContent)).toEqual(["Kontrak"]);
+    const current = within(menu).getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current.map((a) => a.textContent)).toEqual(["Pengguna"]);
+    expect(document.querySelector("header [data-memuat-halaman]")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Memuat halaman…");
   });
 });

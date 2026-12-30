@@ -7,6 +7,7 @@ vi.mock("next/link", () => ({
       {children}
     </a>
   ),
+  useLinkStatus: () => ({ pending: false }),
 }));
 const list = vi.hoisted(() => ({ fn: vi.fn() }));
 vi.mock("@/lib/portal-tickets", async (orig) => ({ ...(await orig<typeof import("@/lib/portal-tickets")>()), getCustomerTickets: (p: unknown) => list.fn(p) }));

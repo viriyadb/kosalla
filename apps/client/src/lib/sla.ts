@@ -1,5 +1,6 @@
 // SLA dua arah (fitur 18 fase 2).
 import { apiFetch } from "@/lib/api";
+import { takeOrFetch, ticketPaths } from "@/lib/ticket-preload";
 
 export type SlaUnit = "jam" | "hari";
 export type SlaSettingsInput = {
@@ -88,7 +89,7 @@ export async function getSlaOverdue(): Promise<SlaOverdueRow[]> {
 }
 
 export async function getTicketSla(ticketId: number | string): Promise<TicketSla> {
-  const res = await apiFetch<{ data: TicketSla }>(`/portal/tickets/${ticketId}/sla`);
+  const res = await takeOrFetch<{ data: TicketSla }>(ticketPaths.sla(ticketId));
   return res.data;
 }
 

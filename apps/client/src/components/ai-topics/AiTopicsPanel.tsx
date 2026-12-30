@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { TrendingUp } from "lucide-react";
 import { SectionCard, adminGhostBtn } from "@/components/admin/ui";
 import PageTitle from "@/components/portal/PageTitle";
