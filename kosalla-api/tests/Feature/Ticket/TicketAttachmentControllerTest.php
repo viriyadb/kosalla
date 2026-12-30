@@ -202,6 +202,48 @@ class TicketAttachmentControllerTest extends ApiTestCase
         Storage::disk('public')->assertMissing($old);
     }
 
+    public function test_force_deleting_a_ticket_removes_its_files_only(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        $user = $this->actingAsRole('superadmin');
+        $ticket = $this->makeTicket();
+        $other = $this->makeTicket();
+        $new = "tickets/{$ticket->id}/comments/7/baru.pdf";
+        $old = "tickets/{$ticket->id}/attachments/lama.pdf";
+        $kept = "tickets/{$other->id}/attachments/tetap.pdf";
+        Storage::disk(TicketAttachment::DISK)->put($new, 'x');
+        Storage::disk(TicketAttachment::LEGACY_DISK)->put($old, 'y');
+        Storage::disk(TicketAttachment::DISK)->put($kept, 'z');
+        $this->makeAttachment($ticket, $user, ['path' => $new]);
+        $this->makeAttachment($ticket, $user, ['path' => $old]);
+        $this->makeAttachment($other, $user, ['path' => $kept]);
+
+        $this->deleteJson("/api/admin/tickets/{$ticket->id}/force")->assertOk();
+
+        Storage::disk(TicketAttachment::DISK)->assertMissing($new);
+        Storage::disk(TicketAttachment::LEGACY_DISK)->assertMissing($old);
+        Storage::disk(TicketAttachment::DISK)->assertExists($kept);
+        $this->assertDatabaseMissing('ticket_attachments', ['ticket_id' => $ticket->id]);
+        $this->assertDatabaseHas('ticket_attachments', ['ticket_id' => $other->id]);
+    }
+
+    public function test_files_stay_when_the_ticket_cannot_be_deleted(): void
+    {
+        Storage::fake('local');
+        $user = $this->actingAsRole('superadmin');
+        $ticket = $this->makeTicket();
+        $path = "tickets/{$ticket->id}/attachments/tetap.pdf";
+        Storage::disk(TicketAttachment::DISK)->put($path, 'x');
+        $this->makeAttachment($ticket, $user, ['path' => $path]);
+        \App\Models\Ticket::deleting(fn () => throw new \RuntimeException('gagal hapus'));
+
+        $this->deleteJson("/api/admin/tickets/{$ticket->id}/force")->assertStatus(500);
+
+        Storage::disk(TicketAttachment::DISK)->assertExists($path);
+        $this->assertDatabaseHas('tickets', ['id' => $ticket->id]);
+    }
+
     public function test_missing_file_gets_a_friendly_404(): void
     {
         Storage::fake('public');

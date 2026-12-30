@@ -7,7 +7,6 @@ use App\Models\Organization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class OrganizationController extends Controller
 {
@@ -115,13 +114,7 @@ class OrganizationController extends Controller
                     ->whereIn('ticket_id', $ticketIds)
                     ->pluck('path');
 
-                foreach ($paths as $p) {
-                    if (!empty($p)) {
-                        // Revisi R3: file bisa di disk privat (baru) atau public (lama).
-                        Storage::disk(\App\Models\TicketAttachment::DISK)->delete($p);
-                        Storage::disk(\App\Models\TicketAttachment::LEGACY_DISK)->delete($p);
-                    }
-                }
+                \App\Models\TicketAttachment::deleteFiles($paths);
 
                 // 3) Hapus child ticket (urut penting)
                 DB::table('ticket_attachments')->whereIn('ticket_id', $ticketIds)->delete();

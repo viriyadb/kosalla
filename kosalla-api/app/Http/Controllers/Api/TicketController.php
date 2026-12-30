@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Ticket\StoreTicketRequest;
 use App\Models\Organization;
 use App\Models\Ticket;
+use App\Models\TicketAttachment;
 use App\Models\TicketComment;
 use App\Models\User;
 use App\Notifications\TicketCreatedNotification;
@@ -362,7 +363,10 @@ class TicketController extends Controller
         }
 
         $ticketId = $ticket->id;
+        $paths = TicketAttachment::where('ticket_id', $ticketId)->pluck('path');
         $ticket->forceDelete();
+        // Baris lampiran ikut terhapus di database, filenya tidak: hapus setelah tiketnya benar terhapus.
+        TicketAttachment::deleteFiles($paths);
 
         return response()->json([
             'message' => 'Tiket dihapus permanen.',

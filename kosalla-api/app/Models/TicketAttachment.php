@@ -30,6 +30,23 @@ class TicketAttachment extends Model
         return null;
     }
 
+    /**
+     * Hapus file lampiran di kedua disk (privat baru dan public lama).
+     *
+     * @param iterable<string|null> $paths
+     */
+    public static function deleteFiles(iterable $paths): void
+    {
+        foreach ($paths as $path) {
+            if (empty($path)) {
+                continue;
+            }
+            foreach ([self::DISK, self::LEGACY_DISK] as $disk) {
+                \Illuminate\Support\Facades\Storage::disk($disk)->delete($path);
+            }
+        }
+    }
+
     protected $fillable = [
         'ticket_id',
         'ticket_comment_id',
