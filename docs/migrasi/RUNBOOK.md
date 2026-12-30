@@ -195,8 +195,10 @@ Alur: merge/push ke `main` → workflow **Build images (GHCR)** membangun
 `api`/`web`/`backup` (tag `:latest` + `:<sha 7 karakter>`) → job *deploy* SSH ke
 server dev dengan kunci khusus → kunci itu dipaksa (*forced command*) menjalankan
 `/root/kosalla-deploy.sh` saja → skrip menarik 3 image dengan login GHCR terpisah
-(`DOCKER_CONFIG=/root/.docker-kosalla`) lalu memanggil webhook Dokploy → Dokploy
-men-deploy → Actions mengecek `https://api.kosalla.viriyadb.com/up`.
+(`DOCKER_CONFIG=/root/.docker-kosalla`), membuat backup **hanya bila ada migrasi
+database baru** (backup gagal = deploy batal), lalu memanggil webhook Dokploy → skrip
+menunggu sampai semua kontainer memakai image baru dan api sehat → Actions mengecek
+API dan web dari luar. Job merah = versi baru tidak naik atau tidak sehat.
 
 Kunci ini **tidak bisa membuka shell**: apa pun perintah yang dikirim, server hanya
 menjalankan skrip deploy. Selama secret `DEPLOY_SSH_KEY` kosong, job deploy dilewati
@@ -233,7 +235,7 @@ d. **Uji di server**:
    dev$ /root/kosalla-deploy.sh
    ```
    Harus mencetak `tarik ...` 3 kali, `picu deploy Dokploy lewat webhook`, lalu
-   `selesai`; tab *Deployments* Dokploy menampilkan deploy baru. Log:
+   `selesai: versi baru jalan dan sehat`; tab *Deployments* Dokploy menampilkan deploy baru. Log:
    `/var/log/kosalla-deploy.log`. Lalu **uji kuncinya**:
    ```
    dev$ ssh -i /root/.ssh/kosalla_actions -p <port-ssh> -o StrictHostKeyChecking=accept-new root@127.0.0.1
@@ -263,8 +265,9 @@ Catatan:
   pastikan port SSH terbuka dari internet (autentikasi hanya kunci).
 - Dua deploy beruntun tidak tumpang tindih: workflow memakai antrean (*concurrency*)
   dan skrip memakai kunci `/run/kosalla-deploy.lock`.
-- Cek `/up` hanya membuktikan aplikasi hidup; versi yang jalan dilihat dari tab
-  *Deployments* Dokploy / `docker inspect`.
+- Skrip di server **tidak** ikut diperbarui oleh deploy. Bila `deploy/server/kosalla-deploy.sh`
+  berubah, salin ulang ke `/root/kosalla-deploy.sh` (langkah c).
+- Tidak ada jalan mundur otomatis, karena migrasi database tidak ikut mundur.
 - Skrip hanya menghapus image *dangling* berlabel repo Kosalla; tidak ada
   `docker image prune` global (server dipakai proyek lain).
 
