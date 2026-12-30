@@ -8,6 +8,7 @@ vi.mock("next/link", () => ({
       {children}
     </a>
   ),
+  useLinkStatus: () => ({ pending: false }),
 }));
 const lists = vi.hoisted(() => ({ value: null as MyTicketLists | null }));
 vi.mock("@/lib/my-tickets", async (orig) => ({

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { logout } from "@/lib/auth";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 import { useClientSession } from "@/hooks/useClientSession";
+import NavProgress, { usePendingPath } from "@/components/NavProgress";
 import NotificationBell from "@/components/portal/NotificationBell";
 import FloatingAssistant from "@/components/assistant/FloatingAssistant";
 import { onest } from "@/lib/fonts";
@@ -183,9 +184,16 @@ export function PortalShell({
     });
   }
 
-  const isActive = (href: string, exact?: boolean) => {
-    if (exact) return pathname === href;
-    return pathname === href || pathname.startsWith(href + "/");
+  // Menu yang diklik langsung menyala, tidak menunggu halamannya tiba.
+  const shownPath = usePendingPath() ?? pathname;
+  const isActive = (href: string, exact: boolean | undefined, at: string) => {
+    if (exact) return at === href;
+    return at === href || at.startsWith(href + "/");
+  };
+  const isMenuActive = (item: NavItem, at: string) => {
+    // Customer punya menu "Buat tiket" sendiri, jadi "Tiket saya" tidak ikut menyala di sana.
+    if (!isStaff && item.href === "/portal/tickets" && isActive("/portal/tickets/new", false, at)) return false;
+    return isActive(item.href, item.exact, at) || (item.staffHref ? isActive(item.staffHref, false, at) : false);
   };
 
   async function handleLogout() {
@@ -281,13 +289,7 @@ export function PortalShell({
                   if (item.slaOnly && !(isStaff && Boolean(user?.can_see_sla))) return null;
                   const href =
                     item.staffHref && isStaff ? item.staffHref : item.href;
-                  // Customer punya menu "Buat tiket" sendiri, jadi "Tiket saya" tidak ikut menyala di sana.
-                  const ownedByCreateMenu =
-                    !isStaff && item.href === "/portal/tickets" && isActive("/portal/tickets/new");
-                  const active =
-                    !ownedByCreateMenu &&
-                    (isActive(item.href, item.exact) ||
-                      (item.staffHref ? isActive(item.staffHref) : false));
+                  const active = isMenuActive(item, shownPath);
                   const Icon = item.icon;
 
                   return (
@@ -296,7 +298,7 @@ export function PortalShell({
                       href={href}
                       onClick={() => setMobileOpen(false)}
                       title={collapsed ? item.label : undefined}
-                      aria-current={active ? "page" : undefined}
+                      aria-current={isMenuActive(item, pathname) ? "page" : undefined}
                       className={cn(
                         "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                         collapsed && "lg:justify-center lg:px-0",
@@ -451,6 +453,7 @@ export function PortalShell({
               Buat tiket
             </button>
           )}
+          <NavProgress />
         </header>
 
         {/* Page content */}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { ArrowRight } from "lucide-react";
 import { useAdminSearch } from "@/components/admin/AdminShell";
 import { DashboardOverview } from "@/components/admin/DashboardOverview";

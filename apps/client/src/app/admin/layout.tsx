@@ -1,37 +1,9 @@
-"use client";
+import AdminLayoutClient from "./AdminLayoutClient";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import type { User } from "@/types";
-import { me } from "@/lib/auth";
-import { AuthGuard } from "@/components/AuthGuard";
-import { AdminShell } from "@/components/admin/AdminShell";
+// Halaman Admin dirender per permintaan seperti portal. Bila statis, tiap klik menu yang tidak dimuat
+// duluan (NavLink) menjadi dua permintaan beruntun di Next 16.0.10, dan sesinya dicek dua kali.
+export const dynamic = "force-dynamic";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    me()
-      .then((res: any) => setUser(res?.user ?? res?.me?.user ?? res?.me ?? null))
-      .catch(() => router.replace("/login?next=/admin"))
-      .finally(() => setLoading(false));
-  }, [router]);
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#edf1f1] text-[#5a6b6e]">
-        Memuat…
-      </div>
-    );
-  }
-
-  // ✅ role backend kamu: superadmin (bukan "super-admin")
-  // kita kasih beberapa alias biar aman
-  return (
-    <AuthGuard user={user} requiredRoles={["superadmin", "super_admin", "super-admin", "admin", "viriyastaff"]}>
-      <AdminShell user={user}>{children}</AdminShell>
-    </AuthGuard>
-  );
+  return <AdminLayoutClient>{children}</AdminLayoutClient>;
 }

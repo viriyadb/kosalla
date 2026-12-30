@@ -1,5 +1,5 @@
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 
 /** Judul halaman portal: satu-satunya h1 di halaman, dengan penjelas, aksi di kanan, dan remah roti opsional. */
 export default function PageTitle({

@@ -1,5 +1,5 @@
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { waitingLabel, type AwaitingDistribution } from "@/lib/my-tickets";
 import { priorityLabel } from "@/lib/priority";
 

@@ -59,7 +59,7 @@ import { categoryLabel, statusLabel } from "@/lib/ticket-labels";
 import { markTicketRead } from "@/lib/inbox";
 import ReplySendButtons from "@/components/portal/ReplySendButtons";
 import { replyMode } from "@/lib/reply-mode";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import TicketTrack from "@/components/portal/TicketTrack";
 import CustomerTicketAside from "@/components/portal/ticket/CustomerTicketAside";
 import { ticketStage } from "@/lib/ticket-stage";

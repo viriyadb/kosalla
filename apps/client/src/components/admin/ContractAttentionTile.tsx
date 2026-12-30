@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { ArrowRight, FileWarning } from "lucide-react";
 import { getContractAttention, type AttentionCounts } from "@/lib/contracts";
 

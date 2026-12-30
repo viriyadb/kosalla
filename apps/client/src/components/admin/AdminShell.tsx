@@ -1,13 +1,14 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Menu, PanelLeft, Search, X } from "lucide-react";
 import type { User } from "@/types";
 import { cn } from "@/lib/utils";
 import { logout } from "@/lib/auth";
 import { onest } from "@/lib/fonts";
+import NavProgress, { usePendingPath } from "@/components/NavProgress";
 import { ViriyaLogo } from "@/components/ViriyaLogo";
 import { adminNav, titleFromPath } from "./admin-modules";
 
@@ -75,8 +76,10 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
   const name = getName(user);
   const role = getRoleLabel(user);
 
-  const isActive = (href: string) =>
-    href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(href + "/");
+  // Menu yang diklik langsung menyala, tidak menunggu halamannya tiba.
+  const shownPath = usePendingPath() ?? pathname;
+  const isActive = (href: string, at: string) =>
+    href === "/admin" ? at === "/admin" : at === href || at.startsWith(href + "/");
 
   async function handleLogout() {
     await logout().catch(() => {});
@@ -145,7 +148,7 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
                 </p>
                 <div className="space-y-0.5">
                   {section.items.map((item) => {
-                    const active = isActive(item.href);
+                    const active = isActive(item.href, shownPath);
                     const Icon = item.icon;
                     return (
                       <Link
@@ -153,7 +156,7 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
                         href={item.href}
                         onClick={() => setMobileOpen(false)}
                         title={collapsed ? item.label : undefined}
-                        aria-current={active ? "page" : undefined}
+                        aria-current={isActive(item.href, pathname) ? "page" : undefined}
                         className={cn(
                           "flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
                           collapsed && "lg:justify-center lg:px-0",
@@ -237,6 +240,7 @@ export function AdminShell({ user, children }: { user: User | null; children: Re
               <span className="hidden sm:inline">Keluar</span>
             </button>
           </div>
+          <NavProgress />
         </header>
 
         {/* ---------------- Content ---------------- */}

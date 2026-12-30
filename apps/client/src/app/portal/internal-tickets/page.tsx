@@ -2,7 +2,7 @@
 
 import { LIST_SURFACE } from "@/lib/surface";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { Plus } from "lucide-react";
 import PageTitle from "@/components/portal/PageTitle";
 import TicketTrack from "@/components/portal/TicketTrack";

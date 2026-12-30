@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { ChevronLeft, ChevronRight, FileDown } from "lucide-react";
 import TicketTrack from "@/components/portal/TicketTrack";
 import { formatDurationShort } from "@/lib/dashboard";

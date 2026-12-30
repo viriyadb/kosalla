@@ -7,6 +7,7 @@ vi.mock("next/link", () => ({
       {children}
     </a>
   ),
+  useLinkStatus: () => ({ pending: false }),
 }));
 vi.mock("@/lib/contracts", () => ({ getContractAttention: vi.fn() }));
 

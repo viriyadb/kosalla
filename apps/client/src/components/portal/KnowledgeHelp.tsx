@@ -2,7 +2,7 @@
 
 import { SURFACE } from "@/lib/surface";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { openSala } from "@/components/portal/home/CustomerHome";
 import { getAiCapabilities } from "@/lib/assistant";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { SlideOver } from "@/components/admin/SlideOver";
 import { priorityLabel } from "@/lib/priority";
 import { getTicketPreview, type TicketPreview } from "@/lib/projects";

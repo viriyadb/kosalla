@@ -6,13 +6,24 @@ const session = vi.hoisted(() => ({ user: {} as Record<string, unknown> }));
 const route = vi.hoisted(() => ({ path: "/portal" }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => route.path, useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+const nav = vi.hoisted(() => ({ pending: "", prefetch: {} as Record<string, unknown> }));
+vi.mock("next/link", async () => {
+  const { createContext, useContext } = await import("react");
+  const Href = createContext("");
+  return {
+    default: ({ href, prefetch, children, ...rest }: { href: string; prefetch?: unknown; children: React.ReactNode }) => {
+      nav.prefetch[href] = prefetch;
+      return (
+        <Href.Provider value={href}>
+          <a href={href} {...rest}>
+            {children}
+          </a>
+        </Href.Provider>
+      );
+    },
+    useLinkStatus: () => ({ pending: useContext(Href) === nav.pending }),
+  };
+});
 vi.mock("@/lib/auth", () => ({ logout: vi.fn() }));
 vi.mock("@/lib/fonts", () => ({ onest: { variable: "font-onest-var" } }));
 const myTickets = vi.hoisted(() => ({ fn: vi.fn() }));
@@ -26,6 +37,8 @@ vi.mock("@/hooks/useClientSession", () => ({
 afterEach(() => {
   cleanup();
   route.path = "/portal";
+  nav.pending = "";
+  nav.prefetch = {};
 });
 
 it("shows the notification bell in the topbar", () => {
@@ -212,5 +225,34 @@ describe("PortalShell redesign (tema Lacak tiket)", () => {
   it("judul halaman beranda berbahasa Indonesia", () => {
     expect(getPageInfo("/portal").title).toBe("Beranda");
     expect(getPageInfo("/portal/tickets/new").title).toBe("Buat tiket");
+  });
+});
+
+describe("PortalShell: pindah halaman", () => {
+  const open = (isStaff: boolean) =>
+    render(
+      <PortalShell userName="U" userEmail="u@x" isStaff={isStaff}>
+        <div />
+      </PortalShell>
+    );
+
+  it("menu tidak dimuat duluan, supaya sesi tidak dicek berulang saat halaman dibuka", () => {
+    session.user = { master_role_id: 2, is_pm: true, is_team_lead: true, can_see_sla: true };
+    open(true);
+    expect(Object.keys(nav.prefetch).length).toBeGreaterThan(8);
+    expect(Object.values(nav.prefetch).every((v) => v === false)).toBe(true);
+  });
+
+  it("menu yang diklik langsung menyala dan garis muat tampil; aria-current tetap halaman yang terbuka", () => {
+    route.path = "/portal/tickets";
+    session.user = { master_role_id: 3 };
+    nav.pending = "/portal/profile";
+    const { container } = open(false);
+    const lit = screen.getAllByRole("link").filter((a) => a.className.includes("bg-teal-50"));
+    expect(lit.map((a) => a.textContent)).toEqual(["Profil"]);
+    const current = screen.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current.map((a) => a.textContent)).toEqual(["Tiket saya"]);
+    expect(container.querySelector("header [data-memuat-halaman]")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Memuat halaman…");
   });
 });

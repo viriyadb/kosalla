@@ -2,7 +2,7 @@
 
 import { LIST_SURFACE } from "@/lib/surface";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import PageTitle from "@/components/portal/PageTitle";
 import { apiFetch } from "@/lib/api";
 import { articleStatusLabel } from "@/lib/article-status";

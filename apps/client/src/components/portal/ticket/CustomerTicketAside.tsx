@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/NavLink";
 import { formatMinutes } from "@/lib/portal-home";
 import { priorityLabel } from "@/lib/priority";
 import { SURFACE } from "@/lib/surface";
