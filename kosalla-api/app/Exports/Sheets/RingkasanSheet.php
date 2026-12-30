@@ -3,6 +3,7 @@
 namespace App\Exports\Sheets;
 
 use App\Models\Organization;
+use App\Services\TicketPdfService;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithEvents;
@@ -45,7 +46,7 @@ class RingkasanSheet implements FromArray, WithTitle, WithEvents, WithColumnWidt
             ['Report Tiket — ' . $this->organization->name],            // 1
             $periodeRow,                                                // 2
             ['Filter status', $this->status ?? 'semua'],                // 3
-            ['Digenerate pada', now()->format('d/m/Y H.i')],            // 4
+            ['Digenerate pada', TicketPdfService::wibDateTime(now()) . ' WIB'], // 4
             [],                                                         // 5
             ['RINGKASAN'],                                              // 6
             ['Total Tiket', $this->summary['total'] ?? 0],             // 7

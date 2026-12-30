@@ -91,4 +91,17 @@ describe("DashboardOverview", () => {
     await waitFor(() => expect(fetchOrgTickets).toHaveBeenCalledTimes(2));
     expect(fetchOrgTickets).toHaveBeenLastCalledWith(1);
   });
+
+  it("tanggal di nama berkas Excel memakai WIB", async () => {
+    // 31 Des 01.30 WIB masih 30 Des di UTC.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-30T18:30:00Z") });
+    try {
+      await buka();
+      fireEvent.click(screen.getByRole("button", { name: "Unduh Excel" }));
+      await waitFor(() => expect(exportOrgTickets).toHaveBeenCalledTimes(1));
+      expect(exportOrgTickets.mock.calls[0][2]).toBe("report-tiket-1-2026-12-31.xlsx");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
