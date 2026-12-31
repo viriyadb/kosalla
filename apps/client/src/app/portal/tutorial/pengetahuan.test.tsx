@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 
 const nav = vi.hoisted(() => ({ router: { push: vi.fn() }, sp: new URLSearchParams() }));
 vi.mock("next/navigation", () => ({
@@ -73,6 +73,26 @@ describe("Pengetahuan customer", () => {
     expect(screen.getByPlaceholderText("Cari panduan")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Hapus pencarian" })).toBeNull();
     expect(layar()).not.toMatch(INGGRIS);
+  });
+
+  it("daftar dimuat sekali begitu halaman dibuka; jeda hanya untuk mengetik", async () => {
+    vi.useFakeTimers();
+    try {
+      const muat = () => api.calls.filter((c) => c.startsWith("/portal/kb/articles?")).length;
+      render(<TutorialListPage />);
+      await act(() => vi.advanceTimersByTimeAsync(5));
+      expect(muat()).toBe(1);
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(muat()).toBe(1);
+
+      fireEvent.change(screen.getByPlaceholderText("Cari panduan"), { target: { value: "rman" } });
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(muat()).toBe(1);
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(muat()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("daftar bergaris: judul bertautan, produk dan tanggal, tombol Baca", async () => {
