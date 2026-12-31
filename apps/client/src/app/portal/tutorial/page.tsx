@@ -85,11 +85,12 @@ export default function TutorialListPage() {
   // Kata dan produk milik daftar yang sedang tampil (bukan yang baru diketik).
   const [shown, setShown] = useState<{ q: string; productId: number | "" }>({ q: "", productId: "" });
 
-  const debounceRef = useRef<any>(null);
+  const loadedQ = useRef(""); // kata cari pada permintaan terakhir
   const reqIdRef = useRef(0); // jawaban lama tidak menimpa yang baru
 
   async function load() {
     const myReq = ++reqIdRef.current;
+    loadedQ.current = q;
     setLoading(true);
     setError("");
     try {
@@ -111,14 +112,10 @@ export default function TutorialListPage() {
     }
   }
 
+  // Jeda hanya saat mengetik; membuka halaman dan memilih produk langsung dimuat.
   useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => load(), 350);
+    const timer = setTimeout(() => load(), q === loadedQ.current ? 0 : 350);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, productId]);
 

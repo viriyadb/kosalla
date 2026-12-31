@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "@/components/NavLink";
 import PageTitle from "@/components/portal/PageTitle";
 import TicketTrack from "@/components/portal/TicketTrack";
@@ -38,12 +38,14 @@ export default function CustomerTicketList({ now }: { now?: Date }) {
   const [data, setData] = useState<CustomerTicketPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const loadedQ = useRef(""); // kata cari pada permintaan terakhir
   const today = now ?? new Date();
 
   useEffect(() => {
     let alive = true;
-    // Jeda singkat supaya mengetik di kotak cari tidak memanggil API tiap huruf.
+    // Jeda hanya saat mengetik di kotak cari; membuka halaman, chip, dan saringan langsung dimuat.
     const timer = setTimeout(() => {
+      loadedQ.current = q;
       setLoading(true);
       getCustomerTickets({ stage, q, page, ...filter })
         .then((res) => {
@@ -53,7 +55,7 @@ export default function CustomerTicketList({ now }: { now?: Date }) {
         })
         .catch((e) => alive && setError(e?.message ?? "Gagal memuat tiket"))
         .finally(() => alive && setLoading(false));
-    }, 250);
+    }, q === loadedQ.current ? 0 : 250);
     return () => {
       alive = false;
       clearTimeout(timer);

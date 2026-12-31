@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -77,6 +77,31 @@ describe("CustomerTicketList", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Cari tiket" }), { target: { value: "TCK-11" } });
 
     await waitFor(() => expect(list.fn).toHaveBeenLastCalledWith({ stage: "berjalan", q: "TCK-11", page: 1, ...NO_FILTER }));
+  });
+
+  it("data diminta begitu halaman dibuka dan saat ganti chip; jeda hanya untuk mengetik", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<CustomerTicketList now={NOW} />);
+      await act(() => vi.advanceTimersByTimeAsync(5));
+      expect(list.fn).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByRole("button", { name: "Selesai 2" }));
+      await act(() => vi.advanceTimersByTimeAsync(5));
+      expect(list.fn).toHaveBeenCalledTimes(2);
+
+      const cari = screen.getByRole("searchbox", { name: "Cari tiket" });
+      fireEvent.change(cari, { target: { value: "TC" } });
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      fireEvent.change(cari, { target: { value: "TCK" } });
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(list.fn).toHaveBeenCalledTimes(2);
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(list.fn).toHaveBeenCalledTimes(3);
+      expect(list.fn).toHaveBeenLastCalledWith({ stage: "selesai", q: "TCK", page: 1, ...NO_FILTER });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("tanpa tiket menampilkan pesan ramah", async () => {
